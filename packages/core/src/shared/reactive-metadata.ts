@@ -7,6 +7,8 @@ export interface ReactiveMetadata {
     readonly clientState: ReadonlySet<string>;
     readonly clientStore: ReadonlySet<string>;
     readonly keys: readonly string[];
+    /** The keys that the server sends. */
+    readonly publicKeys: readonly string[];
     readonly unsent: ReadonlySet<string>;
     readonly locked: ReadonlySet<string>;
 }
@@ -23,7 +25,7 @@ const taskCache = new WeakMap<Function, TaskMetadata>();
 
 const emptyReactive: ReactiveMetadata = Object.freeze({
     state: Object.freeze(Object.create(null)), store: Object.freeze(Object.create(null)),
-    clientState: new Set<string>(), clientStore: new Set<string>(), keys: Object.freeze([]), unsent: new Set<string>(), locked: new Set<string>(),
+    clientState: new Set<string>(), clientStore: new Set<string>(), keys: Object.freeze([]), publicKeys: Object.freeze([]), unsent: new Set<string>(), locked: new Set<string>(),
 });
 
 export function collectReactiveMetadata(constructor: unknown): ReactiveMetadata {
@@ -64,7 +66,7 @@ function buildReactiveMetadata(constructor: Function): ReactiveMetadata {
     const unsent = new Set(shared.filter(key => (state[key] ?? store[key])?.send === false));
     const locked = new Set(shared.filter(key => (state[key] ?? store[key])?.locked));
     return Object.freeze({ state: Object.freeze(state), store: Object.freeze(store), clientState, clientStore,
-        keys: Object.freeze([...Object.keys(state), ...clientState, ...Object.keys(store), ...clientStore]), unsent, locked });
+        keys: Object.freeze([...Object.keys(state), ...clientState, ...Object.keys(store), ...clientStore]), publicKeys: Object.freeze(shared), unsent, locked });
 }
 
 export function collectTaskRegistrations(constructor: Function, isServer: boolean): readonly TaskRegistration[] {

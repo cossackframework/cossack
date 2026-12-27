@@ -75,16 +75,16 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
 
   private __committing = false;
   private __rerun = false;
-  private __providedContexts: Map<Context<unknown>, unknown> = new Map();
-  private __properties: Map<string, unknown> = new Map();
+  private __providedContexts?: Map<Context<unknown>, unknown>;
+  private __properties?: Map<string, unknown>;
   private __updatePromise: Promise<boolean> | null = null;
   private __changedProperties: PropertyValues = new Map();
-  private __renderListeners: Set<(template: TemplateResult | unknown | null) => void> = new Set();
+  private __renderListeners?: Set<(template: TemplateResult | unknown | null) => void>;
   
   private __controllers: Set<ReactiveController> = new Set();
   
   private __hasConnected = false;
-  private __eventListeners: Map<string, Set<EventListenerOrEventListenerObject>> = new Map();
+  private __eventListeners?: Map<string, Set<EventListenerOrEventListenerObject>>;
 
   constructor() {
     this.initialize();
@@ -125,17 +125,17 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
 
   private createProperty(name: string, _options: PropertyDeclaration) {
     if (Object.prototype.hasOwnProperty.call(this, name)) {
-        this.__properties.set(name, (this as any)[name]);
+        (this.__properties ??= new Map()).set(name, (this as any)[name]);
     }
 
     Object.defineProperty(this, name, {
       get() {
-        return this.__properties.get(name);
+        return this.__properties?.get(name);
       },
       set(value) {
-        const oldValue = this.__properties.get(name);
+        const oldValue = this.__properties?.get(name);
         if (oldValue !== value) {
-            this.__properties.set(name, value);
+            (this.__properties ??= new Map()).set(name, value);
             this.requestUpdate(name, oldValue);
         }
       },
@@ -145,14 +145,15 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
   }
 
   provide<T>(context: Context<T>, value: T) {
-      this.__providedContexts.set(context, value);
+      (this.__providedContexts ??= new Map()).set(context, value);
   }
 
   consume<T>(context: Context<T>): T | undefined {
       let parent = this.__parent;
       while (parent) {
-          if (parent.__providedContexts.has(context)) {
-              return parent.__providedContexts.get(context) as T;
+          const provided = parent.__providedContexts;
+          if (provided?.has(context)) {
+              return provided.get(context) as T;
           }
           parent = parent.__parent;
       }
@@ -226,15 +227,15 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
   }
 
   private __notifyListeners(template: TemplateResult | unknown | null) {
-      this.__renderListeners.forEach(listener => listener(template));
+      this.__renderListeners?.forEach(listener => listener(template));
   }
 
   addRenderListener(listener: (template: TemplateResult | unknown | null) => void) {
-      this.__renderListeners.add(listener);
+      (this.__renderListeners ??= new Set()).add(listener);
   }
 
   removeRenderListener(listener: (template: TemplateResult | unknown | null) => void) {
-      this.__renderListeners.delete(listener);
+      this.__renderListeners?.delete(listener);
   }
 
   public _getStyleScopeId(): string | undefined {
@@ -295,22 +296,22 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
 
   addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, _options?: boolean | AddEventListenerOptions) {
       if (!callback) return;
-      if (!this.__eventListeners.has(type)) {
-          this.__eventListeners.set(type, new Set());
-      }
-      this.__eventListeners.get(type)!.add(callback);
+      const byType = this.__eventListeners ??= new Map();
+      let listeners = byType.get(type);
+      if (!listeners) byType.set(type, listeners = new Set());
+      listeners.add(callback);
   }
 
   removeEventListener(type: string, callback: EventListenerOrEventListenerObject | null, _options?: boolean | EventListenerOptions) {
       if (!callback) return;
-      const listeners = this.__eventListeners.get(type);
+      const listeners = this.__eventListeners?.get(type);
       if (listeners) {
           listeners.delete(callback);
       }
   }
 
   dispatchEvent(event: Event): boolean {
-      const listeners = this.__eventListeners.get(event.type);
+      const listeners = this.__eventListeners?.get(event.type);
       if (listeners) {
           listeners.forEach(listener => {
               if (typeof listener === 'function') {
