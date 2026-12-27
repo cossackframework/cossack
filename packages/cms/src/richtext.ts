@@ -1,3 +1,4 @@
+import { escapeHtml, safeLinkUrl } from './text';
 import { highlightCode } from './highlight';
 import { blockLayoutProblem, blockStyleProblem, blocksShapeProblem } from './block-shape';
 
@@ -41,11 +42,6 @@ const BLOCK_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const BLOCK_TYPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const LANGUAGE = /^[a-z0-9+#-]{1,40}$/;
 const ALIGNMENTS = new Set(['left', 'center', 'right', 'justify']);
-
-export function safeLinkUrl(url: unknown): url is string {
-    return typeof url === 'string' && url.length <= 2048 && !/[\s\u0000-\u001f\u007f]/.test(url)
-        && !url.includes('\\') && /^(?:https?:\/\/[^/]|mailto:|tel:|\/(?!\/)|#)/i.test(url);
-}
 
 export function safeImageUrl(url: unknown): url is string {
     return typeof url === 'string' && url.length <= 2048 && !/[\s\u0000-\u001f\u007f]/.test(url) && /^(?:https:\/\/[^/]|\/media\/)/i.test(url);
@@ -298,12 +294,6 @@ export function richTextParts(doc: RichTextDoc | null | undefined, options: Rich
 
 export function richTextHtml(doc: RichTextDoc | null | undefined, options: RichTextRenderOptions = {}): string {
     return (doc?.content ?? []).map(node => node.type === 'cmsBlock' ? options.block?.(richTextBlocks({ type: 'doc', content: [node] })[0]!) ?? '' : nodeHtml(node, options)).join('');
-}
-
-const ESCAPES: { readonly [character: string]: string } = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-export function escapeHtml(value: string): string {
-    return value.replace(/[&<>"']/g, character => ESCAPES[character]!);
 }
 
 const MARK_ORDER = ['link', 'bold', 'italic', 'underline', 'strike', 'code'];

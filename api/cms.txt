@@ -1141,6 +1141,7 @@ interface AuditQuery
   readonly offset?: number
   readonly resource?: string
   readonly since?: number
+type AuthorProfile = Pick<CmsUser, 'id' | 'name' | 'avatar' | 'status' | 'meta' | 'slug'>
 from @cossackframework/cms: AuthorView
 interface BatchGuard
   readonly count?: { readonly min?: number; readonly max?: number }
@@ -1503,6 +1504,7 @@ interface PeoplePort
   getMany(ids: readonly string[]): Promise<Map<string, Person>>
   join?(accountId: string, roles: readonly string[]): Promise<Person | null>
   list(options?: PeopleListOptions): Promise<{ readonly users: readonly Person[]; readonly total: number }>
+  names(ids: readonly string[]): Promise<Map<string, PersonName>>
   ownCount?(): Promise<number>
   role(id: string): Promise<PersonRole | null>
   roles(): Promise<readonly PersonRole[]>
@@ -1526,6 +1528,7 @@ interface PersonInput
   readonly name: string
   readonly password?: string
   readonly roles?: readonly string[]
+type PersonName = Pick<Person, 'id' | 'name' | 'avatar' | 'status'>
 interface PersonRole
   readonly id: string
   readonly name: string
@@ -2423,6 +2426,7 @@ class CmsThemes
   menuLocations(): Promise<{ name: string; label: string; theme: string; active: boolean }[]>
 class CmsTraffic
   constructor(db: RomeDB, options?: { now?: () => number })
+  flush(): Promise<void>
   forgetNotFound(path: string): Promise<void>
   notFound(options?: { limit?: number }): Promise<NotFoundRow[]>
   prune(): Promise<void>
@@ -2448,6 +2452,7 @@ class CmsUsers
   getMany(ids: readonly string[]): Promise<Map<string, CmsUser>>
   list(options?: { search?: string; role?: string; limit?: number; offset?: number }): Promise<UserPage>
   principal(id: string): Promise<Principal | null>
+  profiles(ids: readonly string[]): Promise<Map<string, AuthorProfile>>
   registered(user: UserRef, state: UserRegisteredEvent['state']): Promise<void>
   registrationDraft(input: { email: string; name: string; roles: readonly string[]; approval: boolean }, context: { origin: string }): Promise<RegistrationDraft>
   resolve(id: string): Promise<CmsMember | null>
@@ -2459,7 +2464,7 @@ class CmsUsers
   update(id: string, patch: { name?: string; email?: string; avatar?: string | null; meta?: unknown; slug?: string }, options?: { principal?: Principal }): Promise<boolean>
   uploadAvatar(userId: string, file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> }, context: { principal: Principal; signal?: AbortSignal }): Promise<string>
   usingFile(fileId: string): Promise<CmsUser[]>
-  withSlugs(users: ReadonlyMap<string, CmsUser>): Promise<Map<string, CmsUser>>
+  withSlugs<User extends Pick<CmsUser, 'name' | 'slug'>>(users: ReadonlyMap<string, User>): Promise<Map<string, User>>
 class CmsWebhooks
   constructor(db: RomeDB, options?: { now?: () => number; fetch?: typeof globalThis.fetch; local?: boolean })
   delete(id: string): Promise<void>

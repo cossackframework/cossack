@@ -2,21 +2,16 @@ import 'reflect-metadata';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import { flash, flashed, flashedAll, flashInput, old, reflash, signValue } from '@cossackframework/core';
-import { __resetProcessFlashClaimsForTests, createFlashMiddleware } from '../src/middlewares/flash';
-import { isCloudflareRuntime } from '../src/transports/sse';
+import { createFlashMiddleware } from '../src/middlewares/flash';
 
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    __resetProcessFlashClaimsForTests();
 });
 
 const SECRET = 'flash-test-secret-16-chars-min';
 
-type FlashCoordinator = {
-    getByName(name: string): { claimFlash(nonce: string, expiresAt: number): Promise<boolean> };
-};
-type TestBindings = { APP_SECRET?: string; COSSACK_SSE?: FlashCoordinator };
+type TestBindings = { APP_SECRET?: string };
 
 function makeApp(name = 'Alice') {
     const app = new Hono<{ Bindings: TestBindings }>();
@@ -47,7 +42,7 @@ function makeApp(name = 'Alice') {
 async function dispatch(
     app: ReturnType<typeof makeApp>,
     path: string,
-    init: { method?: string; cookie?: string; coordinator?: FlashCoordinator } = {},
+    init: { method?: string; cookie?: string } = {},
 ) {
     const headers: Record<string, string> = {};
     if (init.cookie) headers['cookie'] = init.cookie;
@@ -55,27 +50,7 @@ async function dispatch(
         method: init.method ?? 'GET',
         headers,
     });
-    return app.fetch(req, { APP_SECRET: SECRET, COSSACK_SSE: init.coordinator });
-}
-
-function makeFlashCoordinator() {
-    const claimed = new Set<string>();
-    const names: string[] = [];
-    const errors = new Set<string>();
-    const namespace: FlashCoordinator = {
-        getByName(name) {
-            names.push(name);
-            return {
-                async claimFlash(nonce, expiresAt) {
-                    if (errors.has('all')) throw new Error('coordinator unavailable');
-                    if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || claimed.has(nonce)) return false;
-                    claimed.add(nonce);
-                    return true;
-                },
-            };
-        },
-    };
-    return { namespace, claimed, names, errors };
+    return app.fetch(req, { APP_SECRET: SECRET });
 }
 
 function getSetCookie(res: Response, name: string): string | undefined {
@@ -158,127 +133,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
         const getRes2 = await dispatch(app, '/form');
         const body2 = (await getRes2.json()) as any;
         expect(body2).toEqual({ success: null, oldName: null, allFlashed: [] });
-    });
-
-    it('atomically consumes copied flash cookies once per process when no durable coordinator exists', async () => {
-        const app = makeApp();
-        app.all('/crpc', c => c.text('ok'));
-        const post = await dispatch(app, '/submit', { method: 'POST' });
-        const token = getSetCookie(post, 'cossack_flash')!;
-        const copiedCookie = `cossack_flash=${token}`;
-
-        const background = await dispatch(app, '/crpc', { cookie: copiedCookie });
-        expect(background.status).toBe(200);
-        expect(background.headers.getSetCookie()).toEqual([]);
-
-        const [first, replay] = await Promise.all([
-            dispatch(app, '/form', { cookie: copiedCookie }),
-            dispatch(app, '/form', { cookie: copiedCookie }),
-        ]);
-        const bodies = await Promise.all([first.json(), replay.json()]) as { success: string | null }[];
-        expect(bodies.filter(body => body.success === 'Saved successfully!')).toHaveLength(1);
-        expect(bodies.filter(body => body.success === null)).toHaveLength(1);
-
-        const laterReplay = await dispatch(app, '/form', { cookie: copiedCookie });
-        expect(await laterReplay.json()).toMatchObject({ success: null, oldName: null });
-    });
-
-    it('fails closed at process claim capacity and purges expired claims before accepting new ones', async () => {
-        __resetProcessFlashClaimsForTests(1);
-        let now = 1_750_000_000_000;
-        vi.spyOn(Date, 'now').mockImplementation(() => now);
-
-        const makeExpiryApp = (maxAge: number, value: string) => {
-            const app = new Hono<{ Bindings: { APP_SECRET?: string } }>();
-            app.use('*', createFlashMiddleware({ maxAge }));
-            app.post('/write', c => { flash('notice', value); return c.redirect('/read'); });
-            app.get('/read', c => c.json({ notice: flashed<string>('notice') ?? null }));
-            return app;
-        };
-        const shortApp = makeExpiryApp(1, 'short');
-        const longApp = makeExpiryApp(10, 'long');
-        const request = (app: typeof shortApp, path: string, cookie?: string, method = 'GET') => app.fetch(
-            new Request(`https://test${path}`, {
-                method,
-                headers: cookie ? { cookie: `cossack_flash=${cookie}` } : undefined,
-            }),
-            { APP_SECRET: SECRET },
-        );
-
-        try {
-            const shortWrite = await request(shortApp, '/write', undefined, 'POST');
-            const shortToken = getSetCookie(shortWrite, 'cossack_flash')!;
-            expect((await (await request(shortApp, '/read', shortToken)).json() as { notice: string }).notice).toBe('short');
-
-            now += 100;
-            const longWrite = await request(longApp, '/write', undefined, 'POST');
-            const longToken = getSetCookie(longWrite, 'cossack_flash')!;
-            const full = await request(longApp, '/read', longToken);
-            expect(full.status).toBe(503);
-            expect(await full.json()).toMatchObject({ code: 'COSSACK_FLASH_REPLAY_UNAVAILABLE' });
-            expect(getSetCookie(full, 'cossack_flash')).toBe('');
-            const stillClaimed = await request(shortApp, '/read', shortToken);
-            expect(await stillClaimed.json()).toEqual({ notice: null });
-
-            now += 901;
-            const accepted = await request(longApp, '/read', longToken);
-            expect(accepted.status).toBe(200);
-            expect(await accepted.json()).toEqual({ notice: 'long' });
-        } finally {
-            vi.restoreAllMocks();
-            __resetProcessFlashClaimsForTests();
-        }
-    });
-
-    it('does not consume a Cloudflare flash token on background RPC and atomically rejects replayed page reads', async () => {
-        const app = makeApp();
-        const coordinator = makeFlashCoordinator();
-        const post = await dispatch(app, '/submit', { method: 'POST', coordinator: coordinator.namespace });
-        const token = getSetCookie(post, 'cossack_flash');
-        expect(token).toBeTruthy();
-
-        const background = await dispatch(app, '/crpc', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace });
-        expect(background.status).toBe(404);
-        expect(coordinator.claimed.size).toBe(0);
-
-        const reads = await Promise.all([
-            dispatch(app, '/form', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace }),
-            dispatch(app, '/form', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace }),
-        ]);
-        const bodies = await Promise.all(reads.map(response => response.json())) as { success: string | null }[];
-        expect(bodies.filter(body => body.success === 'Saved successfully!')).toHaveLength(1);
-        expect(bodies.filter(body => body.success === null)).toHaveLength(1);
-        expect(coordinator.claimed.size).toBe(1);
-        expect(coordinator.names).toHaveLength(2);
-        expect(coordinator.names.every(name => name.startsWith('cossack.flash.v1:'))).toBe(true);
-
-        const replay = await dispatch(app, '/form', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace });
-        expect(await replay.json()).toMatchObject({ success: null, oldName: null });
-    });
-
-    it('fails closed with a cleared cookie when Cloudflare cannot use the flash coordinator', async () => {
-        const app = makeApp();
-        const post = await dispatch(app, '/submit', { method: 'POST' });
-        const token = getSetCookie(post, 'cossack_flash');
-        expect(token).toBeTruthy();
-        vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
-        expect(isCloudflareRuntime()).toBe(true);
-        const response = await dispatch(app, '/form', { cookie: `cossack_flash=${token}` });
-        expect(response.status).toBe(503);
-        expect(await response.json()).toMatchObject({ code: 'COSSACK_FLASH_REPLAY_UNAVAILABLE' });
-        expect(getSetCookie(response, 'cossack_flash')).toBe('');
-    });
-
-    it('fails closed if a Cloudflare flash claim call fails', async () => {
-        const app = makeApp();
-        const coordinator = makeFlashCoordinator();
-        const post = await dispatch(app, '/submit', { method: 'POST', coordinator: coordinator.namespace });
-        const token = getSetCookie(post, 'cossack_flash')!;
-        coordinator.errors.add('all');
-        const response = await dispatch(app, '/form', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace });
-        expect(response.status).toBe(503);
-        expect(await response.json()).toMatchObject({ code: 'COSSACK_FLASH_REPLAY_UNAVAILABLE' });
-        expect(getSetCookie(response, 'cossack_flash')).toBe('');
     });
 
     it('enforces the signed max-age on the server when a copied cookie is replayed later', async () => {
@@ -451,14 +305,13 @@ describe('flash middleware: keep and reflash', () => {
         expect(res.headers.getSetCookie()).toEqual([]);
     });
 
-    it('a kept cookie is a new single-use token', async () => {
+    it('a kept cookie is read once more', async () => {
         const app = keepApp();
         const cookie = await start(app);
         const kept = nextCookie(await dispatch(app, '/reflash', { cookie }))!;
-        expect(kept).not.toBe(cookie);
-        expect(await (await dispatch(app, '/all', { cookie })).json()).toEqual({ all: {}, oldName: null });
-        expect(await (await dispatch(app, '/all', { cookie: kept })).json()).toMatchObject({ all: { success: 'Saved successfully!' } });
-        expect(await (await dispatch(app, '/all', { cookie: kept })).json()).toEqual({ all: {}, oldName: null });
+        const read = await dispatch(app, '/all', { cookie: kept });
+        expect(await read.json()).toMatchObject({ all: { success: 'Saved successfully!' } });
+        expect(getSetCookie(read, 'cossack_flash')).toBe('');
     });
 
     it('a background transport leaves the cookie alone, and adds kept values when it flashes', async () => {

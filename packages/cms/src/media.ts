@@ -77,15 +77,6 @@ export function mediaUrl(file: { readonly id: string; readonly name: string }): 
     return `/media/${file.id}/${encodeURIComponent(file.name)}`;
 }
 
-export function formatBytes(size: number): string {
-    if (size < 1024) return `${size} B`;
-    const units = ['KB', 'MB', 'GB'];
-    let value = size / 1024;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
-    return `${value >= 10 ? Math.round(value) : Math.round(value * 10) / 10} ${units[unit]}`;
-}
-
 const ascii = (bytes: Uint8Array, offset: number, length: number) => String.fromCharCode(...bytes.subarray(offset, offset + length));
 
 export function matchesSignature(contentType: string, head: Uint8Array): boolean {

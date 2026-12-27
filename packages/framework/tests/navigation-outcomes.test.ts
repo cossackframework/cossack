@@ -59,7 +59,7 @@ class App extends Component {
     setCurrentPage(page: any) { fixture.page = page; }
     mount() {}
     async _frameworkRenderNavigation(isCurrent: () => boolean) {
-        if (this.children === '/slow') {
+        if (String(this.children) === '/slow') {
             fixture.renderStarted = true;
             if (fixture.renderGate) await fixture.renderGate;
             if (fixture.renderError) throw new Error('render failed');

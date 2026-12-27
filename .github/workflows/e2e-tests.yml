@@ -19,9 +19,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e-tests:
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      generated_app: ${{ steps.changes.outputs.generated_app }}
+      studio: ${{ steps.changes.outputs.studio }}
 
     steps:
       - name: Checkout repository
@@ -51,7 +54,7 @@ jobs:
           else
             # Shared dependencies and CI changes affect every optional suite.
             if ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- \
-              package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows; then
+              package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows .github/actions; then
               generated_app=true
               studio=true
             fi
@@ -83,20 +86,19 @@ jobs:
             echo "studio=$studio"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+  unit-tests:
+    name: Types, public API and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install and build
+        uses: ./.github/actions/prepare
         with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build workspace libraries
-        run: pnpm run build
+          chromium: true
 
       - name: Check package types
         run: pnpm run typecheck
@@ -104,28 +106,22 @@ jobs:
       - name: Check the public API
         run: pnpm run api:check
 
-      - name: Read Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # Keyed on the Playwright version, which pins the browser builds. With a
-      # cache hit the install below skips the download and only adds system
-      # libraries (--with-deps), which the cache does not hold.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-
-      - name: Install Chromium and recording dependencies
-        run: pnpm --filter @cossackframework/framework exec playwright install chromium --with-deps
-
       - name: Run all unit tests
         run: pnpm run test:unit
 
-      - name: Test generated app with local package tarballs
-        if: steps.changes.outputs.generated_app == 'true'
-        run: pnpm run test:scaffold:local
+  framework-e2e:
+    name: Framework E2E tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install and build
+        uses: ./.github/actions/prepare
+        with:
+          chromium: true
 
       - name: Run Framework E2E tests
         run: pnpm --filter @cossackframework/framework run test:e2e
@@ -138,23 +134,63 @@ jobs:
         env:
           CI: true
 
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('packages/framework/playwright-report/**', 'packages/framework/test-results/**') != '' }}
+        with:
+          name: playwright-report-framework
+          path: |
+            packages/framework/playwright-report/
+            packages/framework/test-results/
+          retention-days: 30
+
+  generated-app:
+    name: Generated app and Studio
+    needs: changes
+    if: needs.changes.outputs.generated_app == 'true' || needs.changes.outputs.studio == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install and build
+        uses: ./.github/actions/prepare
+        with:
+          chromium: true
+
+      - name: Test generated app with local package tarballs
+        if: needs.changes.outputs.generated_app == 'true'
+        run: pnpm run test:scaffold:local
+
       - name: Run Studio E2E tests
-        if: steps.changes.outputs.studio == 'true'
+        if: needs.changes.outputs.studio == 'true'
         run: pnpm --filter @cossackframework/studio exec playwright test
         env:
           CI: true
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && hashFiles('packages/framework/playwright-report/**', 'packages/studio/playwright-report/**', 'packages/framework/test-results/**', 'packages/studio/test-results/**') != '' }}
+        if: ${{ !cancelled() && hashFiles('packages/studio/playwright-report/**', 'packages/studio/test-results/**') != '' }}
         with:
-          name: playwright-report
+          name: playwright-report-studio
           path: |
-            packages/framework/playwright-report/
             packages/studio/playwright-report/
-            packages/framework/test-results/
             packages/studio/test-results/
           retention-days: 30
+
+  # The name is a required check of the master branch.
+  e2e-tests:
+    needs: [changes, unit-tests, framework-e2e, generated-app]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every job above
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
 
   # The database, Studio and CMS suites on real PostgreSQL, MySQL and RomeDB servers.
   # The name is a required check of the master branch.

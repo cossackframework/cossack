@@ -1,4 +1,4 @@
-import { escapeHtml } from './richtext';
+import { escapeHtml } from './text';
 
 export type TokenClass = 'c' | 's' | 'n' | 'k' | 't' | 'f' | 'a' | 'g' | 'o' | 'i' | 'd';
 

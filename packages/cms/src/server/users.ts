@@ -1,8 +1,9 @@
-import { ClientError, type RomeDB, type Value } from '@cossackframework/romedb';
+import { ClientError, type RomeDB, type Statement, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { SYSTEM_META } from '../field-groups';
 import { slugify } from '../fields';
 import { NETWORK_ADMIN, userPrincipal, type Principal, hasPermission, PERMISSIONS, systemPrincipal } from '../permissions';
+import { isResultTooLarge } from './budget';
 import { uniqueFieldOf, type FieldValues } from './field-values';
 import { personPermissions, type PeoplePort, type Person, type PersonRole } from './people';
 import type { HostKernel } from './kernel';
@@ -29,6 +30,9 @@ export interface CmsUser {
     readonly slug: string | null;
     readonly account: 'site' | 'network';
 }
+
+/** What the site shows of an author. */
+export type AuthorProfile = Pick<CmsUser, 'id' | 'name' | 'avatar' | 'status' | 'meta' | 'slug'>;
 
 export interface CmsRole {
     readonly id: string;
@@ -60,6 +64,15 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const WRITE = { kind: 'cms.users', retryConflicts: 5 } as const;
 const PER_READ = 200;
 
+function slugStatement(ids: readonly string[]): Statement {
+    const params = Object.fromEntries(ids.map((id, index) => [`$u${index}`, id])) as { [key: string]: Value };
+    return { rql: `SELECT user_id, slug FROM cms_authors WHERE user_id IN (${ids.map((_, index) => `$u${index}`).join(', ')})`, params };
+}
+
+function slugRows(rows: readonly (readonly Value[])[]): Map<string, string> {
+    return new Map(rows.map(row => [row[0] as string, row[1] as string]));
+}
+
 export class CmsUsers {
     readonly #kernel: HostKernel;
     readonly #db: RomeDB;
@@ -78,10 +91,18 @@ export class CmsUsers {
     }
 
     async #slugs(ids: readonly string[]): Promise<Map<string, string>> {
-        if (!ids.length) return new Map();
-        const params = Object.fromEntries(ids.map((id, index) => [`$u${index}`, id])) as { [key: string]: Value };
-        const result = await this.#db.read([{ rql: `SELECT user_id, slug FROM cms_authors WHERE user_id IN (${ids.map((_, index) => `$u${index}`).join(', ')})`, params }]);
-        return new Map(result.results[0]!.rows.map(row => [row[0] as string, row[1] as string]));
+        return slugRows((await this.#db.read([slugStatement(ids)])).results[0]!.rows);
+    }
+
+    async #details(ids: readonly string[]): Promise<[Map<string, { readonly [field: string]: unknown }>, Map<string, string>]> {
+        if (!ids.length) return [new Map(), new Map()];
+        try {
+            const { results } = await this.#db.read([this.#fields.readStatement(ids), slugStatement(ids)]);
+            return [this.#fields.decode(results[0]!.rows), slugRows(results[1]!.rows)];
+        } catch (error) {
+            if (!isResultTooLarge(error)) throw error;
+            return Promise.all([this.#fields.read(ids), this.#slugs(ids)]);
+        }
     }
 
     async #freeSlug(text: string, id: string): Promise<string> {
@@ -107,7 +128,7 @@ export class CmsUsers {
 
     async #users(people: ReadonlyMap<string, Person>): Promise<Map<string, CmsUser>> {
         const ids = [...people.keys()];
-        const [values, slugs] = await Promise.all([ids.length ? this.#fields.read(ids) : new Map<string, { readonly [field: string]: unknown }>(), this.#slugs(ids)]);
+        const [values, slugs] = await this.#details(ids);
         return new Map(ids.map(id => [id, this.#user(people.get(id)!, values.get(id) ?? NO_VALUES, slugs.get(id) ?? null)]));
     }
 
@@ -119,6 +140,13 @@ export class CmsUsers {
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && id.length > 0))].slice(0, PER_READ);
         if (!wanted.length) return new Map();
         return this.#users(await this.#people.getMany(wanted));
+    }
+
+    async profiles(ids: readonly string[]): Promise<Map<string, AuthorProfile>> {
+        const wanted = [...new Set(ids.filter(id => typeof id === 'string' && id.length > 0))].slice(0, PER_READ);
+        if (!wanted.length) return new Map();
+        const [people, [values, slugs]] = await Promise.all([this.#people.names(wanted), this.#details(wanted)]);
+        return new Map([...people].map(([id, person]) => [id, Object.freeze({ ...person, meta: values.get(id) ?? NO_VALUES, slug: slugs.get(id) ?? null })]));
     }
 
     async findByEmail(email: string): Promise<CmsUser | null> {
@@ -197,7 +225,7 @@ export class CmsUsers {
         return id ? this.get(id) : null;
     }
 
-    async withSlugs(users: ReadonlyMap<string, CmsUser>): Promise<Map<string, CmsUser>> {
+    async withSlugs<User extends Pick<CmsUser, 'name' | 'slug'>>(users: ReadonlyMap<string, User>): Promise<Map<string, User>> {
         const result = new Map(users);
         for (const [id, user] of users) {
             if (user.slug) continue;

@@ -20,11 +20,11 @@ const codes = ({ diagnostics }) => diagnostics.map(item => item.code);
 const assets = run_worker_first => ({ assets: { binding: 'ASSETS', run_worker_first } });
 
 describe('deployment inspection', () => {
-  it.each([undefined, false, ['/private/*'], ['/*'], ['!/assets/*', '/*'], ['/*', '!/assets/*', '!/private/*'], ['/*', '!/*']])(
+  it.each([undefined, false, ['/private/*'], ['/*'], ['!/assets/*', '/*'], ['/*', '!/assets/*', '/private/*'], ['/*', '!/*']])(
     'rejects assets that can bypass the Worker (%j)', async runWorkerFirst => {
       const root = await project({ assets: { binding: 'ASSETS', html_handling: 'drop-trailing-slash', run_worker_first: runWorkerFirst } });
       expect((await inspectDeployment(root)).diagnostics).toContainEqual({ code: 'COSSACK_ASSETS_WORKER_FIRST_REQUIRED', severity: 'error',
-        message: 'Set assets.runWorkerFirst to true or to ["/*","!/assets/*"]. Any other value lets Cloudflare serve public files before authentication and route policies run.' });
+        message: 'Set assets.runWorkerFirst to true or to ["/*","!/assets/*"]. To serve static pages without the Worker, add their paths after it, such as "!/docs/*". Any other value lets Cloudflare serve public files before authentication and route policies run.' });
     });
 
   it.each([true, ['/*', '!/assets/*']])('accepts %j and rejects a renamed framework binding', async runWorkerFirst => {

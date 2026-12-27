@@ -7,7 +7,8 @@ import { defineAction, defineFilter, type ExtensionPoint } from '@cossackframewo
 import { cronProblem } from './cron';
 import { EXTENSION_POINTS } from './hooks';
 import { memberRuleProblems, OWNER_NAME, resourceProblems, type ResourceAction, type ResourceDeclaration } from './resource';
-import { themeProblems, type ThemeManifest } from './theme';
+import type { ThemeManifest } from './theme';
+import { themeProblems } from './theme-check';
 import { pluginSettingsProblems, type PluginSettingsDeclaration } from './plugin-settings';
 
 export interface CommandOption {

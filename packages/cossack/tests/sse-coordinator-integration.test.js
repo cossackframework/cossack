@@ -188,37 +188,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   expect((await afterCustom).at(-1).type).toBe('done');
 }, 60_000);
 
-it('atomically consumes signed flash nonces across Workers and rejects invalid expiry input', async () => {
-  directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-flash-claims-'));
-  const coordinator = fileURLToPath(new URL('../../framework/src/SseDurableObject.ts', import.meta.url));
-  const main = path.join(directory, 'worker.ts');
-  await fs.writeFile(main, `
-    import { SseDurableObject } from ${JSON.stringify(coordinator)};
-    export { SseDurableObject };
-    export default { async fetch(request, env) {
-      const url = new URL(request.url);
-      const nonce = url.searchParams.get('nonce') || '';
-      const expiresAt = Date.now() + Number(url.searchParams.get('expiresInMs'));
-      return Response.json(await env.COSSACK_SSE.getByName('cossack.flash.v1:' + nonce).claimFlash(nonce, expiresAt));
-    } };
-  `);
-  const common = { compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main),
-    env: { COSSACK_SSE: durableObject('claim-first', 'SseDurableObject') } };
-  server = createTestServer({ workers: [
-    { miniflareConfig: { ...common, name: 'claim-first', exports: { SseDurableObject: sqliteObject } } },
-    { miniflareConfig: { ...common, name: 'claim-second' } },
-  ] });
-  const { url } = await server.listen();
-  const nonce = crypto.randomUUID();
-  const claimPath = `/claim?nonce=${nonce}&expiresInMs=300000`;
-  const claims = await Promise.all(['claim-first', 'claim-second'].map(worker =>
-    server.getWorker(worker).fetch(new URL(claimPath, url)).then(response => response.json())));
-  expect(claims.sort()).toEqual([false, true]);
-  expect(await (await server.getWorker('claim-first').fetch(new URL(claimPath, url))).json()).toBe(false);
-  expect(await (await server.fetch('/claim?nonce=invalid&expiresInMs=300000')).json()).toBe(false);
-  expect(await (await server.fetch(`/claim?nonce=${crypto.randomUUID()}&expiresInMs=-1`)).json()).toBe(false);
-}, 60_000);
-
 it('cancels native queued callbacks and pending guards without releasing another action’s slot', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-sse-cancellation-'));
   const coordinator = fileURLToPath(new URL('../../framework/src/SseDurableObject.ts', import.meta.url));

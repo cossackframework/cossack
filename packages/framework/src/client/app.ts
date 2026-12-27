@@ -12,8 +12,9 @@ import {
 } from '@cossackframework/core/internal';
 import { registerLocale, getDefaultLocale, getLocale } from '@cossackframework/core';
 import { setSupportedLocales, setDefaultLocale, setLocaleLoader, __hydrateLocale } from '@cossackframework/core/internal';
-import { CossackElement, captureRenderDrafts } from '@cossackframework/renderer';
+import { CossackElement, LiveSlot, captureRenderDrafts } from '@cossackframework/renderer';
 import { classifyRoute, computeRouteIds, createRouteMatcher, filePathToHttpRoute, filePathToRoutePath, resolvePageRouteFiles } from '../route-ids.js';
+import { NAVIGATION_CONTENT_TYPE, NAVIGATION_HEADER, type NavigationPage } from '../navigation-page.js';
 import registry from 'virtual:cossack-pages';
 import { supportedLocales, defaultLocale, loadCatalog } from 'virtual:cossack-lang';
 import '../i18n-globals.js';
@@ -112,7 +113,6 @@ function parseStateFromHTML(html: string) {
   if (state) return {
     state,
     build: doc.getElementById('cossack-state')?.dataset.build,
-    title: doc.title,
     lang: doc.documentElement.getAttribute('lang') ?? '',
     modulePreloads: Array.from(
       doc.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')
@@ -172,11 +172,13 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
   trace({ phase: 'cache', decision: inFlightPages.has(key) ? 'shared' : 'miss' });
   const requestEpoch = pageCacheEpoch;
   return inFlightPages.read(key, async requestSignal => {
-    const response = await fetch(key, { signal: requestSignal });
+    const response = await fetch(key, { signal: requestSignal, headers: { [NAVIGATION_HEADER]: '1' } });
     requestSignal.throwIfAborted();
-    const html = await response.text();
+    const text = await response.text();
     requestSignal.throwIfAborted();
-    const parsed = parseStateFromHTML(html);
+    // Static files and caches answer with the whole document.
+    const parsed = response.headers.get('Content-Type')?.startsWith(NAVIGATION_CONTENT_TYPE)
+      ? __parseWire(text) as NavigationPage : parseStateFromHTML(text);
     __reportClientBuild(parsed?.build);
     const boundary = parsed?.state?._cossackBoundary;
     const source = routeIdMap.get(parsed?.state?.componentRouteId);
@@ -345,14 +347,22 @@ export async function createClientApp({
   const rootOwnershipKey = (state: any) => layoutOwnershipKey(state?._app_state ?? {}, state, AppComponent);
   let rootOwnership = rootOwnershipKey(window.__INITIAL_STATE__);
 
+  /** The place of a page or a layout in the document, so that it can render without the components around it. */
+  const slots = new WeakMap<Cossack, LiveSlot>();
+
   const composeContent = (rendered?: { instance: Cossack; template: unknown }) => {
     if (!currentPage) return null;
-    const page = loadingPage ?? currentPage;
-    let body = rendered?.instance === page ? rendered.template : (page as any)._getWrappedTemplate();
+    const place = (instance: Cossack) => {
+      const slot = slots.get(instance) ?? new LiveSlot();
+      slots.set(instance, slot);
+      slot.value = rendered?.instance === instance ? rendered.template : (instance as any)._getWrappedTemplate();
+      return slot;
+    };
+    let body = place(loadingPage ?? currentPage);
     for (let i = currentLayoutInstances.length - 1; i >= 0; i--) {
        const layout = currentLayoutInstances[i];
        layout.children = body;
-       body = (layout as any)._getWrappedTemplate();
+       body = place(layout);
     }
     return body;
   }
@@ -472,7 +482,11 @@ export async function createClientApp({
       const active = () => currentPage === instance || currentLayoutInstances.includes(instance);
       instance.updateHead = () => { if (active()) syncHead(); };
       let output: { template: unknown } | undefined;
-      if (typeof instance.addRenderListener === 'function') instance.addRenderListener(template => { output = { template }; });
+      let placed = false;
+      if (typeof instance.addRenderListener === 'function') instance.addRenderListener(template => {
+        placed = active() && !loadingPage && slots.get(instance)?.update(template) === true;
+        output = placed ? undefined : { template };
+      });
       const takeOutput = (): { instance: Cossack; template: unknown } | undefined => {
         const rendered = output;
         output = undefined;
@@ -483,9 +497,11 @@ export async function createClientApp({
       instance.requestUpdate = async (name?: string, oldValue?: unknown) => {
         if (!active() || (instance as any)._phase === LifecyclePhase.Destroyed) return false;
         output = undefined;
+        placed = false;
         const update = original(name, oldValue);
         await update;
         if (!active()) return false;
+        if (placed) { syncHead(); return true; }
         if (!(update instanceof Promise) || composed?.update !== update) {
           composed = { update, render: triggerAppUpdate(active, takeOutput()) };
         }
@@ -941,7 +957,8 @@ export async function createClientApp({
       if (!handled) {
         return settle({ outcome: 'failed', url, error });
       }
-      window.location.reload();
+      if (navigationType === 'traverse' || navigationCommitted) window.location.reload();
+      else window.location.assign(url);
       return settle({ outcome: 'failed', url, error });
     } finally {
       prepared?.dispose();
@@ -993,6 +1010,7 @@ export async function createClientApp({
     return navigate(url, false, options);
   };
   Cossack._onNavigate = dispatchNavigate;
+  (globalThis as { __cossack_navigate?: typeof dispatchNavigate }).__cossack_navigate = dispatchNavigate;
   Cossack._onUpdateUrlState = async (sourceUrl, build, isCurrent, options) => {
     if (historyMove) await historyMove.promise;
     const source = new URL(sourceUrl, window.location.href);

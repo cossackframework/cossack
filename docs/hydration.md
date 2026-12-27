@@ -15,6 +15,21 @@ Hydration connects a component in the browser to the HTML from the server. If th
 
 For `state-type`, compare the value that the server sets with the initial value of the field. If the field is a union type on purpose, you can ignore the warning.
 
+## Pages without JavaScript
+
+A page that only shows content needs no JavaScript in the browser. Set `hydrate: false`, and the page is sent without the client code and without its state:
+
+```ts
+@Page({ hydrate: false })
+export default class Terms extends Cossack {
+  render() {
+    return html`<h1>Terms</h1>`;
+  }
+}
+```
+
+This includes the layouts and the app component around it, so event handlers, `@Client` methods and lifecycle hooks do not run on this page. Links load the next page from the start. Forms post to [`post()`](./forms.md#without-javascript). The page must use the `http` transport. You can combine it with `ssg: true`.
+
 ## Input before hydration
 
 A visitor can type or choose before the JavaScript loads. For fields with `.value` or `.checked`, hydration keeps that input and then sends `input` and `change` events, so your handlers and `bind()` get it.

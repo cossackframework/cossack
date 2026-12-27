@@ -14,6 +14,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
 import { clientBuild, renderRoot, TemplateHelpers } from './root.js';
+import { cachedPage, type PageStore } from './page-cache.js';
+import { NAVIGATION_CONTENT_TYPE, NAVIGATION_HEADER, type NavigationPage } from './navigation-page.js';
 import {
     Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware,
     type PublicUserProjection,
@@ -593,7 +595,18 @@ export function createApp(options: CreateAppOptions = {}) {
   };
 
   const createSsrHandler = (PageComponent: new () => Cossack, path: string, pageOptions?: PageOptions) => {
+    const render = createPageRenderer(PageComponent, path, pageOptions);
+    const cache = pageOptions?.cache;
+    if (!cache) return render;
     return async (c: Context) => {
+      const store = !import.meta.env.DEV && isCloudflareRuntime() ? (caches as unknown as { default: PageStore }).default : undefined;
+      const version = `${clientBuild(await getManifest(c.env)) ?? ''}-${getLocale()}`;
+      return cachedPage(c, cache, version, store, () => render(c));
+    };
+  };
+
+  const createPageRenderer = (PageComponent: new () => Cossack, path: string, pageOptions?: PageOptions) => {
+    return async (c: Context): Promise<Response> => {
       const failureContext = createServerFailureContext(c, { route: filePathToHttpRoute(path),
         action: 'render', runtime: options.runtimeAdapter?.name ?? 'cloudflare' });
       const inlineCss = await getInlineCss(c.env);
@@ -732,6 +745,14 @@ export function createApp(options: CreateAppOptions = {}) {
 
         const headTags = Cossack.composeHead(pageInstance, layoutInstances, appInstance);
 
+        c.header('X-Cossack-Request-Id', failureContext.requestId);
+        c.header('Content-Type', 'text/html');
+        if (user) c.header('Cache-Control', 'private, no-store');
+        const manifest = await getManifest(c.env);
+        const document = { body: finalHtml, manifest, headTags, componentStyles, inlineCss,
+          htmlTemplate: options.htmlTemplate, lang: getLocale(), nonce: c.get('secureHeadersNonce') };
+        if (pageOptions?.hydrate === false) return c.body(renderRoot({ ...document, hydrate: false }));
+
         const pageInitialState = await browserState(c, pageInstance, pageOptions, c.req.param() || {});
         if (import.meta.env.DEV) {
           warnLargeCallState([[path, pageInstance], ...layoutPaths.map((layoutPath, index) => [layoutPath, layoutInstances[index]] as const),
@@ -773,24 +794,19 @@ export function createApp(options: CreateAppOptions = {}) {
           ...(Object.keys(realtimeComponentTargets).length ? { realtimeComponents: realtimeComponentTargets } : {}),
         };
 
-        c.header('X-Cossack-Request-Id', failureContext.requestId);
-        c.header('Content-Type', 'text/html');
-        if (user) c.header('Cache-Control', 'private, no-store');
-        const manifest = await getManifest(c.env);
         const modulePreloads = getModulePreloads(manifest, path, layoutPaths, sources);
+        if (c.req.header(NAVIGATION_HEADER)) {
+          const page: NavigationPage = { state: finalInitialState, build: clientBuild(manifest), lang: getLocale(), modulePreloads };
+          c.header('Content-Type', NAVIGATION_CONTENT_TYPE);
+          c.header('Cache-Control', 'private, no-store');
+          return c.body(__stringifyWire(page));
+        }
         return c.body(
           renderRoot({
-            body: finalHtml,
+            ...document,
             initialState: finalInitialState,
-            manifest,
-            headTags,
-            componentStyles,
-            inlineCss,
             modulePreloads,
-            htmlTemplate: options.htmlTemplate,
-            lang: getLocale(),
             localePreloadHref: getLocalePreloadHref(manifest),
-            nonce: c.get('secureHeadersNonce'),
           }),
         );
       } catch (err) {

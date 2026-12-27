@@ -88,7 +88,9 @@ describe.skipIf(!live)('site search index', () => {
 
     it('rebuilds in rounds, and again for a collection whose path changes', async () => {
         const context = { principal: editor };
-        for (let index = 0; index < 190; index++) await cms.resource('cms/posts').create({ title: `Heron ${index}`, status: 'published' }, context);
+        for (let start = 0; start < 190; start += 10) {
+            await Promise.all(Array.from({ length: 10 }, (_, index) => cms.resource('cms/posts').create({ title: `Heron ${start + index}`, status: 'published' }, context)));
+        }
         await settle();
         const before = (await cms.search.status()).entries;
         expect(before).toBeGreaterThan(210);

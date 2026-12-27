@@ -9,6 +9,7 @@ export interface StandardMarkdownFrontmatter {
   canonical?: string;
   aliases?: readonly string[];
   ssg?: boolean;
+  hydrate?: boolean;
 }
 export type MarkdownFrontmatter<Extensions extends object = Record<never, never>> =
   StandardMarkdownFrontmatter & Partial<Extensions>;
@@ -40,7 +41,7 @@ const validated = new WeakSet<object>();
 export function isValidatedMarkdownFrontmatter(value: unknown): value is MarkdownFrontmatter<Record<string, unknown>> {
   return !!value && typeof value === 'object' && validated.has(value);
 }
-const STANDARD = new Set(['title', 'description', 'image', 'author', 'date', 'locale', 'canonical', 'aliases', 'ssg']);
+const STANDARD = new Set(['title', 'description', 'image', 'author', 'date', 'locale', 'canonical', 'aliases', 'ssg', 'hydrate']);
 const identifier = (name: string) => /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)
   && !['__proto__', 'constructor', 'prototype'].includes(name);
 function sourceLocation(field: string, options: MarkdownFrontmatterOptions<any>) {
@@ -104,7 +105,7 @@ export function validateMarkdownFrontmatter<Extensions extends object = Record<n
         if (!identifier(name) || !('value' in descriptor)) { reject(name, 'a named data field'); continue; }
         const entry = descriptor.value;
         if (STANDARD.has(name)) {
-          if (name === 'ssg') {
+          if (name === 'ssg' || name === 'hydrate') {
             if (typeof entry !== 'boolean') reject(name, 'a boolean'); else result[name] = entry;
           } else if (name === 'aliases') {
             if (!Array.isArray(entry) || entry.length > 256) reject(name, 'an array of static root-relative route paths');

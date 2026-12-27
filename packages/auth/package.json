@@ -2,6 +2,7 @@
   "name": "@cossackframework/auth",
   "version": "1.0.0-rc.4",
   "type": "module",
+  "sideEffects": false,
   "description": "Authentication utilities for the Cossack Framework",
   "license": "MIT",
   "keywords": [

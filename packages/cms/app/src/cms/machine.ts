@@ -1,6 +1,7 @@
 import { ANONYMOUS, mediaUrl, recordTitle, resolveBindings, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
 import { ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, richTextMarkdown } from '@cossackframework/cms/internal';
 import { excerptOf, type CmsHost } from '@cossackframework/cms/server';
+import { authorsOf } from './authors';
 import { type CmsFile } from '@cossackframework/cms/server/internal';
 import { bindingScopes, isMembersOnly, isProtected } from './site';
 
@@ -76,7 +77,7 @@ export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefini
     }
     const image = resource.fields.featuredImage?.media && typeof record.featuredImage === 'string' ? media(record.featuredImage) : null;
     const authorIds = ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage') ? entryAuthors(record) : [];
-    const users = await cms.users.getMany(authorIds);
+    const users = await authorsOf(cms, authorIds);
     const authors = authorIds.map(id => users.get(id)?.name).filter((name): name is string => !!name);
     const taxonomyFields = fields.filter(([, declaration]) => declaration.taxonomy);
     const terms = await cms.taxonomies.getMany(taxonomyFields.flatMap(([name]) => Array.isArray(record[name]) ? record[name] as string[] : []));

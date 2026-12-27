@@ -68,6 +68,21 @@ The `deps` function runs in the browser, and its values are public. Do not put s
 
 Dependencies and results can hold finite numbers, strings, booleans, null, `Date`, `Map`, `Set`, `bigint`, arrays, and plain objects without cycles. Map model instances to plain objects. Dependencies cannot contain `undefined`. Other values fail with `ServerResourceSerializationError`.
 
+## Slow data
+
+A page is sent after all its `server$` data is loaded. For slow data that is not needed at once, set `defer: true`. The page is then sent with the `initial` value, and the browser loads the data after the first render:
+
+```typescript
+reviews = server$(async () => loadReviews(), { initial: [], defer: true });
+
+render() {
+    const reviews = this.resourceStatus$('reviews');
+    return html`${reviews.state === 'ready' ? reviews.value.map(review => html`<p>${review.text}</p>`) : 'Loading…'}`;
+}
+```
+
+This also works on [static pages](./static-site-generation.md), for data that differs per visitor. Search engines and visitors without JavaScript see the `initial` value.
+
 ## Refresh and invalidation
 
 These methods take the name of a public `server$` field. TypeScript checks the name and the type of the value:

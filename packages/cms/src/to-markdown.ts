@@ -1,5 +1,6 @@
 import { blockIsData, flattenBlocks, type Block, type BlockDeclaration } from './blocks';
-import { richTextBlocks, safeImageUrl, safeLinkUrl, type RichTextDoc, type RichTextNode } from './richtext';
+import { richTextBlocks, safeImageUrl, type RichTextDoc, type RichTextNode } from './richtext';
+import { safeLinkUrl } from './text';
 
 const escapeText = (text: string) => text.replace(/([\\`*_{}[\]<>])/g, '\\$1');
 

@@ -246,7 +246,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             this._serverResources.set(name, entry);
         }
         entry.loader = () => loader(...args);
-        if (!this._bindingServerResource && rpcReconstructionDepth === 0 && !entry.resolved && !entry.pending && !entry.failed) {
+        const deferred = options.defer === true && this.isServer;
+        if (!deferred && !this._bindingServerResource && rpcReconstructionDepth === 0 && !entry.resolved && !entry.pending && !entry.failed) {
             this._loadServerResource(name, entry);
         }
         return entry.value as TValue | undefined;
@@ -332,8 +333,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             if (!entry) throw new Error(`[Cossack] Unknown server$ resource "${name}". Declare it with server$() first.`);
             if (entry.failed) throw entry.error;
             if (entry.resolved) return entry.value as this[Name];
-            if (!entry.pending) throw new Error(`[Cossack] Cannot load server$ resource "${name}" now.`);
-            await entry.pending.catch(() => undefined);
+            if (!entry.pending && !entry.loader) throw new Error(`[Cossack] Cannot load server$ resource "${name}" now.`);
+            await (entry.pending ?? this._loadServerResource(name, entry)).catch(() => undefined);
             if (this._phase === LifecyclePhase.Destroyed) {
                 throw new Error(`[Cossack] Cannot load server$ resource "${name}" after ${this.constructor.name} was destroyed.`);
             }

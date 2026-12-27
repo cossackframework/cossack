@@ -77,6 +77,12 @@ class KeyResult
 class LiveResult
   constructor(value: unknown)
   readonly value: unknown
+class LiveSlot
+  constructor(value?: unknown)
+  readonly parts: Set<{ update(value: unknown): void; readonly startNode: Node }>
+  toString(): string
+  update(value: unknown): boolean
+  value: unknown
 class PreventDefaultResult
   constructor(handler: EventListener, novalidate: boolean)
   readonly handler: EventListener

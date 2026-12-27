@@ -1,0 +1,51 @@
+name: Install and build
+description: Install the dependencies, build the packages and, on request, install Chromium.
+
+inputs:
+  node-version:
+    description: The Node.js version.
+    default: '22'
+  chromium:
+    description: Install Chromium for Playwright.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Setup Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: 'pnpm'
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Build workspace libraries
+      shell: bash
+      run: pnpm run build
+
+    - name: Read Playwright version
+      id: playwright
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    # Keyed on the Playwright version, which pins the browser builds. With a
+    # cache hit the install below skips the download and only adds system
+    # libraries (--with-deps), which the cache does not hold.
+    - name: Cache Playwright browsers
+      if: inputs.chromium == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+    - name: Install Chromium and recording dependencies
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: pnpm --filter @cossackframework/framework exec playwright install chromium --with-deps

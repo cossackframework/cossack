@@ -42,6 +42,7 @@ export default class ServerFunctionsExample extends Cossack {
         },
         {
             deps: () => [this.region] as const,
+            defer: true,
             initial: {
                 region: 'asia',
                 message: 'Loading the initial region…',

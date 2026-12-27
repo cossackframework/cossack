@@ -11,7 +11,8 @@ import {
     languageFlag, languageName, notificationRules, resolvePresets, richTextBlocks, richTextParts, templateCandidates, transformable, urlList, type TemplatePage,
     type CommentShape, type CommentView, type EntryReference, type ResolvedMenuItem, type TermShape,
 } from '@cossackframework/cms/internal';
-import { excerptOf, renderMarkdown, type CmsHost, type CmsUser } from '@cossackframework/cms/server';
+import { excerptOf, renderMarkdown, type AuthorProfile, type CmsHost, type CmsUser } from '@cossackframework/cms/server';
+import { authorsOf } from './authors';
 import { brandIcon, lockedView, type CmsFile, type LoadedForm, type SiteLanguages } from '@cossackframework/cms/server/internal';
 import type { FormView } from '@cossackframework/cms';
 import { formView, type FormRequest } from './site-forms';
@@ -710,7 +711,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     if (options.full) for (const list of patterns.values()) for (const block of list as RenderedBlock[]) blockMediaIds(cms, block, mediaIds);
     const files = cms.files ? await cms.files.getMany([...mediaIds]) : new Map<string, CmsFile>();
     const articles = ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage');
-    const found = articles ? await cms.users.getMany([...new Set(records.flatMap(record => entryAuthors(record)))]) : new Map<string, CmsUser>();
+    const found = articles ? await authorsOf(cms, records.flatMap(record => entryAuthors(record))) : new Map<string, AuthorProfile>();
     const owners = articles && settings['seo.authorPages'] ? await cms.users.withSlugs(found) : found;
     const references = await referencedRecords(cms, fields, records);
     const taxonomyFields = fields.filter(([, declaration]) => declaration.taxonomy);
@@ -812,10 +813,10 @@ function commentHtml(text: string): string {
 async function commentsView(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, url: string, settings: SiteSettings, options: EntryViewOptions): Promise<CommentsView> {
     const open = cms.comments.open(collection, record, settings);
     let comments: CommentShape[] = [];
-    let users = new Map<string, CmsUser>();
+    let users = new Map<string, AuthorProfile>();
     try {
         comments = await cms.comments.forEntry(`cms/${collection.name}`, record.id);
-        users = await cms.users.getMany(comments.map(comment => comment.userId).filter((id): id is string => !!id));
+        users = await authorsOf(cms, comments.map(comment => comment.userId).filter((id): id is string => !!id));
     } catch (error) {
         comments = [];
         console.warn(`[cms] the comments of ${collection.name}/${record.id} were left off the page: ${error instanceof Error ? error.message : String(error)}`);

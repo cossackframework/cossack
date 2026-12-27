@@ -678,7 +678,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
             // static content (no server logic), so pre-render them by default —
             // they can't opt in via @Page({ ssg: true }) like .ts pages because
             // they aren't TypeScript.
-            Reflect.defineMetadata('page:options', { transport: 'http', ssg: ${frontmatter.ssg !== false} }, MdxPage);
+            Reflect.defineMetadata('page:options', { transport: 'http', ssg: ${frontmatter.ssg !== false}, hydrate: ${frontmatter.hydrate !== false} }, MdxPage);
 
             export default MdxPage;
           `,

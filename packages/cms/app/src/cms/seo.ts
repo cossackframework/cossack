@@ -4,7 +4,8 @@ import {
     ARTICLE_TYPES, entryAuthors, renderSeoTemplate, robotsDirectives, schemaGraph, schemaProperties, SCHEMA_PROPERTIES, TITLE_SEPARATORS, urlList,
     type SchemaAuthor, type SchemaBreadcrumb, type SchemaImage, type SchemaPage, type SchemaSite, type TermShape,
 } from '@cossackframework/cms/internal';
-import { type CmsHost, type CmsUser, type NetworkSite } from '@cossackframework/cms/server';
+import { type AuthorProfile, type CmsHost, type CmsUser, type NetworkSite } from '@cossackframework/cms/server';
+import { authorsOf } from './authors';
 import { MAIN_SITE, type CmsFile } from '@cossackframework/cms/server/internal';
 import { siteUrl, type CmsBindings } from './index';
 import type { SeoView } from './seo-head';
@@ -74,7 +75,7 @@ async function schemaSite(cms: CmsHost, origin: string, settings: SiteSettings, 
     };
 }
 
-function schemaAuthor(origin: string, user: CmsUser | undefined, settings: SiteSettings, prefix: string): SchemaAuthor | null {
+function schemaAuthor(origin: string, user: AuthorProfile | undefined, settings: SiteSettings, prefix: string): SchemaAuthor | null {
     if (!user) return null;
     const meta = user.meta;
     const page = settings['seo.authorPages'] ? authorUrl(user.slug, prefix) : null;
@@ -150,7 +151,7 @@ export async function entrySeo(cms: CmsHost, c: Context, collection: CollectionD
     const published = typeof record.publishedAt === 'number' ? new Date(record.publishedAt).toISOString() : '';
     const modified = new Date(record.updatedAt).toISOString();
     const ids = entryAuthors(record);
-    const users = await cms.users.getMany(ids);
+    const users = await authorsOf(cms, ids);
     const authors = ids.map(id => schemaAuthor(origin, users.get(id), settings, prefix)).filter(author => author !== null);
     const variables = { title: view.title, sep, site: settings['general.siteTitle'], tagline: settings['general.tagline'], excerpt: seo.description || summary || view.excerpt, author: authors.map(author => author.name).join(', '), collection: collection.label, date: view.date };
     const title = renderSeoTemplate(collection.seoTemplates?.title || settings['seo.entryTitle'], { ...variables, title: seo.title || view.title });

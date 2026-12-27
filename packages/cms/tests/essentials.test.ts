@@ -548,6 +548,23 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await cms.traffic.prune();
     });
 
+    it('writes counts once a minute, not on each request', async () => {
+        const hits = async () => Number((await service.database().read([{ rql: "SELECT hits FROM cms_not_found WHERE path = '/burst'" }])).results[0]!.rows[0]?.[0] ?? 0);
+        clock += 60_000;
+        await cms.traffic.recordNotFound('/burst');
+        expect(await hits()).toBe(1);
+        for (let index = 0; index < 5; index++) await cms.traffic.recordNotFound('/burst');
+        expect(await hits()).toBe(1);
+        clock += 60_000;
+        await cms.traffic.recordNotFound('/burst');
+        expect(await hits()).toBe(7);
+        for (let index = 0; index < 100; index++) await cms.traffic.recordNotFound(`/many-${index}`);
+        expect((await service.database().read([{ rql: "SELECT count(*) FROM cms_not_found WHERE path LIKE '/many-%'" }])).results[0]!.rows[0]![0]).toBe(100n);
+        await cms.traffic.recordNotFound('/burst');
+        await cms.traffic.forgetNotFound('/burst');
+        expect(await cms.traffic.notFound({ limit: 200 })).not.toContainEqual(expect.objectContaining({ path: '/burst' }));
+    });
+
     it('gives authors slugs and a public profile', async () => {
         const ada = await cms.users.create({ email: 'ada@example.com', name: 'Ada Lovelace', roles: ['author'] });
         expect(ada.slug).toBe('ada-lovelace');

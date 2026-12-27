@@ -20,6 +20,8 @@ export interface Person {
     readonly lastSignInAt: number | null;
 }
 
+export type PersonName = Pick<Person, 'id' | 'name' | 'avatar' | 'status'>;
+
 export interface PeopleListOptions {
     readonly search?: string;
     readonly role?: string;
@@ -38,6 +40,8 @@ export interface PersonInput {
 export interface PeoplePort {
     /** At most 200 IDs. Unknown IDs are left out. */
     getMany(ids: readonly string[]): Promise<Map<string, Person>>;
+    /** What visitors see of a person, without roles and sign-ins. At most 200 IDs. */
+    names(ids: readonly string[]): Promise<Map<string, PersonName>>;
     findByEmail(email: string): Promise<Person | null>;
     list(options?: PeopleListOptions): Promise<{ readonly users: readonly Person[]; readonly total: number }>;
     count(): Promise<number>;
@@ -83,6 +87,9 @@ export function memoryPeople(options: { now?: () => number; network?: PeoplePort
     return {
         async getMany(ids) {
             return new Map([...new Set(ids)].slice(0, 200).map(id => [id, person(id)] as const).filter((entry): entry is [string, Person] => entry[1] !== null));
+        },
+        async names(ids) {
+            return new Map([...await this.getMany(ids)].map(([id, { name, avatar, status }]) => [id, { id, name, avatar, status }]));
         },
         async findByEmail(value) {
             const normal = value.trim().toLowerCase();

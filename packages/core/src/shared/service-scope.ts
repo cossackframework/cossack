@@ -24,7 +24,7 @@ import { rpcFormData, snapshotRpcPayload } from './rpc-files';
 import { readRpcJsonResponse, readRpcHttpError } from './rpc-json';
 import { awaitRpcResponse } from './rpc-response';
 import { TRANSPORT_ROUTES } from './transport-routes';
-import { invalidateClientPageCache } from './page-cache';
+import { followServerRedirect, invalidateClientPageCache } from './page-cache';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { createRpcCall, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
 import { collectClientMethodMetadata } from './reactive-metadata';
@@ -437,7 +437,7 @@ export class ServiceScope {
                         invalidateClientPageCache();
                         if (typeof (data as any)._cossack_redirect === 'string') {
                             success = true;
-                            window.location.href = (data as any)._cossack_redirect;
+                            followServerRedirect((data as any)._cossack_redirect);
                             return (data as any)._cossack_return;
                         }
                         apply(data._cossack_service_state as Record<string, unknown>);

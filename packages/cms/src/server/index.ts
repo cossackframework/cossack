@@ -3,8 +3,8 @@ export type { ActivationStatus, CommandHandler, PluginAuthorView, PluginCms, Plu
 export type { EntryLoaderContext, ThemeLoader, ThemeLoaderContext, ThemeLoaders } from './themes';
 export { ResourceRepository, type BatchGuard, type BatchWrite, type OperationContext, type PreparedWrite } from './repository';
 export { migrate, type MigrationReport } from './schema';
-export type { CmsRole, CmsUser } from './users';
-export { memoryPeople, type PeopleListOptions, type PeoplePort, type Person, type PersonInput, type PersonRole } from './people';
+export type { AuthorProfile, CmsRole, CmsUser } from './users';
+export { memoryPeople, type PeopleListOptions, type PeoplePort, type Person, type PersonInput, type PersonName, type PersonRole } from './people';
 export { memorySites, type SiteRecord, type SitesStore, type SiteStatus } from './sites';
 export {
     CmsNetwork, type CmsNetworkOptions, type ExportRequest, type NetworkSettings, type NetworkSite, type NewSite, type SiteRegistration,

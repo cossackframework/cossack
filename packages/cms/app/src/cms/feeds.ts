@@ -1,6 +1,7 @@
 import { ANONYMOUS, entryUrl, isCmsError, recordTitle, richTextExcerpt, richTextHtml, richTextPlain, type Block, type CollectionDefinition, type RichTextDoc } from '@cossackframework/cms';
 import { blocksPlain } from '@cossackframework/cms/internal';
 import { renderMarkdown, excerptOf, type CmsHost } from '@cossackframework/cms/server';
+import { authorsOf } from './authors';
 import { type CmsFile } from '@cossackframework/cms/server/internal';
 import { blocksHtml } from './content';
 import { isMembersOnly, isProtected } from './site';
@@ -70,7 +71,7 @@ export async function buildFeed(cms: CmsHost, options: { collection: CollectionD
         for (const value of Object.values(block.data)) if (typeof value === 'string' && value) mediaIds.add(value);
     }
     const files: Map<string, CmsFile> = cms.files ? await cms.files.getMany([...mediaIds]) : new Map();
-    const authors = await cms.users.getMany([...new Set(records.flatMap(record => Array.isArray(record.authors) ? record.authors as string[] : []))]);
+    const authors = await authorsOf(cms, records.flatMap(record => Array.isArray(record.authors) ? record.authors as string[] : []));
     const items = records.map((record): FeedItem => {
         const blocks = blocksOf(record);
         const doc = !blocks.length && record.body && typeof record.body === 'object' ? record.body as RichTextDoc : null;

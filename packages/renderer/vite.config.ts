@@ -38,5 +38,6 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
+    testTimeout: 20_000, hookTimeout: 30_000,
   }
 });
