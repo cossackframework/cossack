@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { STATIC_ASSET_DIRECTORY, clientOutputDirectory } from '@cossackframework/framework/deployment-artifact';
 
 export const CLIENT_FILES_LIST = `${STATIC_ASSET_DIRECTORY}/cossack-files.json`;
@@ -10,6 +11,7 @@ const MAX_FILES = 20_000;
 const REQUEST_MS = 15_000;
 const TOTAL_MS = 60_000;
 const PARALLEL = 16;
+const RETRY_DELAYS_MS = [250, 1000];
 
 const sha256 = body => createHash('sha256').update(body).digest('hex');
 const isName = name => name.startsWith(`${STATIC_ASSET_DIRECTORY}/`) && name !== CLIENT_FILES_LIST && !/[\\\0-\x1f]/.test(name) &&
@@ -29,14 +31,29 @@ function siteOrigin(config) {
 }
 
 /** Without redirects, a sign-in page or another site cannot answer for the file. */
-async function download(origin, name, signal) {
+async function downloadOnce(origin, name, signal) {
   const address = `${origin}/${name.split('/').map(encodeURIComponent).join('/')}`;
   // Caches can keep the list, and also a 404, for a year.
   const response = await fetch(`${address}?deploy=${Date.now()}`, {
     redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]) });
   if (response.status === 404) return undefined;
-  if (!response.ok) throw new Error(`${address} answered ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(`${address} answered ${response.status}`);
+    error.final = response.status < 500 && response.status !== 429;
+    throw error;
+  }
   return Buffer.from(await response.arrayBuffer());
+}
+
+async function download(origin, name, signal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await downloadOnce(origin, name, signal);
+    } catch (error) {
+      if (error.final || signal.aborted || attempt === RETRY_DELAYS_MS.length) throw error;
+      await delay(RETRY_DELAYS_MS[attempt]);
+    }
+  }
 }
 
 async function readLiveList(origin, worker, signal) {
