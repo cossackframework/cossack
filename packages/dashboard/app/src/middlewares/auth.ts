@@ -1,11 +1,23 @@
+import type { Context } from 'hono';
 import { defineServerMiddleware } from '@cossackframework/core';
 import { isTransportPath, transportAction, transportGuardPath, transportTargetPath } from '@cossackframework/core/transport-routes';
 import { createAuthorizer } from '@cossackframework/auth';
 import { auth, purgeExpiredInTurn, secondFactorRequired, setupRequired, type PublicUser } from '../auth';
 import { authOptions } from '../auth-options';
 
+const RETRY = { 'retry-after': '5', 'cache-control': 'no-store' };
+
+/** A redirect to the login page would tell a signed-in person that the session ended. */
+function sessionUnavailable(c: Context): Response {
+    const error = 'Your session could not be checked. Try again in a moment.';
+    return isTransportPath(c.req.path, 'rpc', 'upload', 'sse', 'websocket')
+        ? c.json({ error, code: 'COSSACK_AUTH_SESSION_READ_FAILED' }, 503, RETRY)
+        : c.text(error, 503, RETRY);
+}
+
 const dashboardAuthorizer = createAuthorizer({
     onUnauthorized: (c, reason) => {
+        if (reason === 'unauthenticated' && c.get('auth.sessionUnavailable')) return sessionUnavailable(c);
         if (isTransportPath(c.req.path, 'rpc', 'upload', 'websocket')) {
             return c.json({ error: reason === 'unauthenticated' ? 'Authentication required' : 'Forbidden',
                 code: reason === 'unauthenticated' ? 'COSSACK_RPC_UNAUTHENTICATED' : 'COSSACK_RPC_FORBIDDEN' },
@@ -72,6 +84,7 @@ export const authGuard = defineServerMiddleware(async (c, next) => {
         return c.redirect('/auth/setup');
     }
     if (path.startsWith('/dashboard') && !user) {
+        if (c.get('auth.sessionUnavailable')) return sessionUnavailable(c);
         return c.redirect(config('auth.redirectAfterLogout'));
     }
     if (path.startsWith('/dashboard') && !path.startsWith('/dashboard/profile/security')) {

@@ -40,8 +40,9 @@ On Workers, pass `url` and `token` instead of `connect`.
 - If a response is lost, the write throws `UncertainWriteError`. Call
   `recoverPending()` to send the same request again. Do not write a replacement.
 - Keep batches below `maxRequestBytes()` and `maxResultBytes()`.
-- A client allows 32 calls at the same time. More calls wait. `isClientFull(error)`
-  tells you that a refusal was for a lack of places.
+- A client allows 32 calls at the same time. More calls wait
+  up to 5 seconds for a place, then fail. `isClientFull(error)` tells you that a
+  refusal was for a lack of places.
 - Call `warm()` for a Cloud database from a schedule, not from a request.
 - Print a `RecordId` as `` `${id.table}:${id.key}` ``.
 
