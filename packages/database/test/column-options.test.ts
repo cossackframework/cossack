@@ -86,9 +86,9 @@ it("omits select:false columns by default and loads them on explicit selection",
       await extended!.reload();
       expect(extended!.passwordHash).toBe("SECRET_HASH");
 
-      const withTeam = await Member.findOne({ where: { id: found!.id }, relations: ["team"] });
+      const withTeam = await Member.findOne({ where: { id: found!.id }, with: { team: true } });
       expect(withTeam?.team?.name).toBe("core");
-      const withMembers = await Team.findOne({ where: { id: team.id }, relations: ["members"] });
+      const withMembers = await Team.findOne({ where: { id: team.id }, with: { members: true } });
       expect(withMembers?.members.map((member) => member.email)).toEqual(["grace@example.com"]);
     });
   } finally { await orm.close(); }

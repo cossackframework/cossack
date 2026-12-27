@@ -103,8 +103,9 @@ The types are `varchar`, `text`, `integer`, `bigint`, `decimal`, `boolean`, `dat
 | `select: false` | Leaves the column out of queries, for example a password hash |
 | `insert: false`, `update: false` | Saves skip the column. `insert()`, `upsert()` and `update()` throw `ConfigurationError` for it |
 
-To load a `select: false` column, use `query().addSelect("passwordHash")` or name it in
-`find({ select: [...] })`. If you save an entity without it, the stored value does not
+Declare a `select: false` column as optional (`declare passwordHash?: string`), because
+most rows do not have it. To load it, use `query().addSelect("passwordHash")` or name it in
+`find({ select: [...] })`. Then it is not optional in the row. If you save an entity without it, the stored value does not
 change.
 
 ## Primary and generated columns

@@ -61,17 +61,17 @@ describe("owning relation persistence", () => {
 
         article.author = grace;
         await article.save();
-        const reloaded = await Article.findOne({ where: { id: article.id }, relations: ["author"] });
+        const reloaded = await Article.findOne({ where: { id: article.id }, with: { author: true } });
         expect(reloaded?.author?.email).toBe("grace@example.com");
 
         (reloaded as unknown as { authorId: number }).authorId = ada.id;
         await reloaded!.save();
-        expect((await Article.findOne({ where: { id: article.id }, relations: ["author"] }))?.author?.email)
+        expect((await Article.findOne({ where: { id: article.id }, with: { author: true } }))?.author?.email)
           .toBe("ada@example.com");
 
         reloaded!.author = null;
         await reloaded!.save();
-        const cleared = await Article.findOne({ where: { id: article.id }, relations: ["author"] });
+        const cleared = await Article.findOne({ where: { id: article.id }, with: { author: true } });
         expect(cleared?.author).toBeNull();
       });
     } finally {
@@ -87,7 +87,7 @@ describe("owning relation persistence", () => {
         const ada = await Author.create({ email: "ada@example.com" }).save();
         await Note.create({ body: "first", writer: ada }).save();
         await Note.create({ body: "second", writer: ada }).save();
-        const found = await Author.findOne({ where: { id: ada.id }, relations: ["notes"] });
+        const found = await Author.findOne({ where: { id: ada.id }, with: { notes: true } });
         expect(found?.notes.map((note) => note.body).sort()).toEqual(["first", "second"]);
       });
     } finally {
@@ -253,7 +253,7 @@ describe("many-to-many join table sync", () => {
         await member.save();
         expect((await orm.sql`SELECT COUNT(*) AS n FROM member_roles`).rows[0]).toEqual({ n: 120 });
 
-        member.roles = [...member.roles.slice(0, 3), member.roles[0]!];
+        member.roles = [...member.roles!.slice(0, 3), member.roles![0]!];
         await expect(member.save()).rejects.toThrow();
         expect((await orm.sql`SELECT COUNT(*) AS n FROM member_roles`).rows[0]).toEqual({ n: 120 });
       });

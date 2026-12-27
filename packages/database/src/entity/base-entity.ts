@@ -2,7 +2,9 @@ import { ScopeError } from "../errors.js";
 import type { EntityTarget } from "../metadata/types.js";
 import { currentORM } from "../scope.js";
 import type { SelectQueryBuilder } from "../query/builder.js";
-import type { DeleteOptions, EntityShape, FindOptions, FindWhere, ReadOptions } from "../query/types.js";
+import type {
+  ColumnKey, CreateValues, DeleteOptions, EntityShape, FindQuery, FindWhere, LoadedRow, NewRow, ReadOptions, RowOf, WithRelations,
+} from "../query/types.js";
 import type { QueryResult } from "../adapter/types.js";
 
 function manager<T extends BaseEntity>(target: EntityTarget<T>) {
@@ -19,29 +21,37 @@ function manager<T extends BaseEntity>(target: EntityTarget<T>) {
 export abstract class BaseEntity {
   static create<T extends BaseEntity>(
     this: EntityTarget<T>,
-    values: Partial<EntityShape<T>> = {},
-  ): T {
+    values: CreateValues<T> = {},
+  ): NewRow<T> {
     return manager(this).create(values);
   }
 
-  static find<T extends BaseEntity>(
+  static find<
+    T extends BaseEntity,
+    const Select extends readonly ColumnKey<T>[] | undefined = undefined,
+    const With extends WithRelations<T> = {},
+  >(
     this: EntityTarget<T>,
-    options: FindOptions<T> = {},
-  ): Promise<readonly T[]> {
+    options: FindQuery<T, Select, With> = {},
+  ): Promise<readonly LoadedRow<T, Select, With>[]> {
     return manager(this).find(options);
   }
 
-  static findOne<T extends BaseEntity>(
+  static findOne<
+    T extends BaseEntity,
+    const Select extends readonly ColumnKey<T>[] | undefined = undefined,
+    const With extends WithRelations<T> = {},
+  >(
     this: EntityTarget<T>,
-    options: FindOptions<T>,
-  ): Promise<T | null> {
+    options: FindQuery<T, Select, With>,
+  ): Promise<LoadedRow<T, Select, With> | null> {
     return manager(this).findOne(options);
   }
 
   static findBy<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T>,
-  ): Promise<readonly T[]> {
+  ): Promise<readonly RowOf<T>[]> {
     return manager(this).findBy(where);
   }
 
@@ -71,7 +81,7 @@ export abstract class BaseEntity {
   static upsert<T extends BaseEntity>(
     this: EntityTarget<T>,
     values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[],
-    conflict: readonly (keyof EntityShape<T> & string)[],
+    conflict: readonly ColumnKey<T>[],
   ): Promise<QueryResult> {
     return manager(this).upsert(values, conflict);
   }

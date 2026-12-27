@@ -151,6 +151,22 @@ Read about the cost there first. Then make these changes yourself, because `coss
 2. In `cloudflare.config.ts`, add `CmsPages: exports.worker({ cache: { enabled: true } })` to `exports`.
 3. Delete the cache rule of the zone. Remove `CLOUDFLARE_API_TOKEN` too, if only the CMS used it.
 
+#### ORM query types
+
+The type of a row now has only what the query loads. Run `cossack typecheck` and change these:
+
+| Before | Now |
+| --- | --- |
+| `find({ relations: ['posts'] })`, `find({ with: ['posts'] })` | `find({ with: { posts: true } })`. The old form throws. |
+| `function show(user: User)` for a row of a model with relations | `function show(user: RowOf<User>)`, with `RowOf` from `@cossackframework/database` |
+| `user.email` without `email` in `select` | Add it to `select`. Before, it was `undefined`. |
+| `user.posts` without `posts` in `with` | Load it with `with` |
+| `post.author = user` on a row without its author | Set `post.authorId`, or load `author` first |
+| A relation in `where`, `order`, `insert()` or `update()` | Use its key column. Before, it threw. |
+| `orm.loadRelations()` | Removed. Use `with`. |
+
+`save()` now writes a relation only if you changed it. Before, it cleared the key of a row whose related row was soft-deleted. See [Relationships](../packages/database/docs/relationships.md#loading-relations).
+
 #### Other changes
 
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.

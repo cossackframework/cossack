@@ -10,7 +10,7 @@ description: How Cossack ORM differs from Drizzle, TypeORM, Kysely, and Prisma.
 | Models | Decorated Active Record classes | TypeScript table schemas | Decorated classes, Active Record or Data Mapper | None, a typed query builder | Prisma schema and generated client |
 | Hooks and change tracking | Yes | No | Yes | No | No, plain objects |
 | Code generation for queries | No | No | No | No | Yes |
-| Relation loading | On request, in batches | Relational queries | On request, eager or lazy | Your own joins | `include` and `select` |
+| Relation loading | On request, nested, in batches | Relational queries | On request, eager or lazy | Your own joins | `include` and `select` |
 | Migrations | Generated from the models | Drizzle Kit | Generated from the database difference | Written by hand | Prisma Migrate |
 | Schema sync at startup | No | No, `push` command | Optional | No | No, `db push` command |
 | Databases | SQLite, PostgreSQL, MySQL, D1, Turso, RomeDB | More SQL databases | More SQL databases, MongoDB | More SQL databases | More SQL databases, MongoDB |

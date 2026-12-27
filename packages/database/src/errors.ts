@@ -28,6 +28,14 @@ export class QueryError extends ORMError {
   }
 }
 
+/** A query loads relations below the depth limit. No statement ran. */
+export class RelationDepthError extends ORMError {
+  override readonly name = "RelationDepthError";
+  constructor(readonly path: string, readonly limit: number) {
+    super(`${path} loads relations more than ${limit} levels deep. Load the deeper relations with a second query.`);
+  }
+}
+
 export class UnsupportedCapabilityError extends ORMError {
   override readonly name = "UnsupportedCapabilityError";
   constructor(

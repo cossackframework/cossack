@@ -22,6 +22,19 @@ const total = await User.count();
 
 Use these operators in `where`: `Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`, `LessThanOrEqual`, `Like`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
 
+### Columns and relations
+
+```ts
+const users = await User.find({
+  select: ['id', 'name'],
+  with: { posts: { where: { published: true }, order: { createdAt: 'desc' }, limit: 3, with: { comments: true } } },
+});
+```
+
+A row has exactly the columns in `select` and the relations in `with`. Other properties are type errors. `limit` counts for each user. For all options, see [Relationships](../packages/database/docs/relationships.md#loading-relations).
+
+For a parameter that takes a row, use `RowOf<User>` from `@cossackframework/database`. The class `User` also has the relations, which a query does not always load.
+
 ## Writes
 
 ```ts
