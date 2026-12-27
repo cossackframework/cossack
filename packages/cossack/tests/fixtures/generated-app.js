@@ -167,8 +167,8 @@ export async function checkStateExample(mode, server) {
       window.__stateExample.getPublicState();
     });
     if (mode === 'development') {
-      expect(warnings.some(message => message.includes("StateMechanisms at profile.name"))).toBe(true);
-      expect(warnings.some(message => message.includes("StateMechanisms field 'profile' during public state: state.profile.extra (WeakMap)"))).toBe(true);
+      expect(warnings).toContainEqual(expect.stringContaining("StateMechanisms at profile.name"));
+      expect(warnings).toContainEqual(expect.stringContaining("StateMechanisms field 'profile' during public state: state.profile.extra (weak collection)"));
     } else expect(warnings.filter(message => message.startsWith('[Cossack]'))).toEqual([]);
     expect(errors).toEqual([]);
   } finally { await browser?.close(); await server.close(); }

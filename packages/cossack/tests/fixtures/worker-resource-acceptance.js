@@ -17,7 +17,7 @@ export async function writeWorkerResourceAcceptance(root) {
     export async function readResource(id: number) {
       if (id === -1) throw new Error('PRIVATE_RESOURCE_FAILURE_SENTINEL');
       // Return intentionally invalid values behind normal JSON method types.
-      if (id === 4) return new Date() as unknown as {id:number;actor:string};
+      if (id === 4) return new WeakMap() as unknown as {id:number;actor:string};
       if (id === 5) return {toJSON:()=>({id:5,actor:'unsafe'})} as unknown as {id:number;actor:string};
       const query = await sql<{id:number}>\`SELECT \${id} AS id\`;
       return {id:query.rows[0].id, actor:(getRequestContext()!.get('user') as {id:string}|undefined)?.id ?? 'anonymous'};

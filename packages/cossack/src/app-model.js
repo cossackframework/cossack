@@ -166,7 +166,8 @@ class FileModel {
           comment: this.comment(member), location: this.location(member.name) });
       }
     }
-    if (!props && kind !== 'service' && kind !== 'class' && heritage?.typeArguments?.length) props = this.props(heritage.typeArguments[0], heritage.typeArguments[0]);
+    const inherited = !props && kind !== 'service' && kind !== 'class' && this.inheritedProps(node);
+    if (inherited) props = this.props(inherited, inherited.type ?? inherited);
     const methods = members.filter(member => ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member))
       .filter(member => member.name && !ts.isPrivateIdentifier(member.name))
       .map(member => this.method(member));
@@ -183,9 +184,21 @@ class FileModel {
       .find(expression => ts.isCallExpression(expression) && expression.expression.getText(this.sourceFile) === name);
   }
 
+  /** The type in `Cossack<Props>`, or the `props` field of a base class. */
+  inheritedProps(node) {
+    const base = node.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+    if (!base || base.typeArguments?.length) return base?.typeArguments[0] ?? null;
+    let symbol = this.checker.getSymbolAtLocation(base.expression);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = this.checker.getAliasedSymbol(symbol);
+    const declaration = symbol?.declarations?.find(ts.isClassLike);
+    if (!declaration || declaration === node || !isCheckedFile(this.root, declaration.getSourceFile().fileName)) return null;
+    return declaration.members.find(member => ts.isPropertyDeclaration(member) && ts.isIdentifier(member.name) && member.name.text === 'props')
+      ?? this.inheritedProps(declaration);
+  }
+
   props(member, typeNode = member.type) {
     const type = this.checker.getTypeAtLocation(typeNode ?? member.name);
-    const typeText = typeNode?.getText(this.sourceFile) ?? this.checker.typeToString(type);
+    const typeText = typeNode?.getText() ?? this.checker.typeToString(type);
     const properties = this.checker.getPropertiesOfType(this.checker.getNonNullableType(type)).filter(property =>
       (property.declarations ?? []).some(declaration => isCheckedFile(this.root, declaration.getSourceFile().fileName)));
     return {

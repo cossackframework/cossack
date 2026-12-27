@@ -150,8 +150,9 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
 
   const invalid = await server.getWorker('first').fetch(new URL('/invalid-state', url));
   expect(invalid.status).toBe(200);
-  await expect((async () => { for await (const frame of readRpcStream(invalid)) void frame; })())
-    .rejects.toThrow();
+  const invalidFrames = [];
+  for await (const frame of readRpcStream(invalid)) invalidFrames.push(frame);
+  expect(invalidFrames).toMatchObject([{ type: 'error', code: 'COSSACK_RPC_SERIALIZATION_FAILED' }]);
   expect((await invoke('first')).at(-1).value).toBeGreaterThan(103);
 
   await server.update(options({ RELOAD: 'true' }));

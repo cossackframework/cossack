@@ -159,7 +159,7 @@ async function writeRpcViews(root) {
           for await (const value of ordinary) values.push('unexpected ordinary yield:' + value);
           const fourth = await ordinary;
           const serialized = rpc$(this.serialized());
-          for await (const value of serialized) values.push('wire:' + value.when.split('T')[0] + '/' + String(value.list[0]));
+          for await (const value of serialized) values.push('wire:' + value.when.toISOString().slice(0, 10) + '/' + String(value.list[0]));
           const fifth = await serialized;
           const nativePage = await rpc$(this.native());
           if (!nativePage) throw new Error('Missing page response');

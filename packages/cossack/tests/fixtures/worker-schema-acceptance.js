@@ -171,12 +171,12 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
       const key=`schema-valid-${transport}-${service}-${upload}`;
       const response=await invoke(valid(key));expect(response.status,key).toBe(200);
       expect((await response.json())._cossack_return).toEqual({id:1,count:3,enabled:false,strictNumber:2,strictBoolean:true,
-        whenIsDate:true,when,nullable:null,status:'draft',kind:'record',tags:['small'],...(upload?{fileName:'schema.txt'}:{})});
+        whenIsDate:true,when:{$cossack:'date',value:when},nullable:null,status:'draft',kind:'record',tags:['small'],...(upload?{fileName:'schema.txt'}:{})});
       expect(await audit(key)).toEqual([{kind:'policy',path:upload?'/upload':'/crpc',user:'u1'}]);
       const streamKey=key+'-stream';const stream=await invoke(valid(streamKey),{stream:true});expect(stream.status).toBe(200);
       const frames=[];for await(const frame of readRpcStream(stream))frames.push(frame);
       expect(frames[0]).toMatchObject({type:'yield',value:{count:3}});
-      expect(frames.at(-1)).toMatchObject({type:'done',value:{id:1,count:3,enabled:false,whenIsDate:true,when}});
+      expect(frames.at(-1)).toMatchObject({type:'done',value:{id:1,count:3,enabled:false,whenIsDate:true,when:new Date(when)}});
       expect(await audit(streamKey)).toEqual([{kind:'policy',path:upload?'/upload':'/crpc',user:'u1'}]);
       const cancelledKey=key+'-cancelled',waiting=valid(cancelledKey);waiting.profile.count='16';
       const before=await rows();const cancelled=await invoke(waiting,{cancel:true});expect(cancelled.status).toBe(499);

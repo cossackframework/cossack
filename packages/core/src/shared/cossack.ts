@@ -2588,7 +2588,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 if (this._stateSerializationWarned.get(field) === issue) continue;
                 this._stateSerializationWarned.set(field, issue);
                 console.warn(`[Cossack] Unsupported public state on ${this.constructor.name} field '${field}' ` +
-                    `during ${boundary}: ${issue}. Use JSON-compatible data, or keep browser-owned values in @ClientState/@ClientStore.`);
+                    `during ${boundary}: ${issue}. Use plain data, Date, Map, Set or bigint, or keep browser-owned values in @ClientState/@ClientStore.`);
             }
         }
         return state;

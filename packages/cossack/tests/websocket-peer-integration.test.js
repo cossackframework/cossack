@@ -146,7 +146,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
       { miniflareConfig: { ...common, name: 'second', env } },
     ] };
   };
-  server = createTestServer(options('websocket'));
+  server = createTestServer(options('durable-object'));
   const { url } = await server.listen();
   const connect = async ({ worker = 'first', name = 'shared', ip = '192.0.2.1', user, bucket = 'one', extra = {} } = {}) => {
     const entry = server.getWorker(worker);
@@ -256,7 +256,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   }
   expect(await member.call('policyException',{payload:[raw]})).toMatchObject({type:'error',code:'COSSACK_RPC_INTERNAL_ERROR',message:'Internal Server Error',requestId:expect.any(String)});
   expect((await member.call('inspect')).value.count).toBe(beforeSchema);
-  expect(await member.call('parsed',{payload:[raw]})).toMatchObject({type:'done',value:{...raw,count:3,enabled:false,whenIsDate:true}});
+  expect(await member.call('parsed',{payload:[raw]})).toMatchObject({type:'done',value:{...raw,count:3,enabled:false,when:{$cossack:'date',value:raw.when},whenIsDate:true}});
   expect((await member.call('inspect')).value.count).toBe(beforeSchema+1);
   const waiting=member.call('parsed',{payload:[{...raw,count:'16'}]});
   await vi.waitFor(async()=>expect(await(await server.fetch('/schema-status')).json()).toMatchObject({started:1,aborted:0}));
