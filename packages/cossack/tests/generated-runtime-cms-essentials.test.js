@@ -68,7 +68,8 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(lockedOut.status).toBe(429);
   expect((await lockedOut.json()).error).toMatch(/Too many sign-in attempts/);
   if (runtime === 'node') contains(await web.page('/dashboard/tools/health'), 'No email sender');
-  contains(await web.page('/dashboard/tools/jobs'), 'Nothing is waiting.');
+  // Setup changes settings, so a second purge can wait for the next minute.
+  expect(await web.page('/dashboard/tools/jobs')).toMatch(/Nothing is waiting\.|cache\.purge:main:\d+/);
   contains(await web.page('/dashboard/tools/activity'), 'data-testid=activity');
   contains(await web.page('/dashboard/calendar'), 'data-testid=calendar');
   contains(await web.page('/dashboard/tools/replace'), 'Find and replace');
