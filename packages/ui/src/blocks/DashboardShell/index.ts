@@ -129,14 +129,11 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                 ${component(Sidebar, {
                     id: 'dashboard-navigation', label: labels.navigation, expandLabel: labels.expand, collapseLabel: labels.collapse,
                     title: brand.name,
-                    brand: html`<a href=${home} class="flex items-center gap-2 no-underline group-[.is-collapsed]:hidden" aria-label=${labels.viewSite} title=${labels.viewSite}>
+                    brand: html`<a href=${home} class="flex items-center gap-2 no-underline" aria-label=${labels.viewSite} title=${labels.viewSite}>
                         ${brand.logoOnly
                             ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
                             : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}
                         <span class="text-sm font-semibold text-foreground truncate">${brand.name}</span>`}
-                    </a>
-                    <a href=${home} class="hidden group-[.is-collapsed]:flex items-center justify-center" aria-label=${labels.viewSite} title=${labels.viewSite}>
-                        ${logo(brand, 24, 'size-6 object-contain') ?? html`<span class="text-sm font-semibold text-foreground">${brand.name.slice(0, 1)}</span>`}
                     </a>`,
                     width: props.width ?? '248px',
                     collapsible: 'icon',

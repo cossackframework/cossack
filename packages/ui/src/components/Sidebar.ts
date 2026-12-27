@@ -18,7 +18,7 @@ export type SidebarProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | '
     label: string;
     items?: readonly SidebarItem[];
     navProps?: SidebarNavProps;
-    /** Brand text. `brand` replaces it. */
+    /** Brand text. `brand` replaces it. In the icon rail, the button to expand takes the place of both. */
     title?: string;
     brand?: unknown;
     footer?: unknown;
@@ -107,6 +107,7 @@ export class Sidebar extends Cossack<SidebarProps> {
             restoreFocusTo, width = '260px', navProps, onCollapsedChange, onNavigate: _navigate,
             expandLabel = 'Expand navigation', collapseLabel = 'Collapse navigation', style, '@keydown': keydown, ...rest } = this.props;
         const rail = collapsed && collapsible === 'icon', hidden = collapsed && collapsible === 'offcanvas';
+        const toggleOnly = rail && !!onCollapsedChange;
         const active = this.rootElement?.ownerDocument.activeElement as HTMLElement | null | undefined;
         if (active && this.rootElement?.contains(active)) {
             if (hidden) {
@@ -121,8 +122,8 @@ export class Sidebar extends Cossack<SidebarProps> {
         return html`<aside id=${id} class=${`cs-sidebar group sticky top-0 flex flex-col h-dvh bg-sidebar border-e border transition-[width,min-width] motion-reduce:transition-none duration-300 ${collapsed ? 'cs-sidebar--collapsed' : ''} ${rail ? 'cs-sidebar--icon-rail is-collapsed' : ''}`}
             style=${dimensions} ...=${{...rest,'@keydown':sidebarListener(keydown,event=>this.keydown(event as KeyboardEvent))}}
             ?hidden=${hidden} ?inert=${hidden} aria-hidden=${hidden ? 'true' : 'false'} ref=${(el:Element)=>this.connect(el)}>
-            <div class=${`cs-sidebar__header group flex items-center gap-2 border-b shrink-0 ${rail ? 'flex-col py-3 px-0' : 'px-4 h-14'}`}>
-                ${brand != null ? html`<div class="cs-sidebar__brand flex-1 min-w-0">${brand}</div>` : html`<span class=${rail ? 'sr-only' : 'text-sm font-semibold truncate flex-1'}>${title}</span>`}
+            <div class=${`cs-sidebar__header group flex items-center gap-2 border-b shrink-0 ${rail ? 'justify-center px-0' : 'px-4'} h-14`}>
+                ${brand != null ? toggleOnly ? null : html`<div class=${`cs-sidebar__brand min-w-0 ${rail ? '' : 'flex-1'}`}>${brand}</div>` : html`<span class=${rail ? 'sr-only' : 'text-sm font-semibold truncate flex-1'}>${title}</span>`}
                 ${onCollapsedChange ? html`<button type="button" class="cs-sidebar__toggle size-7 inline-flex items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label=${collapsed ? expandLabel : collapseLabel} aria-expanded=${!collapsed} aria-controls=${`${id}-nav`}
                     @click=${()=>this.propose(!this.collapsedBase())}><span aria-hidden="true">${component(Icon,{entry:HamburgerMenuIcon,size:16})}</span></button>` : null}
