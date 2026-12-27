@@ -17,11 +17,11 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: (
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 class Room extends Cossack { render() { return html`<main>room</main>`; } }
 registry.pages['/src/pages/room/[id]/index.ts'] = { default: Room };
 
-@Page({ transport: 'durable-object', scope: c => `board:${c.req.param('id')}:${c.req.query('view') ?? 'none'}` })
+@Page({ transport: 'websocket', scope: c => `board:${c.req.param('id')}:${c.req.query('view') ?? 'none'}` })
 class Board extends Cossack { render() { return html`<main>board</main>`; } }
 registry.pages['/src/pages/board/[id]/index.ts'] = { default: Board };
 
@@ -30,7 +30,7 @@ const userScope = (c: any) => {
   if (!user) throw Object.assign(new Error('Authentication required'), { authorizationCode: 'COSSACK_AUTH_UNAUTHENTICATED' });
   return `user:${user.id}`;
 };
-@Page({ transport: 'durable-object', scope: userScope })
+@Page({ transport: 'websocket', scope: userScope })
 class Inbox extends Cossack { render() { return html`<main>inbox</main>`; } }
 registry.pages['/src/pages/inbox/[folder]/index.ts'] = { default: Inbox };
 const { createApp } = await import('../src/router');

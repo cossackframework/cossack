@@ -32,10 +32,10 @@ class DocsPage extends Cossack { render() { return html`<main>docs</main>`; } }
 @Page({ transport: 'http' })
 class IntroPage extends Cossack { render() { return html`<main>intro</main>`; } }
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 class RoomPage extends Cossack { render() { return html`<main>room</main>`; } }
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 class LobbyPage extends Cossack { render() { return html`<main>lobby</main>`; } }
 
 @Page({ transport: 'http' })

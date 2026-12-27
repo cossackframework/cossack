@@ -32,8 +32,8 @@ Statements at the top level of a page file reach the browser too, and so does ev
 A method is kept in the browser if one of these is true:
 
 - It is a built-in method: `render`, `head`, `onMount`, `onCleanup`, `onNavigateComplete`, `clientInit`, `loadingTemplate`, `startViewTransition`, `escapeHtml`, or the validation methods `getError`, `hasError`, `validateProperty`, `validateAll` and `clearErrors`.
-- It has a client decorator: `@Client()`, `@Optimistic()`, `@Computed()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()`, `@PreventNavigation()` or `@Validate()`.
-- A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Computed()` or a kept method reads it.
+- It has a client decorator: `@Client()`, `@Optimistic()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()`, `@PreventNavigation()` or `@Validate()`.
+- A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Shared()` or a kept method reads it.
 
 `init()` and `get()` are always removed, because they load data on the server. A method with `@Server()` is always removed too, also if it has a built-in name or a client decorator.
 

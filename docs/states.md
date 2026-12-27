@@ -15,7 +15,6 @@ A reactive field updates the UI when its value changes. Choose the decorator by 
 | `@State({ locked: true })` | Assigning a new value | The value, both ways, but only the server can change it |
 | `@ClientState()` | Assigning a new value in the browser | Nothing |
 | `@ClientStore()` | Assigning, or changing a nested object or array in the browser | Nothing |
-| `@Computed()` | Its inputs change | Nothing |
 | [`server$()`](./server-functions.md) | Its data arrives | The loader arguments and the result |
 | [`createStore()`](./reactive-store.md) | `set` or `update` returns a different value | Nothing |
 
@@ -25,7 +24,6 @@ A reactive field updates the UI when its value changes. Choose the decorator by 
 @ClientState() panelOpen = false;
 @ClientStore() draft = { tags: ['first'] };
 
-@Computed()
 get total() {
     return this.cart.lines.reduce((sum, line) => sum + line.quantity * line.price, 0);
 }
@@ -102,7 +100,7 @@ The server signs the locked fields with `APP_SECRET`, and the browser sends them
 - Only the server can change a locked field. A new value that the browser assigns is visible, but a method does not get it.
 - A visitor can read the value, and can send an earlier signed value again. For something that can happen only once, or for access that can end, check the database.
 - A layout keeps its state on other pages, so its values belong to the user and not to the page.
-- On `sse` and `durable-object` pages the server keeps the state of the page itself, so it uses its own value.
+- On `sse` and `websocket` pages the server keeps the state of the page itself, so it uses its own value.
 - Locked state does not work in a service, on a static page (`ssg`), or together with `send: false`.
 
 ## Values that public state can hold

@@ -51,7 +51,7 @@ test.describe('Decorators', () => {
   test.describe('@ClientState Decorator', () => {
     test('should track client-side state changes', async ({ page }) => {
       await page.goto('/events');
-      await expect(page.getByRole('heading', { name: "@On('mount')", exact: true })
+      await expect(page.getByRole('heading', { name: "onMount()", exact: true })
         .locator('..').locator('strong')).toHaveText('yes');
       const count = page.getByRole('heading', { name: "@On('click')", exact: true })
         .locator('..').locator('strong');
@@ -65,7 +65,7 @@ test.describe('Decorators', () => {
     test('should handle element click events', async ({ page }) => {
       await page.goto('/events');
 
-      await expect(page.getByRole('heading', { name: "@On('mount')", exact: true })
+      await expect(page.getByRole('heading', { name: "onMount()", exact: true })
         .locator('..').locator('strong')).toHaveText('yes');
       const count = page.getByRole('heading', { name: "@On('click')", exact: true })
         .locator('..').locator('strong');
@@ -79,7 +79,7 @@ test.describe('Decorators', () => {
 
     test('should handle document-level events', async ({ page }) => {
       await page.goto('/events');
-      await expect(page.getByRole('heading', { name: "@On('mount')", exact: true })
+      await expect(page.getByRole('heading', { name: "onMount()", exact: true })
         .locator('..').locator('strong')).toHaveText('yes');
       const key = page.getByRole('heading', { name: "@OnDocument('keydown')", exact: true })
         .locator('..').locator('strong');
@@ -90,7 +90,7 @@ test.describe('Decorators', () => {
 
     test('should handle window events', async ({ page }) => {
       await page.goto('/events');
-      await expect(page.getByRole('heading', { name: "@On('mount')", exact: true })
+      await expect(page.getByRole('heading', { name: "onMount()", exact: true })
         .locator('..').locator('strong')).toHaveText('yes');
       const size = page.getByRole('heading', { name: "@OnWindow('resize')", exact: true })
         .locator('..').locator('strong');

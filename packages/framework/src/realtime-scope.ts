@@ -64,5 +64,5 @@ export function realtimeInstanceName(owner: RealtimeOwner, scopeKey: string | un
 }
 
 export function isRealtimeOwner(kind: RealtimeOwnerKind, options: PageOptions | undefined): boolean {
-    return options?.transport === 'durable-object' || (kind === 'page' && options?.transport === 'websocket');
+    return options?.transport === 'websocket';
 }

@@ -30,7 +30,7 @@ export default class Counter extends Cossack {
 }
 ```
 
-For live updates over WebSockets, use `@Page({ transport: 'durable-object' })`. See [WebSockets](./websockets.md).
+For live updates over WebSockets, use `@Page({ transport: 'websocket' })`. See [WebSockets](./websockets.md).
 
 ## Requests
 

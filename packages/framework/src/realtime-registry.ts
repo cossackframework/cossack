@@ -89,7 +89,7 @@ function realtimeOptions(decorator: AstNode, decorators: ReturnType<typeof compo
     for (const property of options.properties ?? []) {
         if (property.type !== 'Property' || property.computed) { if (scope === false) scope = null; continue; }
         const key = property.key?.name ?? property.key?.value;
-        if (key === 'transport') realtime = property.value?.type === 'Literal' && property.value.value === 'durable-object';
+        if (key === 'transport') realtime = property.value?.type === 'Literal' && property.value.value === 'websocket';
         if (key === 'scope') scope = true;
     }
     return realtime ? { scope } : undefined;
@@ -97,7 +97,7 @@ function realtimeOptions(decorator: AstNode, decorators: ReturnType<typeof compo
 
 export function findRealtimeComponents(code: string, file: string): RealtimeRegistryScan {
     const result: RealtimeRegistryScan = { components: [], diagnostics: [] };
-    if (!code.includes('durable-object')) return result;
+    if (!code.includes('websocket')) return result;
     let program: AstNode;
     try {
         const parsed = parseSync(file, code);

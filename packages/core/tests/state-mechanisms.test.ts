@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import type { Context } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientStore, Computed, Service, State, Store, Task } from '../src/shared/decorators';
+import { ClientState, ClientStore, Service, State, Store, Task } from '../src/shared/decorators';
 import { sanitizeClientState } from '../src/shared/method-proxy';
 import { getServiceState, hydrateServiceState } from '../src/shared/service-bootstrap';
 import { sanitizeServiceState } from '../src/shared/service-scope';
@@ -42,7 +42,7 @@ describe('component state mechanisms', () => {
             @Store() deep = { nested: { count: 1 }, rows: [1] };
             @ClientState() local = 1;
             @ClientStore() draft = { rows: [1] };
-            @Computed() get total() { return this.shallow.count + this.deep.nested.count + this.deep.rows.length + this.local + this.draft.rows.length; }
+            get total() { return this.shallow.count + this.deep.nested.count + this.deep.rows.length + this.local + this.draft.rows.length; }
         }
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const page = new Choices();

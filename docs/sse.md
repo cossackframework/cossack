@@ -77,7 +77,7 @@ Use `scope: () => 'shared'` to share one state with everyone.
 
 The server computes the scope again for every subscription and action, and it rejects a different key with 403. If the key contains a room or tenant ID from the URL, make sure in the function that the user is a member. Do not show private data of guests in the default scope, because all guests share it.
 
-For the `durable-object` transport, `scope` selects the [Durable Object instance](./websockets.md#scope--controlling-which-durable-object-instance-a-page-connects-to).
+For the `websocket` transport, `scope` selects the [Durable Object instance](./websockets.md#scope--controlling-which-durable-object-instance-a-page-connects-to).
 
 ## Shared state
 

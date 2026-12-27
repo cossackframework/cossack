@@ -35,12 +35,12 @@ const deny = (name: string, value: string): Middleware => async (c, next) => {
 };
 
 const targets: (string | undefined)[] = [];
-@Component({ transport: 'durable-object', scope: perUser, middlewares: [async (c, next) => { guardLog.push('cart'); targets.push(transportTargetPath(c)); await next(); }] })
+@Component({ transport: 'websocket', scope: perUser, middlewares: [async (c, next) => { guardLog.push('cart'); targets.push(transportTargetPath(c)); await next(); }] })
 class CartBadge extends Cossack {
   @State() count = 0;
   render() { return html`<span>${this.count}</span>`; }
 }
-@Component({ transport: 'durable-object', scope: () => '' })
+@Component({ transport: 'websocket', scope: () => '' })
 class EmptyScope extends Cossack {}
 const cartId = '/src/components/CartBadge.ts#CartBadge';
 const emptyId = '/src/components/EmptyScope.ts#EmptyScope';
@@ -49,7 +49,7 @@ for (const [id, Class] of [[cartId, CartBadge], [emptyId, EmptyScope]] as const)
   realtime.components[id] = Class;
 }
 
-@Page({ transport: 'durable-object', scope: perUser, middlewares: [deny('layout', 'layout-denied')] })
+@Page({ transport: 'websocket', scope: perUser, middlewares: [deny('layout', 'layout-denied')] })
 class AppLayout extends Cossack { @State() notifications = 0; render() { return html`${this.children}`; } }
 @Page({ transport: 'http' })
 class Inbox extends Cossack { render() { return html`<main>${component(CartBadge)}</main>`; } }

@@ -311,7 +311,7 @@ describe('routes and inspection', () => {
   });
 
   it('check routes validates metadata without executing page constructors', async () => {
-    for (const transport of ['http', 'sse', 'websocket', 'durable-object']) {
+    for (const transport of ['http', 'sse', 'websocket']) {
       const dir = path.join(tmp, 'src/pages', transport);
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(path.join(dir, 'index.ts'), `@Page({ transport: '${transport}' }) export default class P {

@@ -35,7 +35,7 @@ export async function writeWorkerOptimisticSocket(root) {
     import { Cossack, Page, State, ClientState, Client, Server, Optimistic, OnEvent, optimistic, input, rpc$, ClientVisibleError } from '@cossackframework/core';
     import { html } from '@cossackframework/renderer';
     import { read, commit, waitForRelease } from '../../../private-socket-recovery';
-    @Page({transport:'durable-object',stateful:true}) export default class SocketRecovery extends Cossack {
+    @Page({transport:'websocket',stateful:true}) export default class SocketRecovery extends Cossack {
       @State() count=0;
       @State() actor='';
       @ClientState() draft='draft';

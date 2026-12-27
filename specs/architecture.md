@@ -59,7 +59,7 @@ The page carries its state in `<script type="application/json" id="cossack-state
 
 ### Calls and state
 
-A call goes through the page's transport: HTTP for `http` and `sse` pages, a WebSocket for `durable-object` pages. The server rebuilds the component tree, restores the target's public state, runs the action and returns the new state ([state isolation](state-isolations.md)).
+A call goes through the page's transport: HTTP for `http` and `sse` pages, a WebSocket for `websocket` pages. The server rebuilds the component tree, restores the target's public state, runs the action and returns the new state ([state isolation](state-isolations.md)).
 
 On a WebSocket page, a `@State` change queues a microtask that broadcasts the properties of the changed channels to connected clients. When clients must query again with their own permissions, `broadcastEvent()` and `@OnEvent` send only a signal.
 
@@ -70,7 +70,7 @@ On a WebSocket page, a `@State` change queues a microtask that broadcasts the pr
 `framework/src/vite-security-plugin.ts` changes the client build only.
 
 - Methods are server-only unless marked. `@Server` methods, `init()` and `get()` become RPC stubs. An event handler without a decorator stops the build, so every endpoint is visible in the source.
-- Kept: `@Client`, `@Optimistic`, `@Computed`, `@Shared` and `@OnEvent` methods, accessors, and the lifecycle methods in `BUILTIN_METHODS`.
+- Kept: `@Client`, `@Optimistic`, `@Shared` and `@OnEvent` methods, accessors, and the lifecycle methods in `BUILTIN_METHODS`.
 - The client build registers the server methods through an injected `__registerServerOnlyMethods()`. Stubs look up `this.__cossack_proxies`.
 - `@Shared` methods run on both sides and are never RPC actions.
 - Whole modules become stubs: `src/middlewares/`, `src/server/`, `*.server.ts`, `src/config/`, `src/auth.ts`, HTTP handler modules, and modules that import server-only packages or `node:` builtins.

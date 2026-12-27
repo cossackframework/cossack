@@ -123,7 +123,7 @@ export type EntryRoomProps = {
 
 type ServerBlocksResult = { blocks: Block[]; hash: string };
 
-@Component({ transport: 'durable-object', scope: entryScope, middlewares: [requireEntryEditor] })
+@Component({ transport: 'websocket', scope: entryScope, middlewares: [requireEntryEditor] })
 export class EntryRoom extends Cossack<EntryRoomProps> {
     @State() rev = 0;
     @State() dirty = false;

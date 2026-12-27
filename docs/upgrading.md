@@ -119,6 +119,10 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | `scope.resolveDeclared(Service)` | `scope.resolve(Service)` |
 | `emitDecoratorMetadata` in `tsconfig.json` | Not needed. The upgrade removes it. |
 | `@Column()` and `@PrimaryColumn()` take the type from TypeScript | Name the type, `@Column("varchar")` or `@Column({ type: "varchar", unique: true })`. The upgrade adds it. The columns in the database stay the same. |
+| `transport: 'durable-object'` | `transport: 'websocket'`, for pages, layouts and components, on every runtime. The upgrade changes it. The cache and rate limit drivers keep the name `durable-object`. |
+| `@Computed()` | Removed. It did not cache. A plain getter does the same. The upgrade removes it. |
+| `@On('mount')`, `@On('navigate-complete')` | `onMount()` and `onNavigateComplete(pathname)`. The upgrade calls the old methods from the hook. If a class and its base class both had such methods, call `super.onMount()`. |
+| `this._pendingNavigation` | `this.navigationPending`, a boolean. The upgrade changes it. |
 | The type of `this.env` in each class | [One type for the project](./environment.md#types) in `src/env.d.ts`. The upgrade writes the file if your code used `Env`. |
 | `Cossack<any, { Resources: 'users' }>` | Nothing to declare. `refresh$('users')` and the other methods check the name against the public fields, so a `private` or `protected` `server$` field is a type error there. The upgrade removes the option. |
 | A prop also set the field with the same name, so `component(Counter, { count: 5 })` changed `this.count` | A prop is only in `this.props`. Read `this.props.count`. To start a field with it, set the field in `onMount()` or read the prop in `render()`. |

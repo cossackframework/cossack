@@ -28,7 +28,7 @@ const pageState = (page = 'cmp_page', params: Record<string, string> = { item: '
   realtimeComponents: { '/src/components/Cart.ts#Cart': 'CART' },
 });
 
-@Component({ transport: 'durable-object', scope: () => 'user:alice' })
+@Component({ transport: 'websocket', scope: () => 'user:alice' })
 class Cart extends Cossack { @Server() add() { return 1; } }
 Object.defineProperty(Cart, '__cossackRealtimeId', { value: '/src/components/Cart.ts#Cart' });
 class UnregisteredCart extends Cart {}
@@ -111,7 +111,7 @@ describe('server method routing', () => {
 
   it("sends a child without a transport over its realtime page's connection", async () => {
     stubSockets();
-    @Page({ transport: 'durable-object' }) class LivePage extends Cossack {}
+    @Page({ transport: 'websocket' }) class LivePage extends Cossack {}
     const socket = new FakeWebSocket('ws://x/ws/PAGE');
     const badge = child(Badge, host(LivePage, socket), 'root:0');
     void (badge as any).ping();
@@ -130,7 +130,7 @@ describe('server method routing', () => {
 
   it("sends a realtime component's calls on its own connection and its children's calls relative to it", async () => {
     stubSockets();
-    @Page({ transport: 'durable-object' }) class LivePage extends Cossack {}
+    @Page({ transport: 'websocket' }) class LivePage extends Cossack {}
     const page = host(LivePage, new FakeWebSocket('ws://x/ws/PAGE'));
     const cart = child(Cart, page, 'root:3');
     (cart as any).websocket = new FakeWebSocket('ws://x/ws/CART');

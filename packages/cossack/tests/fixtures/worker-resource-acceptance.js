@@ -25,7 +25,7 @@ export async function writeWorkerResourceAcceptance(root) {
   `);
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/${transport}/index.ts`, `
-      import { Client, ClientState, ClientStore, Computed, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
+      import { Client, ClientState, ClientStore, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
       import { html } from '@cossackframework/renderer';
       import { readResource } from '../../../private-resource';
       class ResourceBase extends Cossack {
@@ -51,7 +51,7 @@ export async function writeWorkerResourceAcceptance(root) {
         @Client() editCount(value:number) { this.optimisticCount = value; }
         @ClientState() override id = 1;
         @ClientStore() local = {labels:['first']};
-        @Computed() get localLabel() { return this.local.labels.join(',') + '/' + this.id; }
+        get localLabel() { return this.local.labels.join(',') + '/' + this.id; }
         @Client() editLocal() { this.local.labels.push('next'); }
         @Server() readLocalState() { return {ownId:this.id,labels:this.local.labels,inherited:this.inherited}; }
         record = server$(async (id:number) => readResource(id), {deps:()=>[this.id] as const, initial:{id:0,actor:''}});

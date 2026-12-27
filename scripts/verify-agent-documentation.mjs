@@ -435,7 +435,7 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.equal(staleEvidence.structuredContent.data.freshness.status, 'changed');
     console.log('Installed Vitest reporter, public types and offline CLI/MCP evidence parity passed.');
 
-    for(const transport of ['http','sse','durable-object'])await verifyDevelopmentTraceApplication(projectDir,{
+    for(const transport of ['http','sse','websocket'])await verifyDevelopmentTraceApplication(projectDir,{
       transport,runtime,
       async onRecorded({snapshot,recorded}) {
         const trace=await invoke(['traces','--json','--session',snapshot.sessionId]);

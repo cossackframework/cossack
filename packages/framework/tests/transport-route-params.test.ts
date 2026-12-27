@@ -41,7 +41,7 @@ class TeamPage extends Cossack {
 @Page({ transport: 'http' })
 class AboutPage extends Cossack { render() { return html`<main>about</main>`; } }
 
-@Page({ transport: 'durable-object', middlewares: [guard('room', 'room'), denyBeta('room')] })
+@Page({ transport: 'websocket', middlewares: [guard('room', 'room'), denyBeta('room')] })
 class RoomPage extends Cossack { render() { return html`<main>room</main>`; } }
 
 const layoutPath = '/src/pages/teams/[team]/layout.ts';

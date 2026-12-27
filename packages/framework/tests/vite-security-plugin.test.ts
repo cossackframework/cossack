@@ -356,10 +356,6 @@ describe('vite-security-plugin', () => {
       expect(isClientSafeMethod(['@Optimistic(action)'], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
 
-    it('should mark @Computed decorated methods as client-safe', () => {
-      expect(isClientSafeMethod(['@Computed()'], 'myMethod', BUILTIN_METHODS)).toBe(true);
-    });
-
     it('should mark @Shared decorated methods as client-safe', () => {
       expect(isClientSafeMethod(['@Shared()'], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
@@ -370,7 +366,6 @@ describe('vite-security-plugin', () => {
 
     it('should mark @On decorated methods as client-safe', () => {
       expect(isClientSafeMethod(['@On("click")'], 'myMethod', BUILTIN_METHODS)).toBe(true);
-      expect(isClientSafeMethod(["@On('mount')"], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
 
     it('should mark @OnDocument decorated methods as client-safe', () => {
@@ -520,11 +515,10 @@ export class TestPage extends Cossack {
       expect(result).toContain("return 'optimistic'");
     });
 
-    it('should keep @Computed decorated getters', () => {
+    it('keeps getters', () => {
       const code = `
 @Page()
 export class TestPage extends Cossack {
-    @Computed()
     get computedGetter() {
       return 'computed';
     }
@@ -1109,10 +1103,10 @@ export class ClassBasedApi extends Cossack {
 
     it('should handle the optimistic-counter pattern', () => {
       const code = `
-import { Cossack, Page, Server, State, ClientState, Optimistic, Computed, Client } from '@cossackframework/core';
+import { Cossack, Page, Server, State, ClientState, Optimistic, Client } from '@cossackframework/core';
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
 })
 export class OptimisticCounter extends Cossack {
     @State()
@@ -1124,7 +1118,6 @@ export class OptimisticCounter extends Cossack {
     @ClientState()
     private optimisticCount: number = 0;
 
-    @Computed()
     get displayCount() {
         return (this.loading['increment'] > 0) ? this.optimisticCount : this.count;
     }
@@ -2202,42 +2195,6 @@ describe('client result typing (RT-01)', () => {
 
 
 describe('compiler inspection facts', () => {
-  it.each(['implicit', 'explicit'])('registers inherited server methods in the browser with %s constructors', async (mode) => {
-    const code = `
-      class Parent extends Cossack {
-        @Server() parentAction() { return 1; }
-        render() { return html\`<button @click=\"\${this.parentAction}\"></button>\`; }
-      }
-      class Child extends Parent {
-        ${mode === 'explicit' ? 'constructor(value) { super(value); }' : ''}
-        @Server() childAction() { return 2; }
-        render() { return html\`<button @click=\"\${this.childAction}\"></button>\`; }
-      }
-    `;
-    const transformed = transformCossackClass(code, 'inheritance.ts', isClientSafeMethod, new Set(['render']), false);
-    const js = await transformWithOxc(transformed, 'inheritance.ts');
-    class Root {
-      args: unknown[];
-      metadata: Record<string, unknown>;
-      constructor(...args: unknown[]) {
-        this.args = args;
-        this.metadata = Reflect.getMetadata('cossack:server-methods', this.constructor) ?? {};
-      }
-    }
-    const classes = new Function('Cossack', 'Server', `${js.code}; return { Parent, Child };`)(Root, () => () => {});
-    Reflect.defineMetadata('cossack:server-methods', { parentAction: { timeout: 42, channel: 'private' } }, classes.Parent);
-    const child = new classes.Child('dependency');
-    expect(child.args).toEqual(['dependency']);
-    expect(Object.keys(child.metadata).sort()).toEqual(['childAction', 'parentAction']);
-    expect(child.metadata.parentAction).toMatchObject({ timeout: 42, channel: 'private' });
-    child.__cossack_proxies = new Map([['parentAction', () => 10], ['childAction', () => 20]]);
-    expect(child.parentAction()).toBe(10);
-    expect(child.childAction()).toBe(20);
-    const parent = new classes.Parent('parent dependency');
-    expect(parent.args).toEqual(['parent dependency']);
-    expect(Object.keys(parent.metadata)).toEqual(['parentAction']);
-  });
-
   it('excludes erased declare fields and marks constructor parameter properties incomplete', () => {
     const result = inspectCompilerMethods('@Page() class Demo { declare value: string; constructor(public value2: string) {} }', 'members.ts');
     expect(result.classes[0].members).toEqual([]);

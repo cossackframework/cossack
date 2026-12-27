@@ -70,7 +70,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | Run on state changes | `@Task`, `@ClientTask`, `@ServerTask`, with `track` | `tasks.md` |
 | Run when visible | `@VisibleTask` | `tasks.md` |
 | Window and document events | `@OnWindow('resize', { debounce: 150 })`, `@OnDocument` | `decorators.md` |
-| Derived value | `@Computed()` getter | `decorators.md` |
+| Derived value | A plain getter | `decorators.md` |
 | Nested objects and arrays | `@Store()`, `@ClientStore()` | `decorators.md` |
 | Browser state shared by unrelated components | `createStore()`, `connectStore()` | `reactive-store.md` |
 | Logic shared below a layout | `@Page({ services: [...] })`, `@Service()`, `@Inject()` | `services-storage-workflows.md` |
@@ -83,7 +83,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | 404 and error pages | `404/index.ts`, `error/index.ts` | `errors.md` |
 | Sign-in | `cossack add auth` | `auth.md` |
 | Dashboard, CMS, tenants | `cossack add dashboard`, `cossack add cms` | `dashboard-cms.md` |
-| Real-time state | `@Page({ transport: 'sse' })` or `'durable-object'` | `realtime.md` |
+| Real-time state | `@Page({ transport: 'sse' })` or `'websocket'` | `realtime.md` |
 | Middleware | `defineServerMiddleware()` and `@Page({ middlewares })` | `decorators.md` |
 | Block leaving a page | `@PreventNavigation()` | |
 | Static page | `@Page({ ssg: true })` | |

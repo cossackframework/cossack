@@ -23,4 +23,4 @@ A layout can have state, middleware and [services](./services.md), like a page. 
 
 When the user moves between pages of the same layout, the browser keeps the layout and its `@State` values. Only its `server$` resources, route params and user are refreshed. To show data of the current page in a layout, set it in the page with `this.c.set()` and read it in a `server$` field of the layout.
 
-A layout with `@Page({ transport: 'durable-object', scope })` shares live state between all its pages. See [Share live state across page files](./websockets.md#share-live-state-across-page-files).
+A layout with `@Page({ transport: 'websocket', scope })` shares live state between all its pages. See [Share live state across page files](./websockets.md#share-live-state-across-page-files).

@@ -9,7 +9,7 @@ interface Task {
 }
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     stateful: true,
     channels: ['tasks'],
     middlewares: [loggingMiddleware],

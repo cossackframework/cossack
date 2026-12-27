@@ -24,7 +24,7 @@ export default class UnsavedForm extends Cossack {
         return html`
             <input @input=${() => this.isDirty = true} />
 
-            ${this._pendingNavigation ? html`
+            ${this.navigationPending ? html`
                 <div class="modal">
                     <p>Unsaved changes! Leave anyway?</p>
                     <button @click=${() => this.confirmNavigation(true)}>Yes</button>
@@ -36,7 +36,7 @@ export default class UnsavedForm extends Cossack {
 }
 ```
 
-`this._pendingNavigation` is set while a navigation waits. `confirmNavigation(true)` leaves the page, and `confirmNavigation(false)` stays.
+`this.navigationPending` is true while a navigation waits. `confirmNavigation(true)` leaves the page, and `confirmNavigation(false)` stays.
 
 Only the method of the current page runs, not one in a layout. It does not run for a reload, a closed tab or a link to another site. For those, listen with `@OnWindow('beforeunload')`.
 

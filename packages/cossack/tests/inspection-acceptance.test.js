@@ -26,10 +26,10 @@ export default class Users extends Base {
   constructor() { super(); throw new Error('inspection must not execute'); }
   data = server$(() => 'PRIVATE_RESOURCE', { initial: '' });
   @Server() save() { return 'PRIVATE_SERVER'; }
-  automatic() { return 'PRIVATE_AUTOMATIC'; }
+  @Server() remove() { return 'PRIVATE_REMOVE'; }
   unused() { return 'PRIVATE_UNUSED'; }
   @Client() local() { return 'CLIENT_BODY'; }
-  render() { this.helper(); return html\`<button @click="\${this.automatic}">Save</button>\`; }
+  render() { this.helper(); return html\`<button @click="\${this.remove}">Save</button>\`; }
   helper() { return 'CLIENT_HELPER'; }
 }`;
   const file = 'src/pages/(account)/users/[id]/index.ts';
@@ -45,14 +45,14 @@ export default class Users extends Base {
   expect(page.services).toEqual(['Local']);
   expect(page.inheritance.status).toBe('resolved');
   expect(page.inheritedDeclarations[0].methods[0].name).toBe('inherited');
-  expect(page.serverMethods.map(method => method.resource ?? method.name)).toEqual(expect.arrayContaining(['save', 'automatic', 'data']));
+  expect(page.serverMethods.map(method => method.resource ?? method.name)).toEqual(expect.arrayContaining(['save', 'remove', 'data']));
   expect(page.clientMethods.map(method => method.name)).toEqual(expect.arrayContaining(['local', 'render', 'helper']));
   expect(page.strippedMethods.map(method => method.name)).toEqual(['unused']);
   expect(model.scaffold.recipe.features.map(feature => feature.name)).toEqual(['ui', 'database', 'auth']);
   expect(model.runtime.transports[0].status).toBe('available');
   const id = path.join(root, file);
   const client = transformCossackClass(transformServerResources(authored, id), id, isClientSafeMethod, new Set(['render']), false);
-  for (const marker of ['PRIVATE_RESOURCE', 'PRIVATE_SERVER', 'PRIVATE_AUTOMATIC', 'PRIVATE_UNUSED']) expect(client).not.toContain(marker);
+  for (const marker of ['PRIVATE_RESOURCE', 'PRIVATE_SERVER', 'PRIVATE_REMOVE', 'PRIVATE_UNUSED']) expect(client).not.toContain(marker);
   for (const marker of ['CLIENT_BODY', 'CLIENT_HELPER']) expect(client).toContain(marker);
   for (const method of page.serverMethods) expect(client).toContain(`__cossack_proxies?.get('${method.name}')`);
 });

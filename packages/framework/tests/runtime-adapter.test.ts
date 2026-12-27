@@ -8,16 +8,16 @@ describe('runtime adapter contract', () => {
 
   it('accepts process-local WebSockets and rejects durable state', () => {
     expect(() => assertRuntimeTransportSupport(processAdapter, {
-      transport: 'durable-object', stateful: false,
+      transport: 'websocket', stateful: false,
     })).not.toThrow();
     expect(() => assertRuntimeTransportSupport(processAdapter, {
-      transport: 'durable-object', stateful: true,
+      transport: 'websocket', stateful: true,
     })).toThrow('process-local');
   });
 
   it('does not alter Cloudflare behavior without an adapter', () => {
     expect(() => assertRuntimeTransportSupport(undefined, {
-      transport: 'durable-object', stateful: true,
+      transport: 'websocket', stateful: true,
     })).not.toThrow();
   });
 
@@ -30,13 +30,13 @@ describe('runtime adapter contract', () => {
     expect(() => assertRuntimeTransportSupport(electron, { transport: 'http' })).not.toThrow();
     expect(() => assertRuntimeTransportSupport(electron, { transport: 'sse' }))
       .toThrow('electron runtime does not support the "sse" transport');
-    expect(() => assertRuntimeTransportSupport(electron, { transport: 'durable-object' }))
+    expect(() => assertRuntimeTransportSupport(electron, { transport: 'websocket' }))
       .toThrow('Supported transports: http');
   });
 
   it('preserves existing adapter behavior when capabilities are omitted', () => {
     expect(() => assertRuntimeTransportSupport(processAdapter, { transport: 'sse' })).not.toThrow();
-    expect(() => assertRuntimeTransportSupport(processAdapter, { transport: 'durable-object' })).not.toThrow();
+    expect(() => assertRuntimeTransportSupport(processAdapter, { transport: 'websocket' })).not.toThrow();
   });
 
   it('hydrates the adapter runtime identity for shared components', async () => {

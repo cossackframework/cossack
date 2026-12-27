@@ -16,7 +16,7 @@ This skill changes code and configuration in the project folder only. Do not dep
 | Transport | Use |
 |---|---|
 | `sse` | Default choice: live counters, chat, streamed text, several tabs of one user |
-| `durable-object` | Two-way WebSocket, or state that many users share, such as a whiteboard |
+| `websocket` | Two-way WebSocket, or state that many users share, such as a whiteboard |
 
 ## 2. Set it on the page
 
@@ -24,7 +24,7 @@ This skill changes code and configuration in the project folder only. Do not dep
 import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
-@Page({ transport: 'sse' }) // or 'durable-object'
+@Page({ transport: 'sse' }) // or 'websocket'
 export class LiveCounter extends Cossack {
     @State() count = 0;
 
@@ -37,15 +37,15 @@ export class LiveCounter extends Cossack {
 }
 ```
 
-With `durable-object`, state is lost when the object is idle. If no database holds the data, add `stateful: true` (Cloudflare only).
+With `websocket`, state is lost when the object is idle. If no database holds the data, add `stateful: true` (Cloudflare only).
 
 ## 3. Decide who shares the state
 
-By default, `sse` has one state per user, and `durable-object` has one per page and its route params. For a room or team, set `scope` and check membership in a middleware:
+By default, `sse` has one state per user, and `websocket` has one per page and its route params. For a room or team, set `scope` and check membership in a middleware:
 
 ```typescript
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     middlewares: [requireRoomMember],
     scope: (c) => `room:${c.req.param('roomId')}`,
 })
@@ -62,7 +62,7 @@ If users may see different data, do not put it in shared `@State`. Broadcast an 
 ```typescript
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 
@@ -84,7 +84,7 @@ export default class Tasks extends Cossack {
 
 ## 5. Check the Durable Objects
 
-Generated apps have them, so usually there is nothing to change. On Cloudflare, `exports` in `cloudflare.config.ts` declares `SseDurableObject` for `sse`, or `AppDurableObject` for `durable-object`, and `src/index.ts` exports the class. See "Cloudflare Durable Objects" in `realtime.md`. On Node, the state is in the memory of one process.
+Generated apps have them, so usually there is nothing to change. On Cloudflare, `exports` in `cloudflare.config.ts` declares `SseDurableObject` for `sse`, or `AppDurableObject` for `websocket`, and `src/index.ts` exports the class. See "Cloudflare Durable Objects" in `realtime.md`. On Node, the state is in the memory of one process.
 
 ## 6. Verify
 

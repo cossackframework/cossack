@@ -16,7 +16,7 @@ const browserExpect=expect;
 
 export async function verifyDevelopmentTraceApplication(root,{onRecorded,additionalAllowedPaths=[],transport='http',runtime='cloudflare',https=false,launcher}) {
   const scope='trace-acceptance-'+randomUUID();
-  const files=['src/pages/api/trace-context.ts','vite.config.ts','src/services/TraceCounter.ts','src/pages/layout.ts','src/pages/index.ts',...(transport==='durable-object'&&runtime==='cloudflare'?['cloudflare.config.ts','src/index.ts']:[])];
+  const files=['src/pages/api/trace-context.ts','vite.config.ts','src/services/TraceCounter.ts','src/pages/layout.ts','src/pages/index.ts',...(transport==='websocket'&&runtime==='cloudflare'?['cloudflare.config.ts','src/index.ts']:[])];
   const backups=new Map();
   for(const file of files){
     try{backups.set(file,await fs.readFile(path.join(root,file)));}
@@ -31,7 +31,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     await promisify(execFile)('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',cert,'-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1'],{timeout:15000});
     tls={key:await fs.readFile(key,'utf8'),cert:await fs.readFile(cert,'utf8')};
   }
-  if(transport==='durable-object'&&runtime==='cloudflare') {
+  if(transport==='websocket'&&runtime==='cloudflare') {
     await useAppDurableObject(root,'TraceAcceptanceObject');
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as TraceAcceptanceObject } from '@cossackframework/framework';\n");
   }
@@ -142,7 +142,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     });
     expect(await (await page.request.get(origin+'/api/trace-context?check=public')).json()).toEqual({url:origin+'/api/trace-context?check=public'});
     await page.goto(origin);await page.waitForFunction(()=>!!window.__traceFixture,{},{timeout:30000});
-    if(transport==='durable-object')await page.waitForFunction(()=>window.__traceFixture.component.realtime.websocket.state==='open',{},{timeout:30000});
+    if(transport==='websocket')await page.waitForFunction(()=>window.__traceFixture.component.realtime.websocket.state==='open',{},{timeout:30000});
     expect(await page.content()).toContain('cossack-start:');
     expect(await page.evaluate(()=>window.__traceFixture.tools.snapshot())).toBeNull();
     await page.getByRole('button',{name:'Record trace',exact:true}).click();
@@ -156,15 +156,15 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     await browserExpect(page.locator('#trace-native')).toHaveText('201,kept,0,255,128');
     await page.getByRole('button',{name:'Empty service',exact:true}).click();
     await browserExpect(page.locator('#trace-empty')).toHaveText('204:true');
-    if(transport!=='durable-object') {
+    if(transport!=='websocket') {
       await page.getByRole('button',{name:'Native component',exact:true}).click();
       await browserExpect(page.locator('#trace-component-native')).toHaveText('201,kept,0,255,128');
     }
-    await expect.poll(()=>page.evaluate(()=>window.__traceFixture.tools.snapshot().events.filter(event=>event.kind==='server-native').length),{timeout:10000}).toBe(transport!=='durable-object'?3:2);
+    await expect.poll(()=>page.evaluate(()=>window.__traceFixture.tools.snapshot().events.filter(event=>event.kind==='server-native').length),{timeout:10000}).toBe(transport!=='websocket'?3:2);
     await page.getByRole('button',{name:'Stop trace',exact:true}).click();
     const snapshot=await page.evaluate(()=>window.__traceFixture.tools.snapshot());
     const calls=snapshot.events.filter(event=>(event.kind==='rpc'||event.kind==='service-rpc')&&event.phase==='start');
-    expect(calls).toHaveLength(transport!=='durable-object'?6:5);
+    expect(calls).toHaveLength(transport!=='websocket'?6:5);
     for(const call of calls){
       const joined=snapshot.events.filter(event=>event.callId===call.callId);
       expect(joined.filter(event=>(event.kind==='rpc'||event.kind==='service-rpc')&&event.phase==='finish')).toHaveLength(1);
@@ -181,8 +181,8 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
         if(dispatch.result==='stream')expect(joined.find(event=>event.kind==='server-stream')).toMatchObject({requestId:call.requestId,dispatchId:dispatch.dispatchId,outcome:'succeeded',cleanup:'completed'});
       }
     }
-    expect(snapshot.events.filter(event=>event.kind==='server-stream')).toHaveLength(transport!=='durable-object'?1:0);
-    expect(snapshot.events.filter(event=>event.kind==='server-socket')).toHaveLength(transport!=='durable-object'?0:3);
+    expect(snapshot.events.filter(event=>event.kind==='server-stream')).toHaveLength(transport!=='websocket'?1:0);
+    expect(snapshot.events.filter(event=>event.kind==='server-socket')).toHaveLength(transport!=='websocket'?0:3);
     expect(snapshot.events.filter(event=>event.phase==='finish'&&event.outcome==='failed')).toHaveLength(1);
     expect(snapshot.sessionId).toMatch(/^[a-f0-9-]{36}$/i);
     const readRecord=async()=>{

@@ -11,7 +11,7 @@ import type { ArgsSchema, InputSchema, InputOf } from './input-schema';
 import type { ServerActionAuthorizer } from './action-authorization';
 
 export type Middleware = MiddlewareHandler;
-export type CossackTransport = 'durable-object' | 'websocket' | 'http' | 'sse';
+export type CossackTransport = 'http' | 'sse' | 'websocket';
 
 export interface PageOptions {
   middlewares?: Middleware[];
@@ -20,7 +20,7 @@ export interface PageOptions {
   services?: ServiceClass[];
   transport?: CossackTransport;
   ssg?: boolean | SsgOptions;
-  /** Keeps the state of a `durable-object` page in storage. */
+  /** Keeps the state of a `websocket` page in storage. */
   stateful?: boolean;
   /** Raise it when saved state no longer fits the component. Default: 1. */
   stateVersion?: number;
@@ -37,7 +37,15 @@ export interface SsgOptions {
   generateStaticParams?: () => Promise<Record<string, string>[]>;
 }
 
+function checkTransport({ transport }: PageOptions): void {
+  if (transport !== undefined && !['http', 'sse', 'websocket'].includes(transport)) {
+    throw Object.assign(new Error(`[Cossack] Unknown transport ${JSON.stringify(transport)}. Use 'http', 'sse' or 'websocket'.`),
+      { code: 'COSSACK_ROUTE_TRANSPORT_INVALID' });
+  }
+}
+
 export function Page(options: PageOptions = {}): ClassDecorator {
+  checkTransport(options);
   if (Object.prototype.hasOwnProperty.call(options, 'route')) {
     throw Object.assign(new Error('[Cossack] PageOptions.route is not supported. Define the URL through the component file path under src/pages.'),
       { code: 'COSSACK_ROUTE_ALIAS_UNSUPPORTED' });
@@ -64,6 +72,7 @@ export function Page(options: PageOptions = {}): ClassDecorator {
 
 /** Without `transport`, a component uses the connection of the page or layout that holds it. */
 export function Component(options: PageOptions = {}): ClassDecorator {
+  checkTransport(options);
   if (Object.prototype.hasOwnProperty.call(options, 'route')) {
     throw Object.assign(new Error('[Cossack] PageOptions.route is not supported. Define the URL through the component file path under src/pages.'),
       { code: 'COSSACK_ROUTE_ALIAS_UNSUPPORTED' });
@@ -339,7 +348,6 @@ export function Ref(): PropertyDecorator {
   };
 }
 
-export type CossackLifecycleEvent = 'mount' | 'navigate-complete';
 
 export type HTMLElementEventName =
   | 'click'
@@ -412,10 +420,15 @@ export function OnEvent(eventName: string): MethodDecorator {
   };
 }
 
-/** Listens on the component's own elements. Also takes `mount` and `navigate-complete`. */
+const LIFECYCLE_HOOKS: Record<string, string> = { mount: 'onMount()', 'navigate-complete': 'onNavigateComplete(pathname)' };
+
+/** Listens on the component's own elements. */
 export function On(
-  eventName: CossackLifecycleEvent | HTMLElementEventName | (string & {}),
+  eventName: HTMLElementEventName | (string & {}),
 ): MethodDecorator {
+  if (Object.hasOwn(LIFECYCLE_HOOKS, eventName)) {
+    throw new Error(`[Cossack] @On('${eventName}') is not a DOM event. Define ${LIFECYCLE_HOOKS[eventName]} instead.`);
+  }
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const domEvents = Reflect.getOwnMetadata('cossack:dom-events', target.constructor) || [];
     domEvents.push({ eventName, propertyKey });
@@ -473,13 +486,6 @@ export function Throttle(ms: number): MethodDecorator {
       : {};
     store[String(propertyKey)] = ms;
     Reflect.defineMetadata('cossack:throttle', store, target.constructor);
-    return descriptor;
-  };
-}
-
-export function Computed(): MethodDecorator {
-  return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
-    Reflect.defineMetadata('computed', true, target, propertyKey);
     return descriptor;
   };
 }

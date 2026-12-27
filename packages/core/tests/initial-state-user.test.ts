@@ -8,7 +8,7 @@ const { setPublicUserProjection, toPublicUser } = await import('../src/shared/us
 const { DurableObjectRuntime } = await import('../src/shared/runtimes/durable-object');
 
 const user = { id: 'u1', email: 'taras@example.com', passwordHash: 'SECRET' } as any;
-@Page({ transport: 'durable-object', stateful: true })
+@Page({ transport: 'websocket', stateful: true })
 class Live extends Cossack { @State() count = 3; }
 
 async function live() {

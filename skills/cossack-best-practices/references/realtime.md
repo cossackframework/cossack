@@ -6,7 +6,7 @@ Do not open WebSockets or event streams by hand. Set a transport on `@Page`:
 |---|---|---|---|
 | `http` (default) | No live updates | | |
 | `sse` | The server pushes state. Actions use POST | `SseDurableObject` | Memory of one process |
-| `durable-object` | Two-way WebSocket, or state shared by many users | `AppDurableObject` | Memory of one process |
+| `websocket` | Two-way WebSocket, or state shared by many users | `AppDurableObject` | Memory of one process |
 
 Start with `sse`. The page code is the same for both:
 
@@ -27,13 +27,13 @@ export default class LiveCounter extends Cossack {
 | Transport | Default |
 |---|---|
 | `sse` | One state per user. All guests share one |
-| `durable-object` | One instance per page and its route params |
+| `websocket` | One instance per page and its route params |
 
 `scope` returns another key:
 
 ```typescript
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     middlewares: [requireRoomMember],
     scope: (c) => `room:${c.req.param('roomId')}`,
 })
@@ -42,7 +42,7 @@ export default class LiveCounter extends Cossack {
 - Everyone with the same key sees the whole `@State`. Do not put private data of one user in it.
 - The key does not check access. Check membership in a middleware, and check records in each `@Server` method.
 - Never use `user:${c.get('user')?.id}`. It puts all guests in `user:undefined`. Throw for guests.
-- With `durable-object`, use only route params and the user. The query string is not available.
+- With `websocket`, use only route params and the user. The query string is not available.
 
 ## `stateful`
 
@@ -62,11 +62,11 @@ const perUser = (c: Context) => {
 };
 
 // src/pages/layout.ts
-@Page({ transport: 'durable-object', scope: perUser })
+@Page({ transport: 'websocket', scope: perUser })
 export default class RootLayout extends Cossack { /* @State() unread = 0; ... */ }
 
 // src/components/CartBadge.ts
-@Component({ transport: 'durable-object', scope: perUser })
+@Component({ transport: 'websocket', scope: perUser })
 export class CartBadge extends Cossack { /* @State() count = 0; ... */ }
 ```
 
@@ -82,7 +82,7 @@ For a real-time component:
 Broadcast an event, and let each browser load its own data:
 
 ```typescript
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 

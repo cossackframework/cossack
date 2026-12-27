@@ -4,7 +4,7 @@
 |---|---|---|
 | React to state changes | `@Task` | Server and browser |
 | The same, on one side | `@ServerTask`, `@ClientTask` | Server or browser |
-| Setup once | `onMount()` or `@On('mount')` | Browser |
+| Setup once | `onMount()` | Browser |
 | Wait until an element is visible | `@VisibleTask` | Browser |
 | React to navigation | `onNavigateComplete(pathname)` in the App component | Browser |
 | Release resources | `onCleanup()`, or a function that a task returns | Both |
@@ -67,4 +67,3 @@ In nested components and in pages inside the App, the observer does not run. Use
 - `window` or `document` in `@Task`. They do not exist during SSR.
 - `tracker` instead of `track`.
 - A task to load data for `render()`. Use `server$` with `deps`.
-- `@On('navigate-complete')` in a page or layout. It runs only in the App.

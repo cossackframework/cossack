@@ -191,6 +191,66 @@ function changeColumns({ source, edits, note }) {
   });
 }
 
+/** `@Computed()` did nothing at run time, and `websocket` is the only name of its transport. */
+function changeNames({ source, edits, removed }) {
+  const names = importedNames(source);
+  walk(source, node => {
+    if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'transport' && ts.isStringLiteral(node.initializer) && node.initializer.text === 'durable-object') {
+      edits.replace(node.initializer.getStart(source) + 1, node.initializer.end - 1, 'websocket');
+    }
+    if (ts.isPropertyAccessExpression(node) && node.name.text === '_pendingNavigation') edits.replace(node.name.getStart(source), node.name.end, 'navigationPending');
+    if (!ts.isClassLike(node)) return;
+    for (const member of node.members) {
+      for (const decorator of ts.canHaveDecorators(member) ? ts.getDecorators(member) ?? [] : []) {
+        const call = decorator.expression;
+        if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || names.get(call.expression.text) !== 'Computed') continue;
+        removed.push('Computed');
+        removeDecorator(source, edits, decorator);
+      }
+    }
+    changeHooks({ source, edits, removed, names, node });
+  });
+}
+
+function removeDecorator(source, edits, decorator) {
+  const end = decorator.end + source.text.slice(decorator.end).match(/^\s*/)[0].length;
+  edits.replace(decorator.getStart(source), end, '');
+}
+
+/** `@On('mount')` and `@On('navigate-complete')` methods ran before the hook of the class. */
+function changeHooks({ source, edits, removed, names, node }) {
+  const base = node.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression.getText(source);
+  for (const [event, hook, argument] of [['mount', 'onMount', ''], ['navigate-complete', 'onNavigateComplete', 'pathname']]) {
+    const methods = [];
+    for (const member of node.members) {
+      if (!ts.isMethodDeclaration(member) || !member.body) continue;
+      for (const decorator of ts.getDecorators(member) ?? []) {
+        const call = decorator.expression;
+        if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || names.get(call.expression.text) !== 'On' ||
+          !call.arguments[0] || !ts.isStringLiteral(call.arguments[0]) || call.arguments[0].text !== event) continue;
+        removed.push('On');
+        removeDecorator(source, edits, decorator);
+        methods.push(member);
+      }
+    }
+    if (!methods.length) continue;
+    const own = node.members.find(member => ts.isMethodDeclaration(member) && member.body && member.name.getText(source) === hook);
+    const parameter = own?.parameters[0]?.name.getText(source) ?? argument;
+    const start = methods[0].getStart(source);
+    const indent = source.text.slice(source.text.lastIndexOf('\n', start - 1) + 1, start).match(/^\s*/)[0] || '  ';
+    const line = `\n${indent}${/^\t/.test(indent) ? '\t' : ' '.repeat(Math.min(indent.length, 4))}`;
+    const calls = methods.map(method => ts.isIdentifier(method.name) || ts.isPrivateIdentifier(method.name)
+      ? `this.${method.name.text}(${method.parameters.length ? parameter : ''});` : `this[${method.name.getText(source)}](${method.parameters.length ? parameter : ''});`);
+    if (own) {
+      if (argument && !own.parameters.length && methods.some(method => method.parameters.length)) edits.replace(own.parameters.pos, own.parameters.end, `${argument}: string`);
+      edits.replace(own.body.getStart(source) + 1, own.body.getStart(source) + 1, calls.map(call => line + call).join('') + (own.body.getText(source).includes('\n') ? '' : `\n${indent}`));
+    } else {
+      const inherited = base && base !== 'Cossack' ? [`super.${hook}(${argument});`] : [];
+      edits.replace(start, start, `${hook}(${argument && `${argument}: string`}) {${[...inherited, ...calls].map(call => line + call).join('')}\n${indent}}\n\n${indent}`);
+    }
+  }
+}
+
 /** An event handler without a decorator was a server method. */
 async function decorateHandlers(root, file, text) {
   if (!text.includes('html')) return { text, handlers: [] };
@@ -228,11 +288,13 @@ export async function planSourceMigration(root, planned = new Map()) {
     const edits = new Edits();
     const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
     const imports = [];
+    const removed = [];
     changeTypeArguments({ source, edits, note, environments });
     changeInjection({ source, edits, note, injected, declared, imports });
     changeColumns({ source, edits, note });
+    changeNames({ source, edits, removed });
     let next = edits.apply(text);
-    if (imports.length) next = changeCoreImports(file, next, { add: imports });
+    if (imports.length || removed.length) next = changeCoreImports(file, next, { add: imports, removeUnused: removed });
     try {
       const decorated = await decorateHandlers(root, file, next);
       next = decorated.text;

@@ -1797,7 +1797,7 @@ function computePreservedSet(
         accessors.set(name, [...accessors.get(name) ?? [], member.value.body]);
         if ((member.decorators ?? []).some((decorator: any) => {
           const callee = decoratorCallee(decorator);
-          return (callee?.name ?? memberPropertyName(callee)) === 'Computed';
+          return (callee?.name ?? memberPropertyName(callee)) === 'Shared';
         })) keptAccessors.add(name);
       } else bodyByName.set(name, member.value.body);
       continue;
@@ -2044,7 +2044,7 @@ function createStub(
     const message = jsString(
       `[Cossack] ${className}.${methodName} was stripped from the client bundle ` +
       'because it has no client-safe decorator and is not reachable from a ' +
-      'client-safe method. Add @Client, @On, @OnWindow, @OnDocument, @Computed, ' +
+      'client-safe method. Add @Client, @On, @OnWindow, @OnDocument, ' +
       '@Shared, @Task, or @VisibleTask; ensure it is called (directly or ' +
       'transitively) from a preserved method; or avoid calling it from client code.',
     );
@@ -2709,7 +2709,7 @@ export function isClientSafeMethod(
 ): boolean {
   if (decorators.some((d) => /^@(?:Server|ServerTask|__CossackServerResource)\b/.test(d))) return false;
   if (decorators.some((d) =>
-    /^@(?:Client|ClientTask|Optimistic|Computed|Shared|On(?:Event|Document|Window)?|PreventNavigation|Validate|VisibleTask|Task)\b/.test(d)
+    /^@(?:Client|ClientTask|Optimistic|Shared|On(?:Event|Document|Window)?|PreventNavigation|Validate|VisibleTask|Task)\b/.test(d)
   )) return true;
   return builtinMethods.has(methodName);
 }

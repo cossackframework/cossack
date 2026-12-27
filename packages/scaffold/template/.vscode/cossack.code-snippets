@@ -6,7 +6,7 @@
       "import { Cossack, Page } from '@cossackframework/core';",
       "import { html } from '@cossackframework/renderer';",
       "",
-      "@Page({ transport: '${1|http,durable-object,websocket|}' })",
+      "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
       "  ${3:// Optional: @State() properties, @Server() methods}",
       "",
@@ -31,7 +31,7 @@
       "import { html } from '@cossackframework/renderer';",
       "import { Layout } from '@/components/Layout';",
       "",
-      "@Page({ transport: '${1|http,durable-object,websocket|}' })",
+      "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
       "  render() {",
       "    return html`",
@@ -187,17 +187,6 @@
     ],
     "description": "Add a @Shared method"
   },
-  "Cossack Computed Property": {
-    "prefix": "ccomputed",
-    "scope": "typescript",
-    "body": [
-      "@Computed()",
-      "get ${1:computedName}(): ${2:string} {",
-      "  return ${3:// computed value};",
-      "}"
-    ],
-    "description": "Add a @Computed getter"
-  },
   "Cossack Optimistic Method": {
     "prefix": "coptimistic",
     "scope": "typescript",
@@ -286,7 +275,7 @@
       "import { Cossack, Page, Server, HeadContext, HeadValue } from '@cossackframework/core';",
       "import { html } from '@cossackframework/renderer';",
       "",
-      "@Page({ transport: '${1|http,durable-object,websocket|}' })",
+      "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
       "  @Server()",
       "  async init() {",

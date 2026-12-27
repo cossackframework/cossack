@@ -9,9 +9,9 @@ description: "Run code when a component mounts, changes, or becomes visible, and
 | --- | --- | --- |
 | React to state changes on both sides | `@Task` | Server and browser |
 | React to state changes on one side | `@ServerTask` or `@ClientTask` | Server or browser |
-| Run setup once | `onMount()` or `@On('mount')` | Browser |
+| Run setup once | `onMount()` | Browser |
 | Wait until an element is visible | `@VisibleTask` | Browser |
-| React to client navigation | `onNavigateComplete()` or `@On('navigate-complete')` | Browser |
+| React to client navigation | `onNavigateComplete()` | Browser |
 | Release resources | `onCleanup()`, or a function that a task returns | Both |
 | Handle events of an element | `@click` in the [template](./template.md#event-binding) | Browser |
 | Handle events of the component, document, or window | `@On`, `@OnDocument`, `@OnWindow` | Browser |
@@ -135,17 +135,6 @@ export default class MyComponent extends Cossack {
 A page is created again on each navigation, so its `onMount()` runs again. The App, the layouts and the components in them stay, so use `onNavigateComplete()` there, for example to mark the active link of a menu. A component that mounts after the navigation, such as in a list that loads later, gets only `onMount()`.
 
 `destroy()` starts the cleanup, and `await destroyAsync()` waits for it.
-
-### Lifecycle Event Shortcuts
-
-`@On('mount')` and `@On('navigate-complete')` do the same as the hooks, but a component can have several of them. `@On('mount')` methods run before `onMount()`.
-
-```typescript
-@On('mount')
-initAnalytics() {
-    analytics.setup();
-}
-```
 
 ## Event decorators
 

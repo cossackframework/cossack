@@ -51,6 +51,8 @@ class Component {
     _liveChildIds = new Map();
     _frameworkMount() {}
     _checkPreventNavigation() { return fixture.guard(); }
+    _heldNavigation = async () => {};
+    _frameworkHoldNavigation(navigate: () => Promise<void>) { this._heldNavigation = navigate; }
 }
 class App extends Component {
     setCurrentPage(page: any) { fixture.page = page; }
@@ -260,7 +262,7 @@ describe('navigation completion behavior', () => {
         expect(await navigate('/start', { navigationType: 'traverse' })).toMatchObject({ outcome: 'canceled' });
         expect(window.location.pathname).toBe('/fast'); expect(document.querySelector('#app')!.textContent).toBe('/fast');
         expect(window.history.go).toHaveBeenCalledWith(1); expect(fetch).toHaveBeenCalledOnce();
-        await fixture.page._pendingNavigation();
+        await fixture.page._heldNavigation();
         expect(window.location.pathname).toBe('/start'); expect(document.querySelector('#app')!.textContent).toBe('/start');
         expect(window.history.go).toHaveBeenLastCalledWith(-1); expect(window.history.length).toBe(length);
         expect(fixture.guard).toHaveBeenCalledOnce(); expect(fetch).toHaveBeenCalledOnce();

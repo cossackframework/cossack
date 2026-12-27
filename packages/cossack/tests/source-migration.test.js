@@ -173,3 +173,77 @@ describe('column types', () => {
     expect(await read('tsconfig.json')).toBe('{\n  "compilerOptions": {\n    "strict": true\n  }\n}');
   });
 });
+
+describe('names', () => {
+  it('writes the new transport, the pending navigation and plain getters', async () => {
+    const result = await migrate(`import { Cossack, Page, Computed } from '@cossackframework/core';
+@Page({ transport: 'durable-object', stateful: true })
+export default class Room extends Cossack {
+  driver = 'durable-object';
+  @Computed()
+  get total() { return this._pendingNavigation ? 1 : 0; }
+}
+`);
+    expect(result.text).toBe(`import { Cossack, Page } from '@cossackframework/core';
+@Page({ transport: 'websocket', stateful: true })
+export default class Room extends Cossack {
+  driver = 'durable-object';
+  get total() { return this.navigationPending ? 1 : 0; }
+}
+`);
+  });
+
+  it('calls the methods of @On("mount") from the hook', async () => {
+    const result = await migrate(`import { Cossack, On, Client } from '@cossackframework/core';
+export class First extends Cossack {
+  @On('mount')
+  start() {}
+
+  @On('mount') @Client() listen() {}
+}
+class Second extends First {
+  onMount() {
+    this.focus();
+  }
+  onNavigateComplete() {}
+  @On('mount') load() {}
+  @On('navigate-complete') track(path: string) {}
+}
+class Third extends First {
+  @On('navigate-complete')
+  track(path: string) {}
+}
+`);
+    expect(result.text).toBe(`import { Cossack, Client } from '@cossackframework/core';
+export class First extends Cossack {
+  onMount() {
+    this.start();
+    this.listen();
+  }
+
+  start() {}
+
+  @Client() listen() {}
+}
+class Second extends First {
+  onMount() {
+    this.load();
+    this.focus();
+  }
+  onNavigateComplete(pathname: string) {
+    this.track(pathname);
+  }
+  load() {}
+  track(path: string) {}
+}
+class Third extends First {
+  onNavigateComplete(pathname: string) {
+    super.onNavigateComplete(pathname);
+    this.track(pathname);
+  }
+
+  track(path: string) {}
+}
+`);
+  });
+});

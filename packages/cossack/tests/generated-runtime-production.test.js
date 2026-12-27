@@ -345,7 +345,7 @@ async function writeNodeOptimisticStreams(root) {
       while(!record(scope).released){if(Date.now()>deadline)throw new Error('Test did not release stream');await new Promise(resolve=>setTimeout(resolve,10));}
     }
   `);
-  for(const transport of ['http','sse','durable-object']) {
+  for(const transport of ['http','sse','websocket']) {
     const pageFile=path.join(root,'src/pages/resource-check/optimistic-streams',transport,'index.ts');
     await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll('this.env.DB','undefined').replace('Cossack<Env>','Cossack'));
   }
@@ -357,7 +357,7 @@ async function writeNodeOptimisticStreams(root) {
 }
 async function writeNodeLivePage(root) {
   await fs.mkdir(path.join(root, 'src/pages/live'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'durable-object', stateful: false }) export default class Live extends Cossack { @State() count = 7; }`);
+  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; }`);
 }
 async function checkApiContractRoutes(root) {
   const cli = await cossack(root, ['routes', '--json']);

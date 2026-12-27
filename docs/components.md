@@ -112,7 +112,7 @@ Check permissions in the method. A row that comes from `@State` has values from 
 | :--- | :--- |
 | Not set | Where the parent runs: in its live instance if it is a realtime page, layout or component, and over HTTP elsewhere. |
 | `'http'` or `'sse'` | Over HTTP. |
-| `'durable-object'` (with `scope`) | In the component's own live instance, over its own connection. |
+| `'websocket'` (with `scope`) | In the component's own live instance, over its own connection. |
 
 ### Realtime components
 
@@ -124,7 +124,7 @@ import { Component, Cossack, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { perUser } from '../realtime'; // throws for anonymous users
 
-@Component({ transport: 'durable-object', scope: perUser })
+@Component({ transport: 'websocket', scope: perUser })
 export class CartBadge extends Cossack {
     @State() count = 0;
 

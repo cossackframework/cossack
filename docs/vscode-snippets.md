@@ -22,7 +22,6 @@ Type a prefix in a `.ts` file and press `Tab`.
 | `cstate` | `@State()` field |
 | `cstatechannel` | `@State({ channel })` field |
 | `cclientstate` | `@ClientState()` field |
-| `ccomputed` | `@Computed()` getter |
 | `cvalidate` | `@State` field with validation rules |
 | `cprops` | Typed props |
 | `cserver` | `@Server()` method |

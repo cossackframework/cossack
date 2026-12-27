@@ -26,7 +26,7 @@ it('reports missing transport bindings and unreadable configuration', async () =
 });
 it('distinguishes process-local support from durable coordination', async () => {
   detectProjectRuntime.mockResolvedValue('node');
-  const result = await inspectRuntimeMetadata('/app', [{ ...pages[0], transport: 'durable-object' }]);
+  const result = await inspectRuntimeMetadata('/app', [{ ...pages[0], transport: 'websocket' }]);
   expect(result.transports[0].status).toBe('available');
   expect(result.capabilities.realtimeCoordination.status).toBe('unsupported');
   expect(inspectDeployment).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ it.each(['node'])('reports missing schedule integration without rejecting unrela
 });
 it.each(['node'])('rejects stateful WebSocket pages on %s while permitting ephemeral state', async runtime => {
   detectProjectRuntime.mockResolvedValue(runtime);
-  const stateful = { ...pages[0], transport: 'durable-object', stateful: true };
+  const stateful = { ...pages[0], transport: 'websocket', stateful: true };
   const result = await inspectRuntimeMetadata('/app', [stateful]);
   expect(result.transports[0].status).toBe('available');
   expect(result.diagnostics).toContainEqual(expect.objectContaining({

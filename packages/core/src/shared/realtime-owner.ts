@@ -19,12 +19,11 @@ function transportOf(constructor: unknown): PageOptions['transport'] {
 
 export function isRealtimeComponent(component: unknown): boolean {
     const constructor = (component as { constructor?: unknown } | null)?.constructor;
-    return transportOf(constructor) === 'durable-object' && realtimeComponentId(constructor) !== undefined;
+    return transportOf(constructor) === 'websocket' && realtimeComponentId(constructor) !== undefined;
 }
 
 export function isRealtimeHost(host: unknown): boolean {
-    const transport = transportOf((host as { constructor?: unknown } | null)?.constructor);
-    return transport === 'durable-object' || transport === 'websocket';
+    return transportOf((host as { constructor?: unknown } | null)?.constructor) === 'websocket';
 }
 
 export const RealtimeHostContext = createContext<object | null>(null);

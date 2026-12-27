@@ -24,20 +24,20 @@ describe('realtime component registry', () => {
     const root = project({
       'src/components/CartBadge.ts': `
         import { Component, Cossack, State } from '@cossackframework/core';
-        @Component({ transport: 'durable-object', ${perUser} })
+        @Component({ transport: 'websocket', ${perUser} })
         export class CartBadge extends Cossack { @State() count = 0; }
         // A sibling without the realtime transport stays out.
         @Component() export class Price extends Cossack {}
       `,
       'src/components/Feed.ts': `
         import { Component as Widget, Cossack } from '@cossackframework/core';
-        @Widget({ transport: 'durable-object', ${perUser} })
+        @Widget({ transport: 'websocket', ${perUser} })
         class Feed extends Cossack {}
         export default Feed;
       `,
       'src/components/Namespaced.ts': `
         import * as core from '@cossackframework/core';
-        @core.Component({ transport: 'durable-object', ${perUser} })
+        @core.Component({ transport: 'websocket', ${perUser} })
         export default class Namespaced extends core.Cossack {}
       `,
       'src/components/Http.ts': `
@@ -45,16 +45,16 @@ describe('realtime component registry', () => {
         @Component({ transport: 'http' }) export class Http extends Cossack {}
         @Component({ transport: 'sse' }) export class Sse extends Cossack {}
       `,
-      'src/components/Docs.ts': `export const note = "@Component({ transport: 'durable-object' })";`,
+      'src/components/Docs.ts': `export const note = "@Component({ transport: 'websocket' })";`,
       'src/components/Other.ts': `
         import { Page, Cossack } from '@cossackframework/core';
         import { Component } from './local';
-        @Page({ transport: 'durable-object' }) export class Room extends Cossack {}
-        @Component({ transport: 'durable-object', ${perUser} }) export class Local extends Cossack {}
+        @Page({ transport: 'websocket' }) export class Room extends Cossack {}
+        @Component({ transport: 'websocket', ${perUser} }) export class Local extends Cossack {}
       `,
       'src/components/CartBadge.test.ts': `
         import { Component, Cossack } from '@cossackframework/core';
-        @Component({ transport: 'durable-object', ${perUser} }) export class Fixture extends Cossack {}
+        @Component({ transport: 'websocket', ${perUser} }) export class Fixture extends Cossack {}
       `,
     });
     const scan = scanRealtimeComponents(root);
@@ -76,7 +76,7 @@ describe('realtime component registry', () => {
   it('attaches each registry id to its class', () => {
     const { components } = findRealtimeComponents(`
       import { Component, Cossack } from '@cossackframework/core';
-      @Component({ transport: 'durable-object', ${perUser} }) class Local extends Cossack {}
+      @Component({ transport: 'websocket', ${perUser} }) class Local extends Cossack {}
       export { Local as Widget };
     `, '/src/widget.ts');
     expect(components).toEqual([{ id: '/src/widget.ts#Widget', file: '/src/widget.ts', exportName: 'Widget', className: 'Local', line: 3 }]);
@@ -88,9 +88,9 @@ describe('realtime component registry', () => {
   it('reports components the server could not build safely', () => {
     const { components, diagnostics } = findRealtimeComponents(`
       import { Component, Cossack } from '@cossackframework/core';
-      @Component({ transport: 'durable-object' }) export class Unscoped extends Cossack {}
-      @Component({ transport: 'durable-object', ${perUser} }) class Hidden extends Cossack {}
-      @Component({ transport: 'durable-object', ...shared }) export class Spread extends Cossack {}
+      @Component({ transport: 'websocket' }) export class Unscoped extends Cossack {}
+      @Component({ transport: 'websocket', ${perUser} }) class Hidden extends Cossack {}
+      @Component({ transport: 'websocket', ...shared }) export class Spread extends Cossack {}
     `, '/src/bad.ts');
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([
       'COSSACK_REALTIME_COMPONENT_SCOPE_REQUIRED', 'COSSACK_REALTIME_COMPONENT_UNEXPORTED',

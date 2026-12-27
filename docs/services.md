@@ -93,7 +93,7 @@ If no layout above the consumer declares the service, the framework throws an er
 
 Each declaration creates one instance per layout. All consumers render again when a `@State` field or a `@Store` value of the service changes.
 
-- On the server, every request and every SSG page gets a new instance, so requests do not share state. On a `durable-object` page, the instance lives as long as the page's Durable Object or Node instance.
+- On the server, every request and every SSG page gets a new instance, so requests do not share state. On a `websocket` page, the instance lives as long as the page's Durable Object or Node instance.
 - In the browser, the instance stays while the user navigates between pages below the layout. It is disposed when the user leaves that layout.
 - While a service action runs, `this.loading.<action>` is set on every consumer of that service.
 
@@ -141,7 +141,7 @@ Do not keep these values in a module-level variable or a singleton, because they
 
 ## Reactive State and Hydration
 
-Services support `@State()`, `@Store()`, `@Server()`, `@Shared()`, `@Client()`, and `@Computed()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
+Services support `@State()`, `@Store()`, `@Server()`, `@Shared()`, and `@Client()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
 
 ## Server Actions
 

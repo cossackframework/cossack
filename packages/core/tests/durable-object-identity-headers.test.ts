@@ -13,7 +13,7 @@ it('decodes percent-encoded user id and scope headers without trusting user data
     const socket = () => ({ readyState: 1, send: vi.fn(), close: vi.fn(), serializeAttachment: vi.fn() });
     vi.stubGlobal('WebSocketRequestResponsePair', class {});
     vi.stubGlobal('WebSocketPair', class { 0 = socket(); 1 = (() => { const s = socket(); servers.push(s); return s; })(); });
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     class Live extends Cossack {}
     class FixtureObject extends CossackDurableObject {
         async getComponentRegistry() { return new Map([['/src/pages/live/index.ts', Live]]); }

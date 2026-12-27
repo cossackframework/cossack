@@ -113,7 +113,7 @@ const sealContext = (c: Context, params?: Record<string, string>): __SealContext
 async function browserState(c: Context, instance: Cossack, pageOptions?: PageOptions, params?: Record<string, string>): Promise<ReturnType<Cossack['getInitialState']>> {
   const state = instance.getInitialState();
   // The server keeps the state of a realtime page, so a call cannot change it.
-  const serverKeepsState = pageOptions?.transport === 'sse' || pageOptions?.transport === 'durable-object';
+  const serverKeepsState = pageOptions?.transport === 'sse' || pageOptions?.transport === 'websocket';
   const sealed = serverKeepsState ? undefined : await __sealState(instance, state.public, sealContext(c, params));
   return { ...state, ...(sealed ? { seal: sealed.seal } : {}),
     public: Object.fromEntries(Object.entries(state.public).map(([key, value]) => [key, value === undefined ? __WIRE_UNDEFINED : value])) };
@@ -575,8 +575,8 @@ export function createApp(options: CreateAppOptions = {}) {
           const id = realtimeComponentIds.get(child.constructor);
           if (!id) {
             throw Object.assign(new Error(`[Cossack] COSSACK_REALTIME_COMPONENT_UNREGISTERED: ${child.constructor.name} uses ` +
-              "transport: 'durable-object' but is not in the realtime component registry. Export it from a file under src/ " +
-              "and pass @Component() a literal options object with transport: 'durable-object' and scope."),
+              "transport: 'websocket' but is not in the realtime component registry. Export it from a file under src/ " +
+              "and pass @Component() a literal options object with transport: 'websocket' and scope."),
             { code: 'COSSACK_REALTIME_COMPONENT_UNREGISTERED' });
           }
           owners.set(id, { kind: 'component', id, options: childOptions });
@@ -614,11 +614,11 @@ export function createApp(options: CreateAppOptions = {}) {
         const scopeKey = await resolveSseScopeKey(c, pageOptions);
 
         let doInitialState: any = undefined;
-        const doIdName = pageOptions?.transport === 'durable-object'
+        const doIdName = pageOptions?.transport === 'websocket'
           ? realtimeInstanceName({ kind: 'page', id: path, options: pageOptions }, pageOptions.scope ? scopeKey : undefined, c.req.param() || {})
           : '';
         assertRuntimeTransportSupport(options.runtimeAdapter, pageOptions);
-        if (!options.runtimeAdapter && pageOptions?.transport === 'durable-object' && pageOptions?.stateful === true) {
+        if (!options.runtimeAdapter && pageOptions?.transport === 'websocket' && pageOptions?.stateful === true) {
           try {
             const doBinding = c.env.COSSACK_OBJECT;
             const id = doBinding.idFromName(doIdName);
@@ -740,7 +740,7 @@ export function createApp(options: CreateAppOptions = {}) {
             ['/src/App', appInstance]], routerContext.rpcBodyLimits?.jsonBytes ?? RPC_JSON_REQUEST_MAX_BYTES);
         }
 
-        if (pageOptions?.transport === 'durable-object') {
+        if (pageOptions?.transport === 'websocket') {
           const target: string = options.runtimeAdapter
             ? doIdName
             : c.env.COSSACK_OBJECT.idFromName(doIdName).toString();

@@ -166,7 +166,7 @@ class FileModel {
           comment: this.comment(member), location: this.location(member.name) });
       }
     }
-    const methods = members.filter(member => ts.isMethodDeclaration(member) || (ts.isGetAccessorDeclaration(member) && this.decorators(member).some(decorator => decorator.name === 'Computed')))
+    const methods = members.filter(member => ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member))
       .filter(member => member.name && !ts.isPrivateIdentifier(member.name))
       .map(member => this.method(member));
     const render = members.find(member => ts.isMethodDeclaration(member) && member.name?.getText(this.sourceFile) === 'render' && member.body);
@@ -202,7 +202,7 @@ class FileModel {
     const names = new Set(decorators.map(decorator => decorator.name));
     const name = member.name.getText(this.sourceFile);
     const kind = [...names].some(item => SERVER.has(item)) ? 'server' : [...names].some(item => CLIENT.has(item)) ? 'client'
-      : names.has('Shared') ? 'shared' : names.has('Computed') ? 'computed' : [...names].some(item => TASK.has(item)) ? 'task'
+      : names.has('Shared') ? 'shared' : ts.isGetAccessorDeclaration(member) ? 'getter' : [...names].some(item => TASK.has(item)) ? 'task'
         : LIFECYCLE.has(name) ? 'lifecycle' : 'method';
     const signature = this.checker.getSignatureFromDeclaration(member);
     const modifiers = ts.getModifiers(member) ?? [];

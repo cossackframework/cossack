@@ -560,12 +560,11 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private eventCleanupFns: (() => void)[] = [];
     private _dirtyPaths: Set<string> = new Set();
     private _taskCleanups: Map<string | symbol, () => unknown> = new Map();
-    private _navigateCompleteHandlers: (string | symbol)[] = [];
 
     protected _phase: LifecyclePhase = LifecyclePhase.Creating;
     private _phaseTransitionStack: LifecyclePhase[] = [];
 
-    public _pendingNavigation: (() => void) | null = null;
+    private _heldNavigation: (() => void) | null = null;
 
     public declare static __source?: { file: string; line?: number; column?: number };
 
@@ -1609,25 +1608,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return pending;
     }
 
-    private setupLifecycleEventHandlers() {
-        if (this.isServer) return;
-
-        const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
-        for (const { eventName, propertyKey } of domEvents) {
-            if (eventName === 'mount') {
-                if (this.hasMethod(propertyKey)) {
-                    try {
-                        (this.getMethod(propertyKey) as any).call(this);
-                    } catch (e) {
-                        console.error(`[Cossack] Error in @On('mount') handler '${String(propertyKey)}':`, e);
-                    }
-                }
-            } else if (eventName === 'navigate-complete') {
-                this._navigateCompleteHandlers.push(propertyKey);
-            }
-        }
-    }
-
     private setupEventListeners() {
         if (this.isServer) return;
 
@@ -1661,7 +1641,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 const parent = range.start.parentNode;
                 const target: EventTarget = parent && parent.nodeType !== Node.DOCUMENT_FRAGMENT_NODE ? parent : document;
                 for (const { eventName, propertyKey } of domEvents) {
-                    if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                     if (!this.hasMethod(propertyKey)) continue;
                     const method = this.getMethod(propertyKey) as Function;
                     attach(target, eventName, function (this: unknown, event: Event) {
@@ -1675,14 +1654,12 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
         if (!onTarget && !range) {
             for (const { eventName } of domEvents) {
-                if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                 if (import.meta.env?.DEV) {
                     console.warn(`[Cossack] @On('${eventName}') on ${this.constructor.name} was not attached: this component has no container or rendered range. Use a template event binding (e.g. @${eventName}=\${...}) on the element instead.`);
                 }
             }
         } else if (onTarget) {
             for (const { eventName, propertyKey } of domEvents) {
-                if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                 if (this.hasMethod(propertyKey)) {
                     const method = this.getMethod(propertyKey);
                     attach(onTarget, eventName, method as any);
@@ -2239,14 +2216,22 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return false;
     }
 
+    /** True while a navigation waits for `confirmNavigation()`. */
+    public get navigationPending(): boolean {
+        return this._heldNavigation !== null;
+    }
+
+    public _frameworkHoldNavigation(navigate: () => void): void {
+        this._heldNavigation = navigate;
+    }
+
     @Client()
     public confirmNavigation(allow: boolean) {
-        if (allow && this._pendingNavigation) {
-            const nav = this._pendingNavigation;
-            this._pendingNavigation = null;
-            nav();
+        const navigation = this._heldNavigation;
+        this._heldNavigation = null;
+        if (allow && navigation) {
+            navigation();
         } else {
-            this._pendingNavigation = null;
             this.requestUpdate();
         }
     }
@@ -2426,7 +2411,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
     public _frameworkMount(): void {
         this.setupVisibleTasks();
-        this.setupLifecycleEventHandlers();
         this.setupRateLimitedMethods();
         this.setupEventListeners();
         this.onMount();
@@ -2435,16 +2419,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     public _frameworkNavigateComplete(pathname: string): void {
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this.refreshVisibleTasks();
-        for (const propertyKey of this._navigateCompleteHandlers) {
-            const key = String(propertyKey);
-            if (this.hasMethod(key)) {
-                try {
-                    (this.getMethod(key) as any).call(this, pathname);
-                } catch (e) {
-                    console.error(`[Cossack] Error in @On('navigate-complete') handler '${String(propertyKey)}':`, e);
-                }
-            }
-        }
         this.onNavigateComplete(pathname);
     }
 

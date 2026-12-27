@@ -146,7 +146,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
       { miniflareConfig: { ...common, name: 'second', env } },
     ] };
   };
-  server = createTestServer(options('durable-object'));
+  server = createTestServer(options('websocket'));
   const { url } = await server.listen();
   const connect = async ({ worker = 'first', name = 'shared', ip = '192.0.2.1', user, bucket = 'one', extra = {} } = {}) => {
     const entry = server.getWorker(worker);

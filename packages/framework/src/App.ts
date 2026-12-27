@@ -1,4 +1,4 @@
-import { Cossack, Page, HeadContext, HeadValue, ClientState, On, Client } from '@cossackframework/core';
+import { Cossack, Page, HeadContext, HeadValue, ClientState, Client } from '@cossackframework/core';
 import { component, html } from '@cossackframework/renderer';
 import { Button, Command } from '@cossackframework/ui';
 import { demoCommandItems } from './demo-catalog.js';
@@ -13,12 +13,11 @@ export class App extends Cossack {
     @ClientState()
     commandPaletteOpen = false;
 
-    @On('navigate-complete')
-    logNavigation(pathname: string) {
+    onNavigateComplete(pathname: string) {
         this.lastNavigatedPath = pathname;
 
         // The e2e tests read this log line.
-        console.log('[App] @On("navigate-complete")', pathname);
+        console.log('[App] onNavigateComplete', pathname);
     }
 
     public head(context: HeadContext): HeadValue {

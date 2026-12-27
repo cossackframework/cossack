@@ -36,7 +36,7 @@ abstract class BaseEntity
 const BeforeInsert: () => MethodDecorator
 const BeforeRemove: () => MethodDecorator
 const BeforeUpdate: () => MethodDecorator
-function Column(options?: ColumnOptions | import("../schema/types.js").LogicalType): PropertyDecorator
+function Column(column: TypedColumn): PropertyDecorator
 interface ColumnOptions
   readonly array?: boolean
   readonly default?: unknown
@@ -363,7 +363,7 @@ interface OrmSchema
   readonly entities: readonly EntitySchema[]
   readonly generatedAt?: string
   readonly version: typeof ORM_SCHEMA_VERSION
-function PrimaryColumn(options?: ColumnOptions): PropertyDecorator
+function PrimaryColumn(column: TypedColumn): PropertyDecorator
 function PrimaryGeneratedColumn(strategyOrOptions?: "increment" | "identity" | "uuid" | ColumnOptions, options?: ColumnOptions): PropertyDecorator
 interface ProviderCapabilityReport
   readonly batchLimit: number
@@ -1003,7 +1003,6 @@ interface AsyncLocalStorageLike<T>
   getStore(): T | undefined
   run<R>(value: T, callback: () => R): R
 interface ColumnMetadata extends ColumnSchema
-  readonly reflectedType?: unknown
 type ConfigContext = Pick<ORMToolingContext, "cwd" | "mode"> & Partial<Pick<ORMToolingContext, "target">>
 const DATABASE_CACHE_CAPABILITIES: Readonly<{ kind: 'cache'; provider: "database"; durationUnit: 'milliseconds'; locality: 'unknown'; persistence: 'unknown'; consistency: 'unknown'; atomicIncrement: false; expiryPrecision: 'milliseconds'; operations: readonly [ "get", "set", "has", "delete", "flush", "getMany", "setMany", "deleteMany" ] }>
 type LifecycleEvent = "before-insert" | "after-insert" | "before-update" | "after-update" | "before-remove" | "after-remove" | "after-load"
@@ -1055,5 +1054,6 @@ interface SQLiteStatement
 interface TursoServerlessConnection
   close?(): void | Promise<void>
   prepare(text: string): Promise<{ all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }> | { all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }
+type TypedColumn = LogicalType | (ColumnOptions & { type: LogicalType })
 type TypedInverse<T extends object> = ((object: T) => unknown) | RelationOptions
 function makeTag(executor?: (fragment: SQLFragment<unknown>) => Promise<QueryResult<unknown>>): SQLTag

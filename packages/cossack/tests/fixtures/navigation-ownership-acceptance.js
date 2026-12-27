@@ -148,7 +148,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/owner/socket/[space]/index.ts', `
     import {Page} from '@cossackframework/core';import Owner from '../../index';
-    @Page({transport:'durable-object',stateful:false,scope:c=>'space:'+c.req.param('space')}) export default class SocketOwner extends Owner {}
+    @Page({transport:'websocket',stateful:false,scope:c=>'space:'+c.req.param('space')}) export default class SocketOwner extends Owner {}
   `);
   if(await useAppDurableObject(root,'NavigationObject')) {
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as NavigationObject } from '@cossackframework/framework';\n");

@@ -781,10 +781,10 @@ export async function createClientApp({
           if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });
           if (intent && !intent.isCurrent()) return settle({ outcome: 'canceled', url });
           if (prevented) {
-              currentPage._pendingNavigation = async () => {
+              currentPage._frameworkHoldNavigation(async () => {
                   if (navigationType === 'traverse' && requestedHistory) await moveHistory(requestedHistory, url, true);
                   else await navigate(url, true, options);
-              };
+              });
               if (navigationType === 'traverse') {
                 restorationAttempted = true;
                 const restored = await moveHistory(committedHistory, committedUrl);

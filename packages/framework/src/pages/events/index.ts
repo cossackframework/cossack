@@ -17,11 +17,10 @@ export default class EventsDemo extends Cossack {
     @ClientState()
     mountFired: boolean = false;
 
-    @On('mount')
-    initWindowSize() {
+    onMount() {
         this.windowSize = `${window.innerWidth}x${window.innerHeight}`;
         this.mountFired = true;
-        console.log('[EventsDemo] @On("mount") fired', this.windowSize);
+        console.log('[EventsDemo] onMount ran', this.windowSize);
     }
 
     @On('click')
@@ -69,8 +68,8 @@ export default class EventsDemo extends Cossack {
                     </div>
 
                     <div class="p-4 bg-purple-50 rounded-lg">
-                        <h3>@On('mount')</h3>
-                        <p>Mount handler fired:</p>
+                        <h3>onMount()</h3>
+                        <p>The mount hook ran:</p>
                         <strong class="text-[2em] text-purple-800">${this.mountFired ? 'yes' : 'no'}</strong>
                     </div>
 

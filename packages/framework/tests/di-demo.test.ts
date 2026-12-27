@@ -18,7 +18,7 @@ describe('CounterService', () => {
   }
 
   it('should have @Service metadata', () => {
-    expect(Reflect.getMetadata('cossack:service', CounterService)).toEqual({ scope: 'singleton' });
+    expect(Reflect.getMetadata('cossack:service', CounterService)).toBe(true);
   });
 
   it('should have @State metadata for count', () => {

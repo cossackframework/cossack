@@ -5,13 +5,13 @@ description: "Share live state between browsers over WebSockets."
 
 # States with Websockets
 
-With `transport: 'durable-object'`, a page has a live instance on the server, and every connected browser gets its state changes over a WebSocket. For updates in one direction only, [SSE](./sse.md) is simpler.
+With `transport: 'websocket'`, a page has a live instance on the server, and every connected browser gets its state changes over a WebSocket. For updates in one direction only, [SSE](./sse.md) is simpler.
 
 ```typescript
 import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 export default class Counter extends Cossack {
     @State()
     private count: number = 0;
@@ -56,7 +56,7 @@ By default, state is only in memory. Cloudflare removes an idle object from memo
 With `stateful: true`, the state is saved in the Durable Object's storage. Use this when there is no database. Node does not support it.
 
 ```typescript
-@Page({ transport: 'durable-object', stateful: true })
+@Page({ transport: 'websocket', stateful: true })
 ```
 
 ### Change saved state
@@ -65,7 +65,7 @@ A deployment keeps the saved state. A new `@State` field gets its default value,
 
 ```typescript
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     stateful: true,
     stateVersion: 2, // the default is 1
     migrateState: (state, savedVersion) => ({ ...state, items: String(state.list).split(',') }),
@@ -83,7 +83,7 @@ By default, each page and its route params have one instance: `/room/1` and `/ro
 
 ```typescript
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     middlewares: [requireRoomMember],
     scope: (c) => `room:${c.req.param('roomId')}`,
 })
@@ -132,7 +132,7 @@ import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { perUser } from '../realtime';
 
-@Page({ transport: 'durable-object', scope: perUser })
+@Page({ transport: 'websocket', scope: perUser })
 export default class RootLayout extends Cossack {
     @State() unread = 0;
 
@@ -164,7 +164,7 @@ import { Component, Cossack, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { perUser } from '../realtime';
 
-@Component({ transport: 'durable-object', scope: perUser })
+@Component({ transport: 'websocket', scope: perUser })
 export class CartBadge extends Cossack {
     @State() count = 0;
 
@@ -239,7 +239,7 @@ If users may see different data, do not put it in shared state. Broadcast an eve
 ```typescript
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 

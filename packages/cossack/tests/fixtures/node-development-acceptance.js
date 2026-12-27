@@ -17,7 +17,7 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
   const page = path.join(root, 'src/pages/live/index.ts');
   await fs.mkdir(path.dirname(page), { recursive: true });
   await fs.writeFile(path.join(root, '.env.development'), 'NODE_DEV_FILE=mode-file\nNODE_DEV_OVERRIDE=file\nDB_PATH=./mode.sqlite\nSMTP_HOST=localhost\nSMTP_USER=fixture\nSMTP_PASS=fixture\n');
-  const source = count => `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'durable-object', stateful: false }) export default class Live extends Cossack {
+  const source = count => `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack {
     @State() count = ${count}; @State() binding = '';
     init() { this.binding = [this.env.NODE_DEV_FILE, this.env.NODE_DEV_OVERRIDE, this.env.DB_PATH, typeof this.env.EMAIL?.send].join(':'); }
   }`;

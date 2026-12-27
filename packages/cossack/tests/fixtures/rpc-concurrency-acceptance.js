@@ -27,7 +27,7 @@ export async function writeRpcConcurrencyAcceptance(root,adapter) {
  await useAppDurableObject(root);
  await write('src/fixture-do.ts',`
  import {Cossack,CossackDurableObject,Page,State,Server} from '@cossackframework/core';
- @Page({transport:'durable-object',stateful:true}) class Live extends Cossack {
+ @Page({transport:'websocket',stateful:true}) class Live extends Cossack {
  storage!:DurableObjectStorage;
  @State() count=0;
  async get(){const n=await this.storage.get<number>('gets')??0;await this.storage.put('gets',n+1);}

@@ -40,7 +40,7 @@ it('shares one Durable Object per user across the URLs of a user-scoped page, ke
       whoami() { return { user: this.user?.id ?? null, folder: this.c.req.param('folder'), count: this.count }; }
     }
     class Notes extends Inbox {}
-    for (const Component of [Inbox, Notes]) Page({ transport: 'durable-object', scope: perUser })(Component);
+    for (const Component of [Inbox, Notes]) Page({ transport: 'websocket', scope: perUser })(Component);
     State()(Inbox.prototype, 'count');
     for (const name of ['increment', 'whoami'])
       Server()(Inbox.prototype, name, Object.getOwnPropertyDescriptor(Inbox.prototype, name));

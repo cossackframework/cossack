@@ -3,7 +3,7 @@ import { html, component } from "@cossackframework/renderer";
 import { NestedCounter } from "@/components/NestedCounter";
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     stateful: true,
 })
 export class NestedStatePage extends Cossack {

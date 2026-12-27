@@ -11,7 +11,7 @@ const loggingMiddleware: MiddlewareHandler = async (c, next) => {
 };
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     stateful: true,
     middlewares: [loggingMiddleware],
     channels: ['feeds', 'notifications'],
