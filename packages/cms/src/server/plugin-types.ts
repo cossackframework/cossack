@@ -2,7 +2,7 @@ import type { ActionHandler, ActionPoint, ActionReport, FilterHandler, FilterPoi
 import type { RomeDB } from '@cossackframework/romedb';
 import type { CmsPluginManifest } from '../manifest';
 import type { Principal } from '../permissions';
-import type { RecordShape } from '../records';
+import type { RecordMeta, RecordOf, RecordShape } from '../records';
 import type { ResourceAction } from '../resource';
 import type { PluginAi, PluginCache, PluginFiles, PluginJobs, PluginMail, PluginPayments, PluginSecrets, PluginUsers } from './capabilities';
 import type { CmsHost } from './host';
@@ -73,11 +73,11 @@ export interface PluginUnrestricted {
 }
 
 export interface PluginCms {
-    resource(id: string): PluginResource;
+    resource<const Id extends string>(id: Id): PluginResource<RecordOf<Id>>;
     batch(writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]>;
 }
 
-export type PluginResource = Pick<ResourceRepository, 'get' | 'list' | 'count' | 'search' | 'create' | 'update' | 'delete'> & {
+export type PluginResource<R extends RecordMeta = RecordShape> = Pick<ResourceRepository<R>, 'get' | 'list' | 'count' | 'search' | 'create' | 'update' | 'delete'> & {
     checkGrant(action: ResourceAction): Promise<void>;
 };
 

@@ -4,7 +4,7 @@ import {
     type MenuItem, type Principal, type RecordShape, type RichTextDoc, type FieldDeclaration,
 } from '@cossackframework/cms';
 import {
-    BLOCK_ID, checkNoteRange, CONTENT_STATUSES, findBlock, indexedRowField, isNetworkAdmin, MAIN_SITE, MENU_LIMITS, menuItemId, noteThreads, recordSchema,
+    BLOCK_ID, checkNoteRange, CONTENT_STATUSES, findBlock, indexedRowField, isNetworkAdmin, MAIN_SITE, MENU_LIMITS, menuItemId, noteThreads, recordSchema, recordTypes,
     richTextBlocks, type MenuShape, type Note, type NoteThread, redirectProblems, type Redirect, type RedirectStatus, WEBHOOK_EVENTS, COMMENT_STATUSES,
     type Webhook, type CommentShape, type CommentStatus,
 } from '@cossackframework/cms/internal';
@@ -169,6 +169,10 @@ export function collectionsList(c: Context): { items: CollectionSummary[] } {
 
 export function collectionSchema(c: Context, name: string): object {
     return recordSchema(routeResource(c.get('cms'), name).resource);
+}
+
+export function resourceTypes(c: Context): { types: string } {
+    return { types: recordTypes(c.get('cms').schema.readable(signedIn(c))) };
 }
 
 export interface EntryPage {

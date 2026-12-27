@@ -313,6 +313,7 @@ Manage a running CMS site through its API, as a signed-in user:
 ```bash
 cossack cms login --url https://example.com
 cossack cms entries list posts --status draft --json
+cossack cms types                     # src/cms-types.d.ts with your record types
 cossack cms entries create posts --set title="Hello" --data @body.json
 cossack cms entries publish posts <id> --at 2026-12-01T09:00:00Z
 cossack cms password reset --email you@example.com   # needs CMS_RECOVERY_CODE, no sign-in

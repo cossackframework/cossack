@@ -21,7 +21,7 @@ export {
     type UserSignedInEvent, type WriteActor,
 } from './hooks';
 export type { MailLayout } from './mail';
-export type { FieldFilter, ListFilter, ListOptions, RecordPage, RecordShape, RevisionShape } from './records';
+export type { CmsRecords, FieldFilter, ListFilter, ListOptions, RecordInput, RecordMeta, RecordOf, RecordPage, RecordShape, RevisionShape } from './records';
 export { categories, contentModule, patterns, tags } from './modules/content';
 export { formsModule } from './modules/forms';
 export { forms, type FormSettings, type FormValues, type NotificationRule, type SubmissionShape } from './form-builder';

@@ -8,8 +8,8 @@ import { batchResource } from './batch';
 import type { HostKernel } from './kernel';
 import { pluginState } from './network-policy';
 import { seedFieldGroups, seedPatterns, seedRoles } from './plugin-seeds';
-import { PLUGIN_ENABLED, type CommandContext, type PluginCms, type PluginStatus } from './plugin-types';
-import type { ListOptions, OperationContext } from './repository';
+import { PLUGIN_ENABLED, type CommandContext, type PluginCms, type PluginResource, type PluginStatus } from './plugin-types';
+import type { OperationContext } from './repository';
 import type { DueSchedule } from './schedules';
 
 export class CmsPlugins {
@@ -105,7 +105,7 @@ export class CmsPlugins {
                 for (const guard of context?.guards ?? []) await cms.resource(String(guard?.resource)).checkGrant('read');
                 return this.#kernel.host.batch(writes, context);
             },
-            resource: id => {
+            resource: ((id: string): PluginResource => {
                 const plugin = this.#kernel.runtime.plugins.get(name);
                 const own = (plugin?.resources.includes(id) || plugin?.manifest.collections?.some(collection => `cms/${collection.name}` === id)) ?? false;
                 const requested = new Set((plugin?.requested ?? []).filter(grant => grant.startsWith(`resource:${id}:`)).map(grant => grant.slice(`resource:${id}:`.length) as ResourceAction));
@@ -122,15 +122,15 @@ export class CmsPlugins {
                 };
                 return {
                     get: (key, context) => check('read').then(() => repository.get(key, context)),
-                    list: (options: ListOptions, context: OperationContext) => check('read').then(() => repository.list(options, context)),
+                    list: (options, context) => check('read').then(() => repository.list(options, context)),
                     count: (filter, context) => check('read').then(() => repository.count(filter, context)),
                     search: (query, options, context) => check('read').then(() => repository.search(query, options, context)),
                     create: (input, context) => check('create').then(() => repository.create(input, context)),
                     update: (key, patch, context) => check('update').then(() => repository.update(key, patch, context)),
                     delete: (key, context) => check('delete').then(() => repository.delete(key, context)),
-                    checkGrant: async (action: ResourceAction) => { await check(action); },
+                    checkGrant: async action => { await check(action); },
                 };
-            },
+            }) as PluginCms['resource'],
         };
         return cms;
     }

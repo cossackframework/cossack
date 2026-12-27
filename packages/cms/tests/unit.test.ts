@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     commandInput, declarationHash, defineResource, evaluateRule, field, formInput, formValue, isPluginPoint, manifestProblems, permissionMatches, providedPoints,
-    requestedGrants, resolveResource, resourceProblems, storageCheck, storageName, storageType, userPrincipal, validateValue, fieldProblems, recordSchema,
+    requestedGrants, resolveResource, resourceProblems, storageCheck, storageName, storageType, userPrincipal, validateValue, fieldProblems, recordSchema, recordTypes,
     htmlBlocks, htmlBlocksChanged, imageWidths, placeholderStyle, wideSrcset, variantWidth, IMAGE_WIDTHS,
 } from '../src/internal';
 import { planSchema, type Catalog } from '../src/server/schema';
@@ -97,6 +97,22 @@ describe('fields', () => {
         expect(properties.body).toEqual({ type: 'array', items: { $ref: '#/$defs/block' } });
         expect(properties.seo).toEqual({ type: 'object', properties: { title: { anyOf: [{ type: 'string', maxLength: 255 }, { type: 'null' }] } } });
         expect(properties.publishedAt).toEqual({ anyOf: [{ type: 'integer', description: 'Milliseconds since 1970-01-01T00:00:00Z.' }, { type: 'null' }] });
+    });
+
+    it('writes the types of the records', () => {
+        const types = recordTypes([
+            { id: 'cms/posts', fields: {
+                title: field.string({ required: true }), status: field.enum(['draft', "it's"], { default: 'draft' }), tags: field.string({ multiple: true }),
+                body: field.blocks(), 'ghi-chú': field.richText(), at: field.datetime({ nullable: true }), any: field.json(),
+                seo: field.json({ fields: { title: field.string() } }), rows: field.rows({ price: field.number({ required: true }) }),
+            } },
+            { id: 'app/notes', fields: {} },
+        ]);
+        expect(types.indexOf("'app/notes'")).toBeLessThan(types.indexOf("'cms/posts'"));
+        for (const line of ['readonly title: string;', "readonly status: 'draft' | 'it\\'s';", 'readonly tags: readonly string[] | null;', 'readonly body: readonly Block[] | null;',
+            "readonly 'ghi-chú': RichTextDoc | null;", 'readonly at: number | null;', 'readonly any: unknown;']) expect(types).toContain(line);
+        expect(types).toMatch(/readonly rows: readonly \{\n +readonly _id: string;\n +readonly price: number;\n +\}\[\] \| null;/);
+        expect(types).toContain("import type { Block, RecordMeta, RichTextDoc } from '@cossackframework/cms';");
     });
 
     it('renders deterministic checks with quoted names', () => {

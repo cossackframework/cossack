@@ -14,7 +14,7 @@ import { sharedOp, type SharedFieldsEvent } from './shared-fields';
 import { readByIds, readPaged } from './budget';
 import { isLockedRecord, lockedView } from './locked';
 import { ANONYMOUS, evaluateRule, hasPermission, PERMISSIONS, principalId, ruleScope, systemPrincipal, type Principal, type RecordScope } from '../permissions';
-import type { FieldFilter, ListFilter, ListOptions, RecordPage, RecordShape, RevisionShape } from '../records';
+import type { FieldFilter, ListFilter, ListOptions, RecordInput, RecordMeta, RecordPage, RecordShape, RevisionShape } from '../records';
 
 export type { FieldFilter, ListFilter, ListOptions };
 import type { AccessRule, MemberRule, Resource, ResourceAction } from '../resource';
@@ -87,7 +87,7 @@ const ORDERED = new Set(['string', 'enum', 'integer', 'number', 'boolean', 'date
 type Access = 'allow' | RecordScope;
 const quote = (name: string) => `"${name}"`;
 
-export class ResourceRepository {
+export class ResourceRepository<R extends RecordMeta = RecordShape> {
     readonly #kernel: HostKernel;
     readonly #id: string;
 
@@ -98,15 +98,15 @@ export class ResourceRepository {
 
     get resource(): Resource { return this.#kernel.definitions.resourceById(this.#id); }
 
-    async get(id: string, context: OperationContext): Promise<RecordShape | null> {
+    async get(id: string, context: OperationContext): Promise<R | null> {
         const access = await this.#authorize('read', context.principal);
         if (typeof id !== 'string' || !KEY.test(id)) return null;
         const result = await this.#kernel.db.read([this.#one(id, access, context.principal)], this.#readOptions(context));
         const document = result.results[0]!.rows[0]?.[0] as Document | undefined;
-        return document ? this.#public(document, context.principal) : null;
+        return document ? this.#public(document, context.principal) as RecordMeta as R : null;
     }
 
-    async getMany(ids: readonly string[], context: OperationContext): Promise<Map<string, RecordShape>> {
+    async getMany(ids: readonly string[], context: OperationContext): Promise<Map<string, R>> {
         const access = await this.#authorize('read', context.principal);
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && KEY.test(id)))].slice(0, 200);
         if (!wanted.length) return new Map();
@@ -116,17 +116,17 @@ export class ResourceRepository {
             const { rql, params: bound } = this.#conditions(access, context.principal, [`id IN (${list})`], params);
             return { rql: `SELECT * FROM ${this.resource.storage} WHERE ${rql} LIMIT ${slice.length}`, params: bound };
         }, this.#readOptions(context));
-        return new Map(rows.map(row => { const record = this.#public(row[0] as Document, context.principal); return [record.id, record]; }));
+        return new Map(rows.map(row => { const record = this.#public(row[0] as Document, context.principal) as RecordMeta as R; return [record.id, record]; }));
     }
 
-    async list(options: ListOptions, context: OperationContext): Promise<RecordPage> {
+    async list(options: ListOptions<R>, context: OperationContext): Promise<RecordPage<R>> {
         const access = await this.#authorize('read', context.principal);
         const limit = options.limit ?? 20;
         if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new CmsError('CMS_VALIDATION', 'limit must be 1..100.');
         const offset = options.offset ?? 0;
         if (!Number.isInteger(offset) || offset < 0 || offset > 10_000) throw new CmsError('CMS_VALIDATION', 'offset must be 0..10000.');
         const params: { [key: string]: Value } = { $limit: limit + 1 };
-        const conditions = this.#filters(options, context.principal, params);
+        const conditions = this.#filters(options as unknown as ListFilter, context.principal, params);
         const order = this.#order(options.order);
         const timed = !options.order ? '_updatedAt' : options.order.field === 'createdAt' ? '_createdAt' : options.order.field === 'updatedAt' ? '_updatedAt' : undefined;
         const ascending = options.order?.direction === 'asc';
@@ -144,30 +144,30 @@ export class ResourceRepository {
             { ...where.params, $limit: size, $offset: at },
         ), limit + 1, offset, this.#readOptions(context));
         const documents = rows.map(row => row[0] as Document);
-        const page = documents.slice(0, limit).map(document => this.#public(document, context.principal));
+        const page = documents.slice(0, limit).map(document => this.#public(document, context.principal) as RecordMeta as R);
         const last = documents.length > limit && timed && !offset ? documents[limit - 1]! : undefined;
         if (!last) return { records: page, ...(documents.length > limit ? { more: true } : {}) };
         const next = encodeCursor(Number(last[timed!]), (last.id as RecordId).key as string);
         return options.order ? { records: page, next, more: true } : { records: page, next };
     }
 
-    async count(filter: ListFilter, context: OperationContext): Promise<number> {
+    async count(filter: ListFilter<R>, context: OperationContext): Promise<number> {
         return (await this.countMany([filter], context))[0]!;
     }
 
-    async countMany(filters: readonly ListFilter[], context: OperationContext): Promise<number[]> {
+    async countMany(filters: readonly ListFilter<R>[], context: OperationContext): Promise<number[]> {
         const access = await this.#authorize('read', context.principal);
         if (filters.length < 1 || filters.length > 30) throw new CmsError('CMS_VALIDATION', 'Count 1-30 filters at a time.');
         const statements = filters.map(filter => {
             const params: { [key: string]: Value } = {};
-            const where = this.#conditions(access, context.principal, this.#filters(filter, context.principal, params), params);
+            const where = this.#conditions(access, context.principal, this.#filters(filter as unknown as ListFilter, context.principal, params), params);
             return bound(`SELECT count(*) FROM ${this.resource.storage}${where.rql ? ` WHERE ${where.rql}` : ''}`, where.params);
         });
         const result = await this.#kernel.db.read(statements, this.#readOptions(context));
         return result.results.map(entry => Number(entry.rows[0]![0] as bigint));
     }
 
-    async search(query: string, options: ListFilter & { limit?: number; offset?: number; match?: 'all' | 'any' }, context: OperationContext): Promise<RecordShape[]> {
+    async search(query: string, options: ListFilter<R> & { limit?: number; offset?: number; match?: 'all' | 'any' }, context: OperationContext): Promise<R[]> {
         const access = await this.#authorize('read', context.principal);
         if (!Object.values(this.resource.fields).some(field => field.search)) throw new CmsError('CMS_VALIDATION', `${this.resource.id} has no searchable fields.`);
         if (typeof query !== 'string') throw new CmsError('CMS_VALIDATION', 'Search needs text.');
@@ -188,7 +188,7 @@ export class ResourceRepository {
             params.$allowed = owned.results[0]!.rows.map(row => row[0]!);
             source = `search::text('${this.resource.storage}__text', $query, $hits, $allowed)`;
         }
-        const where = this.#conditions(access, context.principal, this.#filters(options, context.principal, params, 'd.'), params, 'd.');
+        const where = this.#conditions(access, context.principal, this.#filters(options as unknown as ListFilter, context.principal, params, 'd.'), params, 'd.');
         const rows = await readPaged(this.#kernel.db, (size, at) => bound(
             `SELECT d FROM ${source} h JOIN ${this.resource.storage} d ON d.id = h.id${where.rql ? ` WHERE ${where.rql}` : ''} ORDER BY h.score DESC, h.id LIMIT $limit OFFSET $offset`,
             { ...where.params, $limit: size, $offset: at },
@@ -196,7 +196,7 @@ export class ResourceRepository {
             if (isSearchSyntaxError(error)) throw new CmsError('CMS_VALIDATION', 'That search could not be read.');
             throw error;
         });
-        return rows.map(row => this.#public(row[0] as Document, context.principal));
+        return rows.map(row => this.#public(row[0] as Document, context.principal) as RecordMeta as R);
     }
 
     async revisions(id: string, context: OperationContext, options: { limit?: number } = {}): Promise<RevisionShape[]> {
@@ -238,7 +238,7 @@ export class ResourceRepository {
         return row ? this.#historyRow(row[0], row[1], row[2], row[3], editor, context.principal) : null;
     }
 
-    async restore(id: string, revision: number, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
+    async restore(id: string, revision: number, context: OperationContext & { readonly expectedRevision: number }): Promise<R> {
         const snapshot = await this.revision(id, revision, context);
         if (!snapshot) throw new CmsError('CMS_NOT_FOUND', 'Revision not found.');
         const patch: { [field: string]: unknown } = {};
@@ -259,7 +259,7 @@ export class ResourceRepository {
                 if (validateValue(name, this.resource.fields[name]!, left) === undefined) patch[name] = left;
             }
         }
-        return this.update(id, patch, context);
+        return this.update(id, patch as RecordInput<R>, context);
     }
 
     async readerViews(records: readonly RecordShape[], context: OperationContext): Promise<RecordShape[]> {
@@ -361,10 +361,10 @@ export class ResourceRepository {
         return chains;
     }
 
-    async create(input: { readonly [field: string]: unknown }, context: OperationContext & { readonly id?: string }): Promise<RecordShape> {
+    async create(input: RecordInput<R>, context: OperationContext & { readonly id?: string }): Promise<R> {
         const prepared = await this.prepare({ create: this.#id, input, ...(context.id !== undefined ? { id: context.id } : {}) }, context);
         await this.#send(prepared, context);
-        return prepared.record!;
+        return prepared.record! as RecordMeta as R;
     }
 
     async prepare(write: BatchWrite, context: OperationContext): Promise<PreparedWrite> {
@@ -437,11 +437,11 @@ export class ResourceRepository {
         return record;
     }
 
-    async update(id: string, patch: { readonly [field: string]: unknown }, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
+    async update(id: string, patch: RecordInput<R>, context: OperationContext & { readonly expectedRevision: number }): Promise<R> {
         const prepared = await this.#prepareUpdate(id, patch, context);
         const result = await this.#send(prepared, context);
         if (result.affected !== 1) throw new CmsError('CMS_CONFLICT', 'The record changed since it was read. Reload and try again.');
-        return prepared.record!;
+        return prepared.record! as RecordMeta as R;
     }
 
     async #prepareUpdate(id: string, patch: { readonly [field: string]: unknown }, context: OperationContext & { readonly expectedRevision: number }): Promise<PreparedWrite> {

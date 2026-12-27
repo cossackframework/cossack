@@ -20,7 +20,7 @@ export { siteEntryView, ENTRY_VIEW_REFUSED_BLOCKS, type EntryViewParts } from '.
 export { userBeforeRegister, userRegistered, userSignedIn, siteCreated, registrationDraftOf, type RegistrationDraft, type UserRef, type UserRegisteredEvent, type UserSignedInEvent, type SiteCreatedEvent } from './hooks';
 export { mailBeforeSend, mailMessageOf, mailRecipientsLocked, MAIL_KINDS, MAIL_LIMITS, type MailKind, type MailMessage, type MailSendInput } from './hooks';
 export { mailHtml, mailBodyHtml, MAIL_ACCENT, type MailLayout } from './mail';
-export type { RecordShape, RecordPage, RevisionShape, FieldFilter, ListFilter, ListOptions } from './records';
+export type { CmsRecords, RecordInput, RecordMeta, RecordOf, RecordShape, RecordPage, RevisionShape, FieldFilter, ListFilter, ListOptions } from './records';
 export { contentModule, categories, tags, patterns } from './modules/content';
 export { formsModule } from './modules/forms';
 export {
@@ -99,3 +99,4 @@ export { searchQuery, searchWords, isSearchSyntaxError, SEARCH_LIMITS, type Sear
 export { AUTOMATION_EVENTS, AUTOMATION_EVENT_LABELS, automationProblems, automationMatches, renderAutomationTemplate, type Automation, type AutomationAction, type AutomationConditions, type AutomationEvent, type AutomationInput } from './automations';
 export { ISOLATE_PROTOCOL, ISOLATE_MEMBERS, type IsolateCall, type IsolateRun, type IsolatePoint, type IsolateMember, type IsolateBridge, type IsolateEntrypoint } from './isolation';
 export { applyDashboardMenu, dashboardLinkHrefProblem, dashboardLinkModuleId, dashboardMenuOf, dashboardMenuProblems, DASHBOARD_MENU_LIMITS, EMPTY_DASHBOARD_MENU, type DashboardMenu, type DashboardMenuLink } from './dashboard-menu';
+export { recordTypes } from './record-types';

@@ -7,7 +7,7 @@ import { imageWidths } from '../images';
 import type { CmsModule } from '../module';
 import { evaluateRule, hasPermission, PERMISSIONS } from '../permissions';
 import { pluginSettingsGroupId } from '../plugin-settings';
-import type { RecordShape } from '../records';
+import type { RecordOf, RecordShape } from '../records';
 import type { ResourceDeclaration } from '../resource';
 import { analytics as analyticsGroup, appearance, cache as cacheGroup, dashboard as dashboardGroup, email as emailGroup, general, interfaceGroup, media, type SettingsGroup } from '../settings';
 import type { TaxonomyDeclaration } from '../taxonomy';
@@ -245,7 +245,7 @@ export class CmsHost {
     now(): number { return this.#kernel.now(); }
 
     /** The records of one resource, such as `cms/posts` or `my-plugin/orders`. */
-    resource(id: string): ResourceRepository { return this.#kernel.definitions.repository(id); }
+    resource<const Id extends string>(id: Id): ResourceRepository<RecordOf<Id>> { return this.#kernel.definitions.repository(id) as unknown as ResourceRepository<RecordOf<Id>>; }
 
     batch(writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]> {
         return writeBatch(this.#kernel, writes, context);

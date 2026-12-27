@@ -61,6 +61,14 @@ export async function cmsCommand(args, ctx) {
     const request = command.request(rest, ctx.flags, body);
     const client = createClient(await resolveTarget({ flags: ctx.flags, env, cwd: ctx.cwd }));
     const data = await send(client, request, ctx.cwd);
+    if (command.file) {
+      const file = ctx.flags.out ?? command.file.path;
+      const target = path.resolve(ctx.cwd, file);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, command.file.content(data));
+      out(`Wrote ${file}.`);
+      return { file };
+    }
     if (!json) await present(command, data, ctx);
     return data;
   }, cmsHelp);
