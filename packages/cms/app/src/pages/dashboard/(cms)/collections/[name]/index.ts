@@ -7,7 +7,7 @@ import {
     bindingPaths, findBlock, flattenBlocks, flattenGroupFields, RESERVED_FIELDS, SCHEMA_PROPERTIES, SCHEMA_TYPE_LABELS, SCHEMA_TYPES, SEO_TEMPLATE_VARIABLES,
     updateBlock, type SchemaType,
 } from '@cossackframework/cms/internal';
-import { collectionDraft, definitionOf, type CollectionDraft } from '#app/cms/builder';
+import { collectionDraft, collectionInput, definitionOf, type CollectionDraft } from '#app/cms/builder';
 import { blockPanel } from '#app/cms/block-panel';
 import { BlockTree } from '#app/cms/block-tree';
 import { blockFilePreviews, blockOptions, findMedia, optionsOf, sourceChoices } from '#app/cms/content';
@@ -75,7 +75,7 @@ export default class CollectionBuilder extends Cossack {
         this.tab = tabFromQuery(this.c.req.query('tab'), TABS);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async load(name: string) {
         const cms = this.c.get('cms');
         let definition;
@@ -155,7 +155,7 @@ export default class CollectionBuilder extends Cossack {
         if (group) this.available = [...this.available, { id: group.id, title: group.title }];
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async attachGroup(id: string) {
         if (!hasPermission(this.c.get('principal'), PERMISSIONS.manageCollections) || this.groups.some(entry => entry.id === id)) return;
         const group = await this.c.get('cms').fieldGroups.get(id);
@@ -171,7 +171,7 @@ export default class CollectionBuilder extends Cossack {
         await this.save(this.draft, this.groups.map(group => group.id), this.template, this.layoutStored ? this.layout : null);
     }
 
-    @Server()
+    @Server({ input: input.args(collectionInput, input.array(input.string({ minLength: 1, maxLength: 200 })), input.array(input.record<EditorBlock>()).optional(), input.object({ tabs: input.array(input.record<EditorBlock>()), sidebar: input.array(input.record<EditorBlock>()) }).nullable().optional()) })
     async save(input: CollectionDraft, groups: string[], template: EditorBlock[] = [], layout: EditorLayoutDraft | null = null) {
         this.error = '';
         this.message = '';

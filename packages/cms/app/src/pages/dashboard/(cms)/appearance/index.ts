@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -33,7 +34,7 @@ export default class ThemesPage extends Cossack {
         })).sort((a, b) => Number(b.active) - Number(a.active));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async activate(name: string) {
         this.error = '';
         try { await this.c.get('cms').themes.activate(name, this.c.get('principal')); }

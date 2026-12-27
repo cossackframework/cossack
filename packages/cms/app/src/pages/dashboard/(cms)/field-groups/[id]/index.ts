@@ -38,7 +38,7 @@ export default class FieldGroupPage extends Cossack {
         if (this.c.req.query('created') === '1') this.message = __('Field group created.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async load(id: string) {
         const cms = this.c.get('cms');
         this.fresh = id === 'new';

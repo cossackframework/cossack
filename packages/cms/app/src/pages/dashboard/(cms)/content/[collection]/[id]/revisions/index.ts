@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CodeEditor, NativeSelect } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, recordTitle } from '@cossackframework/cms';
@@ -64,7 +65,7 @@ export default class RevisionsPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.number({ integer: true, min: 0 })) })
     async restore(revision: number) {
         const cms = this.c.get('cms');
         this.route = this.c.req.param('collection') ?? '';

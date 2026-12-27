@@ -1,6 +1,7 @@
 import type { EditorLayout } from '@cossackframework/cms';
 import type { Block, CollectionDefinition, FieldDeclaration } from '@cossackframework/cms';
-import type { SchemaType } from '@cossackframework/cms/internal';
+import { SCHEMA_TYPES, type SchemaType } from '@cossackframework/cms/internal';
+import { input, type InputSchema } from '@cossackframework/core/input';
 
 export const FIELD_TYPES = [
     { type: 'text', label: 'Single line', description: 'One line of text, such as a subtitle or SKU.' },
@@ -76,6 +77,16 @@ export interface CollectionDraft {
     seoDescription: string;
     archiveTitle: string;
 }
+
+const line = input.string({ maxLength: 2000 });
+const flag = input.boolean();
+export const collectionInput = input.object({
+    name: line, label: line, singular: line, description: input.string({ maxLength: 100_000 }), icon: line, path: line,
+    public: flag, slug: flag, publishable: flag, hierarchical: flag, visibility: input.enum(['public', 'private']), comments: flag, sitemap: flag,
+    taxonomies: input.array(line), builtin: flag, content: flag, excerpt: flag, featuredImage: flag, password: flag, members: flag, revisions: flag,
+    templateLock: input.string({ pattern: /^(?:insert|all)?$/ }) as InputSchema<CollectionDraft['templateLock']>, schemaType: input.enum(SCHEMA_TYPES), schemaMap: input.record<Record<string, string>>(),
+    noindex: flag, nofollow: flag, archiveNoindex: flag, seoTitle: line, seoDescription: line, archiveTitle: line,
+});
 
 export function collectionDraft(definition: CollectionDefinition): CollectionDraft {
     return {

@@ -340,7 +340,7 @@ export default class SitePath extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.record()) })
     async saveDraft(values: EditorValues) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');

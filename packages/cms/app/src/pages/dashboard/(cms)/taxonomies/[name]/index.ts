@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, Checkbox, Field, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -35,7 +36,7 @@ export default class EditTaxonomy extends Cossack {
         if (!this.error) this.message = __('Taxonomy saved.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ name: input.string({ minLength: 1, maxLength: 200 }), label: input.string({ maxLength: 2000 }), singular: input.string({ maxLength: 2000 }), description: input.string({ maxLength: 100_000 }), path: input.string({ maxLength: 2000 }), hierarchical: input.boolean(), noindex: input.boolean(), builtin: input.boolean() })) })
     async save(draft: EditTaxonomy['draft']) {
         this.error = '';
         try {

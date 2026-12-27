@@ -1,4 +1,5 @@
 import { Cossack, Page, Server, State, Client, ClientState, HeadContext, HeadValue } from "@cossackframework/core";
+import { input } from "@cossackframework/core/input";
 import { TemplateResult, component, html } from "@cossackframework/renderer";
 import { Button, Input } from "@cossackframework/ui";
 
@@ -53,7 +54,7 @@ export class SseChat extends Cossack {
         this.sendMessage(text);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 4000 })) })
     async *sendMessage(text: string) {
         if (!text.trim()) return;
         this.messages = [...this.messages, { role: 'user', content: text.trim() }];

@@ -152,13 +152,15 @@ export async function checkSessionDashboard(request, routeId) {
   const state = { cookie: cookieOf(stateResponse), ...(await stateResponse.json()) };
 
   for (const reference of [current.reference, victimReference, reset.reference, state.reference,
-    target.slice('session_id='.length), crypto.randomUUID(), { reference: other.reference }]) {
+    target.slice('session_id='.length), crypto.randomUUID()]) {
     const { body } = await rpc('revoke', [reference], owner);
     expect(body.error).toBe('Could not revoke session.');
     expect(await accepted(owner)).toBe(true);
     expect(await accepted(target)).toBe(true);
     expect(await accepted(victim)).toBe(true);
   }
+  expect((await rpc('revoke', [{ reference: other.reference }], owner, 400)).body.code).toBe('COSSACK_VALIDATION_FAILED');
+  expect(await accepted(target)).toBe(true);
   for (const row of [reset, state]) expect(await (await fixture('exists', row.cookie)).json()).toEqual({ exists: true });
 
   const currentRace = await Promise.all([fixture('rotate', owner), rpc('revoke', [current.reference], owner, [200, 401])]);

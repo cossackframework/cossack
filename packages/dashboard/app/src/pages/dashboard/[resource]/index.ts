@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge, NativeSelect } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
@@ -28,7 +29,7 @@ export default class ResourcePage extends Cossack {
         this.list = await listResource(this.c, this.query);
     }
 
-    @Server()
+    @Server({ input: input.args(input.array(input.string({ minLength: 1, maxLength: 2000 }))) })
     async remove(ids: string[]) {
         this.message = '';
         this.error = '';

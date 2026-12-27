@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
@@ -45,7 +46,7 @@ export default class RolesPage extends Cossack {
         this.total = result.total;
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async remove(id: string) {
         this.message = '';
         this.error = '';

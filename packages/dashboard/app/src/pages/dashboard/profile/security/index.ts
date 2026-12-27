@@ -55,7 +55,7 @@ export default class SecurityPage extends Cossack {
         catch (error) { this.error = (error as Error).message; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async finishSetup(code: string) {
         this.error = '';
         try {
@@ -66,7 +66,7 @@ export default class SecurityPage extends Cossack {
         } catch (error) { this.error = (error as Error).message; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async turnOff(code: string) {
         this.error = '';
         try {
@@ -77,7 +77,7 @@ export default class SecurityPage extends Cossack {
         } catch (error) { this.error = (error as Error).message; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async regenerate(code: string) {
         this.error = '';
         try {
@@ -108,7 +108,7 @@ export default class SecurityPage extends Cossack {
         return passkeyRegistration(this.c, this.user as PublicUser);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.record(), input.string({ maxLength: 200 })) })
     async savePasskey(challenge: string, response: unknown, name: string) {
         this.error = '';
         try {
@@ -123,11 +123,11 @@ export default class SecurityPage extends Cossack {
         await this.load();
     }
 
-    @Server()
-    async addToken(name: string, scope: 'read' | 'write', expiresInDays: number): Promise<boolean> {
+    @Server({ input: input.args(input.string({ maxLength: 200 }), input.enum(['read', 'write']), input.number({ integer: true, min: 0, max: 36_500 }).optional()) })
+    async addToken(name: string, scope: 'read' | 'write', expiresInDays?: number): Promise<boolean> {
         this.error = '';
         try {
-            this.newToken = await createApiToken(this.user!.id, name, scope === 'read' ? 'read' : 'write', expiresInDays);
+            this.newToken = await createApiToken(this.user!.id, name, scope, expiresInDays);
             await this.load();
             return true;
         } catch (error) {
@@ -136,7 +136,7 @@ export default class SecurityPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async deleteToken(id: string) {
         await revokeApiToken(this.user!.id, id);
         await this.load();

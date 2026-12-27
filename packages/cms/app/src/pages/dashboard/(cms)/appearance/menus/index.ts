@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge, Button, Card, CardBody, Field, Input, NativeSelect } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -40,7 +41,7 @@ export default class MenusPage extends Cossack {
         await this.create(this.name);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 2000 })) })
     async create(name: string) {
         this.errors = {};
         this.error = '';
@@ -66,7 +67,7 @@ export default class MenusPage extends Cossack {
         if (!this.error) this.message = __('Menu locations saved.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.array(input.object({ name: input.string({ maxLength: 200 }), menu: input.string({ maxLength: 200 }) }))) })
     async assign(locations: { name: string; menu: string }[]) {
         this.error = '';
         const cms = this.c.get('cms');
@@ -77,7 +78,7 @@ export default class MenusPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async remove(id: string) {
         this.error = '';
         this.message = '';

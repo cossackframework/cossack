@@ -132,7 +132,7 @@ export default class UsersPage extends Cossack {
         this.applyResult(result);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async remove(id: string) {
         this.message = '';
         this.error = '';

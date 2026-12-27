@@ -1,5 +1,6 @@
 import { networkAccounts } from '#app/cms/network-accounts';
 import { Client, Cossack, Page, Server, State, flashed, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError } from '@cossackframework/cms';
@@ -60,7 +61,7 @@ export default class NetworkUsers extends Cossack {
         }));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.enum(['make-admin', 'remove-admin', 'suspend', 'activate', 'delete'])) })
     async change(id: string, action: AccountAction) {
         this.message = '';
         this.error = '';

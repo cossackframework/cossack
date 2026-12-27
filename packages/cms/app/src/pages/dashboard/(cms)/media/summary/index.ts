@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CardHeader, SegmentBar } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { PERMISSIONS, type MediaKind } from '@cossackframework/cms';
@@ -28,7 +29,7 @@ export default class FilesSummary extends Cossack {
         await this.load(false);
     }
 
-    @Server()
+    @Server({ input: input.args(input.boolean()) })
     async load(fresh: boolean) {
         const cms = this.c.get('cms');
         this.error = '';

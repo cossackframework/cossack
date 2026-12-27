@@ -58,10 +58,10 @@ async function exercise(origin, routeIds, diagnostics) {
 
   const terms = 'dashboard/(cms)/terms/[taxonomy]/index.ts';
   const categories = { taxonomy: { name: 'categories', label: 'Categories', singular: 'Category', hierarchical: true, path: 'category' } };
-  await web.action(terms, 'create', [{ name: 'News', slug: '', parent: '', description: 'Daily news' }], { params: { taxonomy: 'categories' }, state: categories });
+  await web.action(terms, 'create', [{ name: 'News', slug: '', parent: '', description: 'Daily news', icon: '' }], { params: { taxonomy: 'categories' }, state: categories });
   const tree = await web.action(terms, 'load', [], { params: { taxonomy: 'categories' } });
   const news = tree.rows.find(row => row.name === 'News');
-  await web.action(terms, 'create', [{ name: 'Local', slug: '', parent: news.id, description: '' }], { params: { taxonomy: 'categories' }, state: categories });
+  await web.action(terms, 'create', [{ name: 'Local', slug: '', parent: news.id, description: '', icon: '' }], { params: { taxonomy: 'categories' }, state: categories });
   expect(await web.page('/dashboard/terms/categories')).toMatch(/— Local/);
 
   const form = new FormData();
@@ -132,7 +132,7 @@ async function exercise(origin, routeIds, diagnostics) {
   expect(group.error).toBe('');
   const builder = await web.action('dashboard/(cms)/collections/[name]/index.ts', 'save', [
     { name: 'products', label: 'Products', singular: 'Product', description: 'Things we sell.', icon: 'box', path: 'shop', public: true, slug: true, publishable: true,
-      hierarchical: false, visibility: 'private', comments: false, taxonomies: ['tags'], builtin: false, content: true, excerpt: false, featuredImage: false, revisions: true, templateLock: '', sitemap: true, password: false, schemaType: 'WebPage', schemaMap: {}, noindex: false, nofollow: false, archiveNoindex: false, seoTitle: '', seoDescription: '', archiveTitle: '' },
+      hierarchical: false, visibility: 'private', comments: false, taxonomies: ['tags'], builtin: false, content: true, excerpt: false, featuredImage: false, revisions: true, templateLock: '', sitemap: true, password: false, members: false, schemaType: 'WebPage', schemaMap: {}, noindex: false, nofollow: false, archiveNoindex: false, seoTitle: '', seoDescription: '', archiveTitle: '' },
     ['product-details'], [],
   ], { params: { name: 'products' } });
   expect(builder.error).toBe('');

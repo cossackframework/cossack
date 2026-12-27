@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
 import { html, component, unsafeHTML } from '@cossackframework/renderer';
 import { setCookie } from 'hono/cookie';
@@ -114,7 +115,7 @@ export default class LoginPage extends Cossack {
         return passkeySignIn(this.c);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.record()) })
     async passkeyLogin(challenge: string, response: unknown) {
         const user = await completePasskeySignIn(this.c, challenge, response as never);
         if (!user) { this.error = 'This passkey is not recognised.'; return; }

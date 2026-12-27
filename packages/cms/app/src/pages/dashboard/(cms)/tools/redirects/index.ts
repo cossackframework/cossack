@@ -63,12 +63,12 @@ export default class RedirectsPage extends Cossack {
         if (!this.error) this.message = editing ? __('Redirect updated.') : __('Redirect added.');
     }
 
-    @Server()
-    async save(form: Form) {
+    @Server({ input: input.args(input.object({ id: input.string({ maxLength: 200 }), source: input.string({ maxLength: 20_000 }), target: input.string({ maxLength: 20_000 }), status: input.number({ integer: true }), note: input.string({ maxLength: 20_000 }) })) })
+    async save(form: Omit<Form, 'status'> & { status: number }) {
         this.error = '';
         try {
             const { redirects } = this.c.get('cms');
-            const input = { source: form.source, target: form.target, status: Number(form.status) as RedirectStatus, note: form.note };
+            const input = { source: form.source, target: form.target, status: form.status as RedirectStatus, note: form.note };
             await redirects.save(input, { ...(form.id ? { id: form.id } : {}), by: principalId(this.c.get('principal')) });
             await this.c.get('cms').traffic.forgetNotFound(form.source.trim());
             this.form = { ...EMPTY };

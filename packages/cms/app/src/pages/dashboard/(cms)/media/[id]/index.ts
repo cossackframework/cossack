@@ -1,4 +1,5 @@
 import { Cossack, Page, State, ClientState, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, Field, Input, Tabs, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { imageUrl, isCmsError, mediaKind, mediaUrl, PERMISSIONS, type MediaKind } from '@cossackframework/cms';
@@ -140,7 +141,7 @@ export default class MediaDetails extends Cossack {
         if (!this.error) { this.editsChanged = false; this.message = __('Image edits saved. Pages show the new version.'); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ crop: input.object({ x: input.number(), y: input.number(), width: input.number(), height: input.number() }).optional(), focus: input.object({ x: input.number(), y: input.number() }).optional() })) })
     async saveEdits(edits: ImageEdits) {
         this.error = '';
         try {
@@ -212,7 +213,7 @@ export default class MediaDetails extends Cossack {
         if (!this.error) this.message = __('Media details saved.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ title: input.string({ maxLength: 100_000 }), alt: input.string({ maxLength: 100_000 }), caption: input.string({ maxLength: 100_000 }), description: input.string({ maxLength: 100_000 }) })) })
     async save(details: Details) {
         this.error = '';
         try {

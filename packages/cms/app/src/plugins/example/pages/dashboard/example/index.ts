@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { component, html } from '@cossackframework/renderer';
 import { Button, Card, CardBody, CardHeader, Checkbox, Field, Input, Textarea } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -51,7 +52,7 @@ export default class ExampleScreen extends Cossack {
         await this.add(this.draft);
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ title: input.string({ maxLength: 2000 }), url: input.string({ maxLength: 2000 }), note: input.string({ maxLength: 100_000 }) })) })
     async add(draft: Draft) {
         await this.attempt('Added to the reading list.', async principal => {
             await this.c.get('cms').plugins.for('example').resource('example/bookmarks').create({ title: draft.title, url: draft.url, note: draft.note }, { principal });
@@ -59,12 +60,12 @@ export default class ExampleScreen extends Cossack {
         });
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.number({ integer: true, min: 0 }), input.boolean()) })
     async setDone(id: string, rev: number, done: boolean) {
         await this.attempt('', principal => this.c.get('cms').plugins.for('example').resource('example/bookmarks').update(id, { done }, { principal, expectedRevision: rev }));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.number({ integer: true, min: 0 })) })
     async remove(id: string, rev: number) {
         await this.attempt('Removed from the reading list.', principal => this.c.get('cms').plugins.for('example').resource('example/bookmarks').delete(id, { principal, expectedRevision: rev }));
     }

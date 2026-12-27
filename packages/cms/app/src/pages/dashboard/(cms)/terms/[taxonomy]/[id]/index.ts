@@ -142,7 +142,7 @@ export default class EditTerm extends Cossack {
         if (!this.error) this.message = `${this.taxonomy.singular} ${__('updated.')}`;
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ name: input.string({ maxLength: 2000 }), slug: input.string({ maxLength: 2000 }), parent: input.string({ maxLength: 200 }), description: input.string({ maxLength: 100_000 }), icon: input.string({ maxLength: 200 }) }), input.record()) })
     async save(draft: Draft, meta: EditorValues) {
         this.errors = {};
         this.error = '';

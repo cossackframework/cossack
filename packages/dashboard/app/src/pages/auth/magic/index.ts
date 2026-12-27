@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { setCookie } from 'hono/cookie';
@@ -29,9 +30,9 @@ export default class MagicLinkPage extends Cossack {
         await this.signIn(this.token);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 1024 })) })
     async signIn(token: string) {
-        const userId = await consumeMagicLink(String(token ?? '').trim());
+        const userId = await consumeMagicLink(token.trim());
         if (!userId) { this.failed = true; return; }
         let pending: string | null;
         try { pending = await beginTwoFactor(userId); }

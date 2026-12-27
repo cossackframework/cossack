@@ -1,4 +1,5 @@
 import { Cossack, Page, State, ClientState, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, Checkbox, Icon, Input, Sheet, Tabs } from '@cossackframework/ui';
 import { html, component, repeat, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS, recordTitle, safeLinkUrl, type Principal } from '@cossackframework/cms';
@@ -204,7 +205,7 @@ export default class MenuEditor extends Cossack {
         this.changed(__('Heading added to the menu.'));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 }), input.string({ maxLength: 2000 })) })
     async findEntries(source: string, query: string) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
@@ -378,7 +379,7 @@ export default class MenuEditor extends Cossack {
         if (!this.error) { this.dirty = false; this.message = __('Menu saved.'); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 2000 }), input.array(input.record<MenuRow>()), input.number({ integer: true, min: 0 }), input.array(input.string({ maxLength: 200 }))) })
     async save(name: string, rows: MenuRow[], revision: number, locations: string[]) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');

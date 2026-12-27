@@ -1,4 +1,5 @@
 import { Client, ClientState, Cossack, Inject, Page, PreventNavigation, Server, server$, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CodeEditor } from '@cossackframework/ui';
 import { component, html, key } from '@cossackframework/renderer';
 import { isCmsError, parseSettingsDocument, PERMISSIONS, settingsJsonSchema, type SettingsDocument } from '@cossackframework/cms';
@@ -141,7 +142,7 @@ export default class JsonSettingsPage extends Cossack {
         } catch (error) { this.error = error instanceof Error ? error.message : __('The saved settings could not be exported.'); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string(), input.boolean().optional()) })
     async preview(text: string, imported = false): Promise<PreviewResult> {
         try {
             const settings = this.c.get('cms').settings;
@@ -154,7 +155,7 @@ export default class JsonSettingsPage extends Cossack {
         } catch (error) { return { before: {}, after: {}, patch: {}, error: isCmsError(error) ? error.message : __('The settings could not be checked.'), fields: isCmsError(error) ? { ...error.fields } : {} }; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.record<SettingsDocument>()) })
     async apply(document: SettingsDocument): Promise<{ document: SettingsDocument | null; error: string; fields: Record<string, string> }> {
         try { return { document: await this.c.get('cms').settings.applyDocument(document, { principal: this.c.get('principal') }), error: '', fields: {} }; }
         catch (error) { return { document: null, error: isCmsError(error) ? error.message : __('The settings could not be saved.'), fields: isCmsError(error) ? { ...error.fields } : {} }; }
