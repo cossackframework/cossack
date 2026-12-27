@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os';
 import {
   BUILTIN_METHODS,
   cossackSecurityPlugin,
-  findAutomaticRpcEndpoints,
-  injectAutomaticServerMethodMetadata,
+  findUndecoratedHandlers,
   isClientSafeMethod,
   transformCossackClass,
 } from '../src/vite-security-plugin';
@@ -25,8 +24,6 @@ function file(relative: string, source: string): string {
 
 const client = (code: string, id: string, aliases: { find: string | RegExp; replacement: string }[] = []) =>
   transformCossackClass(code, id, isClientSafeMethod, BUILTIN_METHODS, true, { file: id, root, aliases });
-const server = (code: string, id: string) =>
-  injectAutomaticServerMethodMetadata(code, id, isClientSafeMethod, BUILTIN_METHODS, { file: id, root });
 
 const core = `import { Cossack, Page, Server, Client, html } from '@cossackframework/core';\n`;
 const frameworkBase = `${core}export class BasePage extends Cossack { render() { return ''; } }\n`;
@@ -48,12 +45,11 @@ describe('imported base classes', () => {
     expect(out).not.toContain('SECRET_REMOVE');
   });
 
-  it('registers the same automatic RPC endpoints in the server build', () => {
+  it('finds an event handler without a decorator in a subclass', () => {
     file('src/lib/base-page.ts', frameworkBase);
     const source = subclass(`import { BasePage } from '../../lib/base-page';`);
     const id = file('src/pages/reports/index.ts', source);
-    expect(server(source, id)).toContain('"remove"');
-    expect(findAutomaticRpcEndpoints(source, id, { file: id, root })).toEqual([{ className: 'ReportPage', methods: ['remove'] }]);
+    expect(findUndecoratedHandlers(source, id, { file: id, root })).toEqual([{ className: 'ReportPage', method: 'remove', offset: source.indexOf('async remove') }]);
   });
 
   it.each([
@@ -161,7 +157,7 @@ describe('bases discovery cannot classify', () => {
 
   it('does not fail the server build', () => {
     const source = subclass(`import { BasePage } from '../../lib/missing';`);
-    expect(server(source, '/src/pages/reports/index.ts')).toContain('SECRET_REPORT');
+    expect(() => findUndecoratedHandlers(source, '/src/pages/reports/index.ts')).not.toThrow();
   });
 });
 
@@ -211,34 +207,26 @@ describe('script modules the transform does not process', () => {
   });
 });
 
-describe('dev-time automatic RPC endpoint log', () => {
-  const page = (methods: string) => `${core}@Page() export class Todo extends Cossack {
-    render() { return html\`${methods}\`; }
-    async remove() { return 1; }
-    async toggle() { return 2; }
-    @Server() async save() { return 3; }
-  }`;
-  const run = (options: Parameters<typeof cossackSecurityPlugin>[0], command: 'serve' | 'build', sources: string[]) => {
-    const info = vi.fn();
-    const plugin = cossackSecurityPlugin(options);
-    (plugin.configResolved as Function)({ root, command, logger: { info }, resolve: { alias: [] } });
-    for (const source of sources) (plugin.transform as Function).call({ environment: { name: 'ssr' } }, source, `${root}/src/pages/todo/index.ts`);
-    return info;
+describe('event handlers without a decorator', () => {
+  const transform = (environment: 'ssr' | 'client', source: string) => {
+    const plugin = cossackSecurityPlugin();
+    (plugin.configResolved as Function)({ root, command: 'build', logger: { info() {} }, resolve: { alias: [] } });
+    return (plugin.transform as Function).call({ environment: { name: environment }, warn() {} }, source, `${root}/src/pages/todo/index.ts`);
   };
-  const oneHandler = page('<button @click=${() => this.remove()}>x</button>');
-  const twoHandlers = page('<button @click=${() => this.remove()}>x</button><input @change=${this.toggle}>');
+  const page = (members: string, template: string) => `${core}
+@Page() export class Todo extends Cossack {
+  ${members}
+  render() { return html\`${template}\`; }
+}`;
 
-  it('lists automatic endpoints per module once, and again when they change', () => {
-    const info = run({ logRpcEndpoints: true }, 'serve', [oneHandler, oneHandler, twoHandlers]);
-    expect(info).toHaveBeenCalledTimes(2);
-    expect(info.mock.calls[0][0]).toContain('src/pages/todo/index.ts: automatic RPC endpoints Todo.remove ');
-    expect(info.mock.calls[1][0]).toContain('automatic RPC endpoints Todo.remove, Todo.toggle ');
-    expect(info.mock.calls.flat().join('\n')).not.toContain('Todo.save');
+  it.each(['ssr', 'client'] as const)('stops the %s build and names each handler', environment => {
+    const source = page('async remove() {}\n  toggle = () => {};\n  helper() { return 1; }',
+      '<button @click=${() => this.remove()}>${this.helper()}</button><input @change=${this.toggle}>');
+    expect(() => transform(environment, source)).toThrow(/COSSACK_HANDLER_UNDECORATED[\s\S]*todo\/index\.ts:4 Todo\.remove\n[\s\S]*todo\/index\.ts:5 Todo\.toggle$/);
   });
 
-  it('is quiet in production builds, when disabled, and by default under Vitest', () => {
-    expect(run({ logRpcEndpoints: true }, 'build', [twoHandlers])).not.toHaveBeenCalled();
-    expect(run({ logRpcEndpoints: false }, 'serve', [twoHandlers])).not.toHaveBeenCalled();
-    expect(run({}, 'serve', [twoHandlers])).not.toHaveBeenCalled();
+  it.each(['ssr', 'client'] as const)('accepts handlers with a decorator in the %s build', environment => {
+    expect(() => transform(environment, page('@Server() async remove() {}\n  @Client() toggle() { this.close(); }\n  close() {}',
+      '<button @click=${() => this.remove()}></button><input @change=${this.toggle} @blur=${this.close}>'))).not.toThrow();
   });
 });

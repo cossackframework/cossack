@@ -9,8 +9,6 @@ import { servedFile } from './package-mounts.js';
 
 export interface CossackSecurityPluginOptions {
   devWarning?: boolean;
-  /** In development, logs undecorated methods that a template event makes callable from the browser. */
-  logRpcEndpoints?: boolean;
 }
 
 /** init() and get() are not in this list because they run only on the server. */
@@ -38,13 +36,11 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
   const {
     devWarning = true,
   } = options;
-  const logRpcEndpoints = options.logRpcEndpoints ?? (devWarning && !process.env.VITEST);
   // Both builds need the same root, so the generated method names match.
   let projectRoot: string | undefined;
   let aliases: readonly SecurityResolveAlias[] = [];
   let serving = false;
   let logInfo: ((message: string) => void) | undefined;
-  const loggedEndpoints = new Map<string, string>();
   const discoveryOptions = (id: string): ClassDiscoveryOptions => ({
     file: id.split(/[?#]/)[0], root: projectRoot, aliases,
   });
@@ -59,16 +55,6 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
   const moduleKey = (id: string): string => {
     const served = servedOf(id);
     return served ? `${served.package.name}/${served.path}` : resourceModuleKey(id, projectRoot);
-  };
-  const reportEndpoints = (id: string, endpoints: AutomaticRpcEndpoints[]) => {
-    if (!serving || !logRpcEndpoints || !logInfo) return;
-    const list = endpoints.flatMap(({ className, methods }) => methods.map(method => `${className}.${method}`)).join(', ');
-    const label = moduleKey(id);
-    if ((loggedEndpoints.get(label) ?? '') === list) return;
-    loggedEndpoints.set(label, list);
-    logInfo(list
-      ? `[cossack-security] ${label}: automatic RPC endpoints ${list} (undecorated methods used as event handlers run on the server).`
-      : `[cossack-security] ${label}: no automatic RPC endpoints.`);
   };
   const loadedPrograms = new Map<string, { source: string; program: any }>();
 
@@ -236,16 +222,16 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       let module = new ParsedModule(code, loaded?.source === code ? loaded.program : undefined)
         .discover(discoveryOptions(id));
 
+      refuseUndecoratedHandlers(module, id);
+
       const resources: ResourceSource[] = [];
       if (code.includes('server$')) {
         module = module.with(expandServerResources(module.code, module.program, id, resources, projectRoot, module.imported, moduleKey(id)));
       }
 
       if (!isClientEnvironment) {
-        const injected = injectServerMethodMetadata(module, isClientSafeMethod, BUILTIN_METHODS);
-        reportEndpoints(id, injected.endpoints);
-        if (injected.code === original) return { code: original, map: null };
-        return { code: injected.code, map: lineSourceMap(id, original, injected.code, resources) };
+        if (module.code === original) return { code: original, map: null };
+        return { code: module.code, map: lineSourceMap(id, original, module.code, resources) };
       }
 
       // A page is loaded with import(), so the bundler keeps all its exports.
@@ -1750,18 +1736,18 @@ function collectRenderHandlerReferences(node: any): string[] {
   return names;
 }
 
-function computeAutomaticRpcSet(
+function computeUndecoratedHandlers(
   cls: any,
   methods: AstMethod[],
   preserved: Set<string>,
   handlerCalls: Iterable<string> = [],
 ): Set<string> {
   const byName = new Map(methods.map((method) => [method.name, method]));
-  const automatic = new Set<string>();
+  const found = new Set<string>();
   const register = (reference: string) => {
     const target = byName.get(reference);
     if (target && !reference.startsWith('#') && !preserved.has(reference) && !target.hasServerDecorator) {
-      automatic.add(reference);
+      found.add(reference);
     }
   };
   for (const reference of handlerCalls) register(reference);
@@ -1779,7 +1765,7 @@ function computeAutomaticRpcSet(
     for (const reference of collectRenderHandlerReferences(body)) register(reference);
   }
 
-  return automatic;
+  return found;
 }
 
 function computePreservedSet(
@@ -1865,9 +1851,8 @@ function computePreservedSet(
 }
 
 /** Finds methods passed as values that the browser build removes. They fail when called. */
-function strippedMethodValues(cls: any, methods: AstMethod[], preserved: Set<string>, automaticRpc: Set<string>): Array<{ method: string; from: string; start: number }> {
-  const stripped = new Set(methods.filter(method => !preserved.has(method.name) && !method.hasServerDecorator &&
-    !automaticRpc.has(method.name) && method.fieldValueStart === undefined).map(method => method.name));
+function strippedMethodValues(cls: any, methods: AstMethod[], preserved: Set<string>): Array<{ method: string; from: string; start: number }> {
+  const stripped = new Set(methods.filter(method => !preserved.has(method.name) && !method.hasServerDecorator && method.fieldValueStart === undefined).map(method => method.name));
   if (!stripped.size) return [];
   const found: Array<{ method: string; from: string; start: number }> = [];
   for (const member of cls?.body?.body ?? []) {
@@ -1914,15 +1899,14 @@ function analyzeClassMethods(
 ) {
   const methods = collectAstMethods(cls, code, program);
   const { preserved, handlerCalls } = computePreservedSet(cls, methods, policy, builtins);
-  const automaticRpc = computeAutomaticRpcSet(cls, methods, preserved, handlerCalls);
-  return { methods, preserved, automaticRpc };
+  return { methods, preserved, handlers: computeUndecoratedHandlers(cls, methods, preserved, handlerCalls) };
 }
 
 export interface CompilerMethodFact {
   name: string;
   resource?: string;
   clientBody: 'retained' | 'stripped';
-  rpc: 'explicit' | 'automatic' | null;
+  rpc: 'explicit' | null;
   reason: string;
   source: { file: string; line: number; column: number };
 }
@@ -1994,7 +1978,7 @@ export function inspectCompilerMethods(code: string, id: string, root?: string):
   const classes: CompilerClassFacts[] = [];
   try {
     for (const cls of frameworkClasses(program, expanded.imported)) {
-      const { methods, preserved, automaticRpc } = analyzeClassMethods(
+      const { methods, preserved, handlers } = analyzeClassMethods(
         cls, code, program, isClientSafeMethod, BUILTIN_METHODS,
       );
       const className = classNameOf(program, cls) ?? 'Anonymous';
@@ -2015,7 +1999,7 @@ export function inspectCompilerMethods(code: string, id: string, root?: string):
           })),
         methods: methods.map((method) => {
           const kept = preserved.has(method.name);
-          const retainedField = Boolean(method.fieldKind && !method.hasServerDecorator && !automaticRpc.has(method.name));
+          const retainedField = Boolean(method.fieldKind && !method.hasServerDecorator && !handlers.has(method.name));
           const resource = resources.find(item => item.className === className && item.method === method.name);
           const original = originals.find(item => item.name === method.name);
           const offset = resource?.offset ?? original?.bodyStart;
@@ -2025,13 +2009,13 @@ export function inspectCompilerMethods(code: string, id: string, root?: string):
             name: method.name,
             ...(resource ? { resource: resource.resource } : {}),
             clientBody: kept || retainedField ? 'retained' : 'stripped',
-            rpc: kept ? null : method.hasServerDecorator ? 'explicit' : automaticRpc.has(method.name) ? 'automatic' : null,
+            rpc: kept ? null : method.hasServerDecorator ? 'explicit' : null,
             reason: kept
               ? isClientSafeMethod(method.decorators, method.name, BUILTIN_METHODS)
                 ? 'Client decorator or built-in method.' : 'Reachable from a preserved client method.'
               : retainedField ? 'Undecorated function fields retain their client implementation.'
                 : method.hasServerDecorator ? 'Explicit server decorator.'
-                  : automaticRpc.has(method.name) ? 'Template handler registered for automatic RPC.'
+                  : handlers.has(method.name) ? 'Event handler without @Client() or @Server(). The build fails.'
                     : 'Unreachable method stripped without RPC registration.',
             source: {
               file: id,
@@ -2120,14 +2104,13 @@ function createFieldStub(
 function extractServerOnlyMethodNames(
   methods: AstMethod[],
   preserved: Set<string>,
-  automaticRpc: Set<string>,
 ): Array<{ name: string; registerForRpc: boolean }> {
   const result: Array<{ name: string; registerForRpc: boolean }> = [];
   for (const m of methods) {
     if (!preserved.has(m.name)) {
       result.push({
         name: m.name,
-        registerForRpc: !m.name.startsWith('#') && (m.hasServerDecorator || automaticRpc.has(m.name)),
+        registerForRpc: !m.name.startsWith('#') && m.hasServerDecorator,
       });
     }
   }
@@ -2199,53 +2182,34 @@ ${REGISTER_SERVER_METHODS_CALL}${superCall}    }
   }];
 }
 
-export function injectAutomaticServerMethodMetadata(
-  code: string,
-  id: string,
-  isClientSafeMethodFn: (decorators: string[], methodName: string, builtinMethods: ReadonlySet<string>) => boolean,
-  builtinMethods: ReadonlySet<string>,
-  discovery: ClassDiscoveryOptions = { file: id },
-): string {
-  return injectServerMethodMetadata(new ParsedModule(code).discover(discovery), isClientSafeMethodFn, builtinMethods).code;
-}
-
-export interface AutomaticRpcEndpoints {
+export interface UndecoratedHandler {
   className: string;
-  methods: string[];
+  method: string;
+  /** Where a decorator belongs. */
+  offset: number;
 }
 
-export function findAutomaticRpcEndpoints(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): AutomaticRpcEndpoints[] {
-  return injectServerMethodMetadata(new ParsedModule(code).discover(discovery), isClientSafeMethod, BUILTIN_METHODS).endpoints;
+function undecoratedHandlers({ code, program, imported }: ParsedModule): UndecoratedHandler[] {
+  if (!program) return [];
+  return [...frameworkClasses(program, imported)].flatMap(cls => {
+    const { methods, handlers } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
+    return methods.filter(method => handlers.has(method.name)).map(({ name, member }) => ({
+      className: classNameOf(program, cls) ?? 'Anonymous', method: name,
+      offset: Math.min(member.start, ...(member.decorators ?? []).map((decorator: any) => decorator.start)),
+    }));
+  });
 }
 
-function injectServerMethodMetadata(
-  module: ParsedModule,
-  isClientSafeMethodFn: (decorators: string[], methodName: string, builtinMethods: ReadonlySet<string>) => boolean,
-  builtinMethods: ReadonlySet<string>,
-): { code: string; endpoints: AutomaticRpcEndpoints[] } {
-  const { code, program } = module;
-  const endpoints: AutomaticRpcEndpoints[] = [];
-  if (!program) return { code, endpoints };
-  const replacements: Array<{ start: number; end: number; replacement: string }> = [];
+/** Methods without a decorator that a template uses as event handlers. */
+export function findUndecoratedHandlers(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): UndecoratedHandler[] {
+  return undecoratedHandlers(new ParsedModule(code).discover(discovery));
+}
 
-  const selected = frameworkClasses(program, module.imported);
-  for (const cls of findClasses(program)) {
-    if (!selected.has(cls)) continue;
-
-    const { automaticRpc } = analyzeClassMethods(
-      cls, code, program, isClientSafeMethodFn, builtinMethods,
-    );
-    if (automaticRpc.size === 0) continue;
-    endpoints.push({ className: classNameOf(program, cls) ?? 'Anonymous', methods: [...automaticRpc] });
-    const registrations = [...automaticRpc].map((name) => ({ name, registerForRpc: true }));
-    replacements.push(...appendMetadataRegistration(cls, createMetadataInjection(registrations)));
-  }
-
-  let result = code;
-  for (const replacement of [...replacements].sort((a, b) => b.start - a.start)) {
-    result = result.slice(0, replacement.start) + replacement.replacement + result.slice(replacement.end);
-  }
-  return { code: result, endpoints };
+function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {
+  const found = undecoratedHandlers(module);
+  if (!found.length) return;
+  const places = found.map(({ className, method, offset }) => `  ${id.split(/[?#]/)[0]}:${module.code.slice(0, offset).split('\n').length} ${className}.${method}`);
+  throw new Error(`[Cossack] COSSACK_HANDLER_UNDECORATED: an event handler needs a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.\n${places.join('\n')}`);
 }
 
 function typeAnnotationText(code: string, returnType: any): string | undefined {
@@ -2531,10 +2495,10 @@ function stripClientClasses(
 
     const className = classNameOf(program, cls) ?? 'Anonymous';
 
-    const { methods, preserved, automaticRpc } = analyzeClassMethods(
+    const { methods, preserved } = analyzeClassMethods(
       cls, code, program, isClientSafeMethodFn, builtinMethods,
     );
-    const leaked = strippedMethodValues(cls, methods, preserved, automaticRpc);
+    const leaked = strippedMethodValues(cls, methods, preserved);
     if (leaked.length) {
       const first = leaked[0]!;
       const line = code.slice(0, first.start).split('\n').length;
@@ -2542,7 +2506,7 @@ function stripClientClasses(
         `so the browser would throw when it is called. Call it as this.${first.method}(...) inside ${first.from}(), or mark ${first.method}() with @Client(). ` +
         'See docs/client-bundle.md#transitive-preservation-helpers-called-from-client-safe-methods.');
     }
-    const serverOnlyMethods = extractServerOnlyMethodNames(methods, preserved, automaticRpc);
+    const serverOnlyMethods = extractServerOnlyMethodNames(methods, preserved);
 
     for (const m of methods) {
       // An instance method that stays does not keep a static method with the same name.
@@ -2550,7 +2514,7 @@ function stripClientClasses(
         !isClientSafeMethodFn(m.decorators, m.name, NO_BUILTIN_METHODS);
       if (preserved.has(m.name) && !otherMethodStays) continue;
       // A template can use `this.handler` without a call, so a field that is not an RPC stays.
-      if (m.fieldValueStart !== undefined && !m.hasServerDecorator && !automaticRpc.has(m.name)) continue;
+      if (m.fieldValueStart !== undefined && !m.hasServerDecorator) continue;
       inputRuntimeReferences(m.member.value).forEach(name => bodyDependencies.add(name));
 
       const callType = m.hasServerDecorator && m.fieldValueStart === undefined

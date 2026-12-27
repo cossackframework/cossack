@@ -67,3 +67,35 @@ export abstract class Base<E> extends Cossack<E> {}
     expect(await read('src/env.d.ts')).toBe('// own\n');
   });
 });
+
+describe('event handlers', () => {
+  it('adds @Server() to a handler without a decorator', async () => {
+    const result = await migrate(`import { Cossack, Client, html } from '@cossackframework/core';
+export class Counter extends Cossack {
+  count = 0;
+
+  increment() { this.count++; }
+  @Client() open() {}
+  save = async () => {};
+  helper() { return 1; }
+  render() { return html\`<button @click=\${this.increment} @focus=\${this.open}>\${this.helper()}</button><i @click=\${() => this.save()}></i>\`; }
+}
+`);
+    expect(result.text).toContain("import { Cossack, Client, html, Server } from '@cossackframework/core';");
+    expect(result.text).toContain('  @Server()\n  increment() {');
+    expect(result.text).toContain('  @Server()\n  save = async');
+    expect(result.text).toContain('\n  helper()');
+    expect(result.text).toContain('\n  @Client() open()');
+    expect(result.notes).toEqual([expect.stringContaining('Counter.increment got @Server()'), expect.stringContaining('Counter.save got @Server()')]);
+    expect((await migrate(result.text)).text).toBe(result.text);
+  });
+
+  it('finds the handlers of a class whose base is in another file', async () => {
+    await write('src/lib/base.ts', `import { Cossack } from '@cossackframework/core';\nexport class Base extends Cossack {}\n`);
+    const result = await migrate(`import { html, Server as OnServer } from '@cossackframework/core';
+import { Base } from '@/lib/base';
+export class Users extends Base { remove() {} render() { return html\`<b @click=\${this.remove}></b>\`; } }
+`);
+    expect(result.text).toContain('extends Base { @OnServer() remove() {}');
+  });
+});

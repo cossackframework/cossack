@@ -113,6 +113,22 @@ function changeTypeArguments(context) {
   });
 }
 
+/** An event handler without a decorator was a server method. */
+async function decorateHandlers(root, file, text) {
+  if (!text.includes('html')) return { text, handlers: [] };
+  const { findUndecoratedHandlers } = await import('@cossackframework/framework/vite-security-plugin');
+  const id = path.join(root, file);
+  const handlers = findUndecoratedHandlers(text, id, { file: id, root, aliases: [{ find: '@', replacement: path.join(root, 'src') }] });
+  if (!handlers.length) return { text, handlers };
+  const server = [...importedNames(parse(file, text))].find(([, name]) => name === 'Server')?.[0] ?? 'Server';
+  const edits = new Edits();
+  for (const { offset } of handlers) {
+    const indent = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
+    edits.replace(offset, offset, /^\s*$/.test(indent) ? `@${server}()\n${indent}` : `@${server}() `);
+  }
+  return { text: changeCoreImports(file, edits.apply(text), { add: ['Server'] }), handlers };
+}
+
 /** Plans the changes of `src` for this release. It writes nothing. */
 export async function planSourceMigration(root, planned = new Map()) {
   const writes = new Map();
@@ -132,7 +148,16 @@ export async function planSourceMigration(root, planned = new Map()) {
     const edits = new Edits();
     const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
     changeTypeArguments({ source, edits, note, environments });
-    const next = edits.apply(text);
+    let next = edits.apply(text);
+    try {
+      const decorated = await decorateHandlers(root, file, next);
+      next = decorated.text;
+      for (const { className, method } of decorated.handlers) {
+        notes.push(`${file}: ${className}.${method} got @Server(), because it is an event handler that ran on the server. If it only changes the page, use @Client().`);
+      }
+    } catch (error) {
+      notes.push(`${file}: the event handlers were not checked. ${error instanceof Error ? error.message : error}`);
+    }
     if (next !== text) writes.set(file, next);
   }
   if (environments.size && !await exists(path.join(root, 'src/env.d.ts'))) writes.set('src/env.d.ts', ENVIRONMENT_TYPES);

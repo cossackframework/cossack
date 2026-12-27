@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_METHODS,
-  injectAutomaticServerMethodMetadata,
+  findUndecoratedHandlers,
   isClientSafeMethod,
   stripSsgGenerateStaticParams,
   transformCossackClass,
@@ -10,7 +10,6 @@ import {
 } from '../src/vite-security-plugin';
 
 const client = (code: string) => transformCossackClass(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-const server = (code: string) => injectAutomaticServerMethodMetadata(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS);
 const imports = `import { Cossack, Page, Server, Client } from '@cossackframework/core';\n`;
 
 describe('framework classes are stripped wherever they are written', () => {
@@ -55,7 +54,7 @@ describe('framework classes are stripped wherever they are written', () => {
       export class FixtureDO extends CossackDurableObject {
         async getComponentRegistry() { class RegisteredLive extends Live { constructor() { super(); } } return new Map([['/live.ts', RegisteredLive]]); }
       }`;
-    expect(() => server(source)).not.toThrow();
+    expect(() => findUndecoratedHandlers(source, '/src/pages/x/index.ts')).not.toThrow();
   });
 
   it('refuses a framework class nested inside another class member', () => {
@@ -78,9 +77,8 @@ describe('event handler closures are RPC boundaries', () => {
     expect(client(source)).not.toContain('SECRET_M');
   });
 
-  it('registers that method as an automatic RPC endpoint on both builds', () => {
-    expect(client(source)).toContain('"remove"');
-    expect(server(source)).toContain('"remove"');
+  it('reports that method', () => {
+    expect(findUndecoratedHandlers(source, '/src/pages/x/index.ts').map(handler => handler.method)).toEqual(['remove']);
   });
 
   it('treats object handler properties the same way', () => {

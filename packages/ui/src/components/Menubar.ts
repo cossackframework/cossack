@@ -1,5 +1,5 @@
 import { html, component, repeat } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Client, Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, ControlEvent } from '../native-attributes';
 import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem, type MenuPanelProps } from '../internal/menu';
 import { Icon } from '../icons/Icon';
@@ -55,13 +55,13 @@ export class Menubar extends Cossack<MenubarProps> {
         for (const item of this.triggers()) item.trigger.tabIndex = item.value === value ? 0 : -1;
     }
     private closeAll(restore = false) { for (const { menu } of this.entries.values()) menu.close(restore); }
-    private open(value: string, last = false) {
+    @Client() private open(value: string, last = false) {
         const entry = this.entries.get(value);
         if (!entry?.trigger?.isConnected || entry.trigger.matches(':disabled') || this.props.disabled || this.props.menus?.find(menu => menu.value === value)?.disabled) return;
         for (const [key, other] of this.entries) if (key !== value) other.menu.close(false);
         this.focusValue(value); entry.menu.open(last);
     }
-    private keydown(event: KeyboardEvent) {
+    @Client() private keydown(event: KeyboardEvent) {
         if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
         const owned = this.owner(event.target as Node);
         if (!owned) return;

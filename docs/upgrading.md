@@ -113,6 +113,7 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | Before | Now |
 | --- | --- |
 | `Cossack<Env, Options>`, `CossackService<Env>` | `Cossack<Props>` and `CossackService`. The type parameter is the type of `this.props`. The upgrade removes the old types. `declare props` still works. |
+| An event handler without a decorator ran on the server | It needs `@Server()` or `@Client()`. The upgrade adds `@Server()` and lists the methods. |
 | The type of `this.env` in each class | [One type for the project](./environment.md#types) in `src/env.d.ts`. The upgrade writes the file if your code used `Env`. |
 | `Cossack<any, { Resources: 'users' }>` | Nothing to declare. `refresh$('users')` and the other methods check the name against the public fields, so a `private` or `protected` `server$` field is a type error there. The upgrade removes the option. |
 | A prop also set the field with the same name, so `component(Counter, { count: 5 })` changed `this.count` | A prop is only in `this.props`. Read `this.props.count`. To start a field with it, set the field in `onMount()` or read the prop in `render()`. |

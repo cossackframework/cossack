@@ -334,12 +334,12 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
     expect(page.clientMethods.map(m => m.name)).toEqual(['local']);
   });
 
-  it('uses compiler facts for helpers, automatic RPC, retained fields, and stripped methods', async () => {
+  it('uses compiler facts for helpers, server methods, retained fields, and stripped methods', async () => {
     mk('src/pages/compiler/index.ts', `
       @Page() export default class P {
         render() { this.helper(); return html\`<button @click=\"\${this.save}\">Save</button>\`; }
         helper() { return 1; }
-        save() { return 2; }
+        @Server() save() { return 2; }
         unused() { return 3; }
         field = () => 4;
       }`);
@@ -348,7 +348,7 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
     expect(page.serverMethods.map(m => m.name)).toEqual(['save']);
     expect(page.clientMethods.map(m => m.name)).toEqual(['render', 'helper', 'field']);
     expect(page.strippedMethods.map(m => m.name)).toEqual(['unused']);
-    expect(page.serverMethods[0]).toMatchObject({ rpc: 'automatic', source: { file: page.filePath } });
+    expect(page.serverMethods[0]).toMatchObject({ rpc: 'explicit', source: { file: page.filePath } });
   });
 
   it.each(['export default Actual;', 'export { Actual as default };'])('selects an indirect default export: %s', async exportStatement => {

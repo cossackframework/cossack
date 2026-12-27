@@ -1,5 +1,5 @@
 import { html, live, repeat } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Client, Cossack, Component, Shared } from '@cossackframework/core';
 import { ControlledValue } from '../native-attributes';
 
 export interface DataTableSort { columnId: string; direction: 'asc' | 'desc' }
@@ -55,8 +55,8 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
     private query = new ControlledValue<DataTableState>();
     private picked = new ControlledValue<ReadonlySet<string>>();
 
-    private baseState() { return this.query.base(this.props, this.props.state); }
-    private pageCount(state: DataTableState) { return Math.max(1, Math.ceil(this.props.rowCount / state.pageSize)); }
+    @Shared() private baseState() { return this.query.base(this.props, this.props.state); }
+    @Shared() private pageCount(state: DataTableState) { return Math.max(1, Math.ceil(this.props.rowCount / state.pageSize)); }
 
     private view() {
         const p = this.props;
@@ -85,12 +85,12 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
         return { rows, sizes, pages: Math.max(1, Math.ceil(p.rowCount / p.state.pageSize)) };
     }
 
-    private change(patch: Partial<DataTableState>) {
+    @Client() private change(patch: Partial<DataTableState>) {
         const state = this.query.emit(this.props, copyState({ ...this.baseState(), ...patch }));
         this.props.onStateChange(copyState(state));
     }
 
-    selectVisible(checked: boolean) {
+    @Client() selectVisible(checked: boolean) {
         if (this.props.loading || this.props.error || !this.props.selection || !this.props.onSelectionChange) return;
         const next = new Set(this.picked.base(this.props, this.props.selection));
         for (const item of this.view().rows) if (item.selectable) {
@@ -99,7 +99,7 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
         this.props.onSelectionChange(new Set(this.picked.emit(this.props, next)));
     }
 
-    selectRow(id: string, checked: boolean) {
+    @Client() selectRow(id: string, checked: boolean) {
         if (this.props.loading || this.props.error || !this.props.selection || !this.props.onSelectionChange) return;
         const item = this.view().rows.find(row => row.id === id);
         if (!item?.selectable) return;
@@ -108,7 +108,7 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
         this.props.onSelectionChange(new Set(this.picked.emit(this.props, next)));
     }
 
-    sortColumn(id: string) {
+    @Client() sortColumn(id: string) {
         if (!this.props.columns.some(column => column.id === id && column.sortable)) return;
         const old = this.baseState().sort;
         const sort: DataTableSort | undefined = old?.columnId !== id ? { columnId: id, direction: 'asc' }

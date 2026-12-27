@@ -34,7 +34,7 @@ describe('server source map', () => {
       '  render() { return null; }',
       '}',
     ].join('\n');
-    const plugin = cossackSecurityPlugin({ logRpcEndpoints: false });
+    const plugin = cossackSecurityPlugin();
     const { code, map } = await (plugin.transform as Function).call({ environment: { name: 'ssr' } }, source, '/app/src/pages/index.ts');
     expect(origin(map, code, 'load()')).toEqual([5, 24]);
     expect(origin(map, code, 'failHere')).toEqual([6, 12]);
