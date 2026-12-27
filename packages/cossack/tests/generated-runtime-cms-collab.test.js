@@ -44,7 +44,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS co-editing', () => {
       const diagnostics = () => app.server.diagnostics();
       const ada = browserless(origin, app.routeIds, diagnostics);
       expect((await ada.post('/auth/setup', SETUP)).headers.get('location')).toBe('/dashboard');
-      await ada.action('dashboard/users/new/index.ts', 'create', ['Eve', 'eve@example.com', 'eve password 1', ['editor']]);
+      await ada.action('dashboard/users/new/index.ts', 'create', [{ name: 'Eve', email: 'eve@example.com', password: 'eve password 1', roleIds: ['editor'], invite: false }]);
       const eve = browserless(origin, app.routeIds, diagnostics);
       await eve.action('auth/login/index.ts', 'login', [{ email: 'eve@example.com', password: 'eve password 1' }]);
       expect(eve.jar.has('session_id')).toBe(true);

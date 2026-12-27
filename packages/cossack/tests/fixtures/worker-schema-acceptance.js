@@ -130,11 +130,11 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
         return server.fetch('/crpc',{method:'POST',headers:{...headers,...cancellation,'Content-Type':'application/json'},body:JSON.stringify(envelope)});
       };
       const cases=[
-        [value=>value.profile.count='NaN',{profile:{count:'Expected a safe integer.'}}],
-        [value=>value.profile.count='1.5',{profile:{count:'Expected a safe integer.'}}],
-        [value=>value.profile.enabled='maybe',{profile:{enabled:'Expected a boolean.'}}],
-        [value=>value.profile.strictNumber='2',{profile:{strictNumber:'Expected a finite number.'}}],
-        [value=>value.profile.strictBoolean='true',{profile:{strictBoolean:'Expected a boolean.'}}],
+        [value=>value.profile.count='NaN',{'profile.count':'Expected a safe integer.'}],
+        [value=>value.profile.count='1.5',{'profile.count':'Expected a safe integer.'}],
+        [value=>value.profile.enabled='maybe',{'profile.enabled':'Expected a boolean.'}],
+        [value=>value.profile.strictNumber='2',{'profile.strictNumber':'Expected a finite number.'}],
+        [value=>value.profile.strictBoolean='true',{'profile.strictBoolean':'Expected a boolean.'}],
         [value=>value.when='2026-02-30T00:00:00.000Z',{when:'Expected a valid date.'}],
         [value=>value.when='2026-10-03',{when:'Expected a valid date.'}],
         [value=>value.strictDate=when,{strictDate:'Expected a valid date.'}],
@@ -142,8 +142,8 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
         [value=>value.kind='owner',{kind:'Unexpected value.'}],
         [value=>value.note=null,{note:'Expected a string.'}],
         [value=>delete value.nullable,{nullable:'Expected a string.'}],
-        [value=>value.tags=['small','invalid'],{tags:{1:'Unexpected value.'}}],
-        [value=>value.profile.canEdit=true,{profile:{canEdit:'Unknown field.'}}],
+        [value=>value.tags=['small','invalid'],{'tags.1':'Unexpected value.'}],
+        [value=>value.profile.canEdit=true,{'profile.canEdit':'Unknown field.'}],
         [value=>value.canEdit=true,{canEdit:'Unknown field.'}],
         [value=>value.profile.count='13',{profile:'Disallowed count.'}],
       ];

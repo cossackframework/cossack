@@ -139,8 +139,7 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   let verification = { success: false }; let verificationCalls = 0;
   const decorator = () => () => {};
   const core = { Cossack: class {}, Page: decorator, Client: decorator, ClientState: decorator, State: decorator, Server: decorator,
-    ActionValidationError: class extends Error {}, createFormController: () => ({ setFieldValue() {}, fieldError() {}, subscribe() { return () => {}; } }),
-    createFormBindings: () => ({ dispose() {}, field() { return {}; }, form() { return {}; } }) };
+    ActionValidationError: class extends Error {}, createForm: () => ({ attributes: {}, field: () => ({}), setValue() {} }) };
   const pageModule = await moduleFrom(await read(root, 'src/pages/contact/index.ts'), {
     '@cossackframework/core': core, '@cossackframework/renderer': { html: () => '', component: () => '' }, '@cossackframework/ui': { Turnstile: class {} },
     '@cossackframework/auth/turnstile': { createTurnstileVerifier(settings) {
@@ -155,7 +154,7 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   requestedConfig.length = 0; page.render(); expect(requestedConfig).toEqual([]);
   await expect(page.send({ message: 'valid message', token: 'provided-token', success: true })).rejects.toBeInstanceOf(core.ActionValidationError);
   verification = { success: true };
-  expect(await page.send({ message: 'valid message', token: 'provided-token' })).toEqual({ accepted: true });
+  expect(await page.send({ message: 'valid message', token: 'provided-token' })).toBeUndefined();
   expect(verificationCalls).toBe(2);
   const source = await read(root, 'src/pages/contact/index.ts');
   expect(source).not.toContain('your-secret-key'); expect(source).not.toContain('PRIVATE_SECRET');

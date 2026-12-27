@@ -449,7 +449,7 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(withCode.status).toBe(200);
 
   const editorUser = 'dashboard/users/new/index.ts';
-  await web.action(editorUser, 'create', ['Eve', 'eve@example.com', 'eve password 1', ['editor']]);
+  await web.action(editorUser, 'create', [{ name: 'Eve', email: 'eve@example.com', password: 'eve password 1', roleIds: ['editor'], invite: false }]);
   const eveUserId = (await (await web.request('/dashboard/users?search=eve')).text()).match(/\/dashboard\/users\/(?!new\b|registrations\b)([A-Za-z0-9_-]{8,})/)[1];
   const earlier = await web.action('dashboard/users/[id]/index.ts', 'addToken', ['Before the rule', 'write', 30], { params: { id: eveUserId } });
   expect(earlier.newToken).toMatch(/^cms_/);
@@ -491,7 +491,7 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect((await fetch(`${origin}/api/cms/content/posts`, { headers: { authorization: `Bearer ${earlier.newToken}` } })).status).toBe(200);
   await web.action('dashboard/users/[id]/index.ts', 'deleteToken', [earlier.tokens.find(entry => entry.name === 'Before the rule').id], { params: { id: eveUserId } });
 
-  await web.action(editorUser, 'create', ['Finn', 'finn@example.com', 'finn password 1', ['editor']]);
+  await web.action(editorUser, 'create', [{ name: 'Finn', email: 'finn@example.com', password: 'finn password 1', roleIds: ['editor'], invite: false }]);
   expect((await web.action(SETTINGS, 'saveAll', [{ document: { general: { requireTwoFactor: true } }, languages: null, permalinks: null, groups: {} }]))._cossack_return.error).toBe('');
   const finnLeaving = browserless(origin, routeIds, diagnostics);
   await finnLeaving.action('auth/login/index.ts', 'login', [{ email: 'finn@example.com', password: 'finn password 1' }]);
@@ -516,7 +516,7 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(moved.status).toBe(403);
   const adaDetail = { id: adaId, name: 'Ada', email: 'taken@example.com', avatar: '' };
   const userScreen0 = 'dashboard/users/[id]/index.ts';
-  const unconfirmed = await web.action(userScreen0, 'save', [''], { params: { id: adaId }, state: { userDetail: adaDetail } }).catch(error => ({ error: String(error) }));
+  const unconfirmed = await web.action(userScreen0, 'save', [{ name: 'Ada', email: adaDetail.email, avatar: '', currentPassword: '', roleIds: [] }], { params: { id: adaId }, state: { userDetail: adaDetail } }).catch(error => ({ error: String(error) }));
   expect(JSON.stringify(unconfirmed)).toMatch(/current password to change your email/);
 
   const eveId = (await (await web.request('/dashboard/users?search=eve')).text()).match(/\/dashboard\/users\/(?!new\b|registrations\b)([A-Za-z0-9_-]{8,})/)[1];
@@ -531,8 +531,8 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(revoked.tokens).toEqual([]);
   expect((await fetch(`${origin}/api/cms/content/posts/${pendingId}`, { headers: { authorization: `Bearer ${issued.newToken}` } })).status).toBe(401);
   await expect(eve.action(userScreen, 'addToken', ['Not mine', 'write'], { params: { id: eveId } })).rejects.toThrow(/answered 403/);
-  await web.action('dashboard/roles/new/index.ts', 'create', ['User manager', ['cms:dashboard', 'cms:users', 'cms:terms', 'cms:media', 'cms:upload', 'cms:comments', 'cms:submissions', 'cms/*', 'app/*']]);
-  await web.action(editorUser, 'create', ['Max', 'max@example.com', 'max password 1', ['user-manager']]);
+  await web.action('dashboard/roles/new/index.ts', 'create', [{ name: 'User manager', permissions: ['cms:dashboard', 'cms:users', 'cms:terms', 'cms:media', 'cms:upload', 'cms:comments', 'cms:submissions', 'cms/*', 'app/*'] }]);
+  await web.action(editorUser, 'create', [{ name: 'Max', email: 'max@example.com', password: 'max password 1', roleIds: ['user-manager'], invite: false }]);
   const max = browserless(origin, routeIds, diagnostics);
   await max.action('auth/login/index.ts', 'login', [{ email: 'max@example.com', password: 'max password 1' }]);
   const maxView = await max.page(`/dashboard/users/${eveId}`);

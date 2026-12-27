@@ -22,11 +22,6 @@ export const BUILTIN_METHODS: ReadonlySet<string> = new Set([
   'toString',
   'valueOf',
   'clientInit',
-  'getError',
-  'hasError',
-  'validateProperty',
-  'validateAll',
-  'clearErrors',
   'onNavigateComplete',
   'startViewTransition',
 ]);

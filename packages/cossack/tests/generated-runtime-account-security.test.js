@@ -143,8 +143,8 @@ export const GET = async (c: Context) => c.json((await Session.find({ where: { k
     await visitor.page('/dashboard/users');
 
     const linked = client();
-    await linked.action(login, 'sendLink', ['nobody@example.test']);
-    await linked.action(login, 'sendLink', [member.email]);
+    await linked.action(login, 'sendLink', [{ email: 'nobody@example.test' }]);
+    await linked.action(login, 'sendLink', [{ email: member.email }]);
     const sent = await mails();
     expect(sent).toHaveLength(3);
     expect(sent[2]).toMatchObject({ to: member.email, subject: expect.stringContaining('Sign in to') });
@@ -154,7 +154,7 @@ export const GET = async (c: Context) => c.json((await Session.find({ where: { k
     expect((await client().action(magic, 'signIn', [tokenOf(sent[2])])).failed).toBe(true);
 
     const invited = { email: 'ivy@example.test', password: 'test-password-789' };
-    expect((await owner.action('dashboard/users/new/index.ts', 'create', ['Ivy', invited.email, '', [], true])).error ?? '').toBe('');
+    expect((await owner.action('dashboard/users/new/index.ts', 'create', [{ name: 'Ivy', email: invited.email, password: '', roleIds: [], invite: true }])).error ?? '').toBe('');
     const invitation = (await mails())[3];
     expect(invitation).toMatchObject({ to: invited.email, subject: expect.stringContaining('You are invited to') });
     expect(invitation.text).toContain('within seven days');

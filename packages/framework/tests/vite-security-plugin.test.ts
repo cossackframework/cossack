@@ -389,7 +389,7 @@ describe('vite-security-plugin', () => {
       expect(isClientSafeMethod([], 'onNavigateComplete', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'escapeHtml', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'loadingTemplate', BUILTIN_METHODS)).toBe(true);
-      for (const name of ['clientInit', 'getError', 'hasError', 'validateProperty', 'validateAll', 'clearErrors', 'startViewTransition']) {
+      for (const name of ['clientInit', 'startViewTransition']) {
         expect(isClientSafeMethod([], name, BUILTIN_METHODS)).toBe(true);
       }
     });

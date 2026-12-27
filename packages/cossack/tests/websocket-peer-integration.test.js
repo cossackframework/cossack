@@ -242,7 +242,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
     [value=>value.status='admin',{status:'Unexpected value.'}],
     [value=>value.note=null,{note:'Expected a string.'}],
     [value=>delete value.nullable,{nullable:'Expected a string.'}],
-    [value=>value.nested.tags=['invalid'],{nested:{tags:{0:'Unexpected value.'}}}],
+    [value=>value.nested.tags=['invalid'],{'nested.tags.0':'Unexpected value.'}],
     [value=>value.canEdit=true,{canEdit:'Unknown field.'}],
     [value=>value.count='13',{_:'Disallowed count.'}],
   ]){

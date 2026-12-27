@@ -11,14 +11,14 @@ import { linkRepositoryModules } from './fixtures/linked-app.js';
 const repository=fileURLToPath(new URL('../../../',import.meta.url));
 const execute=promisify(execFile);
 const coverage={
- 'reactive-field-validation':['storeRules','validateValue','ValidationRule'],
+ 'schema-validation':['input','validate','InputOf'],
  'server-action-access-policy':['getAuthorizationFailure','ActionValidationError','ClientVisibleError'],
  'reactive-state-and-stores':['State','Store','ClientState','ClientStore','createStore','connectStore'],
  'scoped-services-and-injection':['Service','Inject','ServiceScope'],
  'optimistic-edits-and-uncertain-rpc':['Optimistic','optimistic','isUncertainRpcError'],
  'rpc-streams-and-transport-policy':['rpc$','evaluateTransportCapability'],
  'realtime-layouts-and-components':['Component','isRealtimeComponent','realtimeComponentId','scope: perUser'],
- 'accessible-form-controller':['createFormController','createFormBindings'],
+ 'form-state-and-fields':['createForm','FormState'],
  'authorized-object-storage':['Storage','StorageProvider','validateStorageKey'],
  'image-rendering-diagnostics':['Image','imageDiagnostics'],
  'local-workflow-lifecycle':['defineWorkflow','createLocalWorkflowProvider','createWorkflowClient'],

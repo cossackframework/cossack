@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTurnstileVerifier, TurnstileConfigurationError } from '../src/turnstile';
-import { validateObject } from '@cossackframework/core';
+import { input, validate } from '@cossackframework/core/input';
 const options = { secret: 'PRIVATE_SECRET', expectedHostname: 'forms.example.test', expectedAction: 'submit' };
 const ok = () => Response.json({ success: true, hostname: options.expectedHostname, action: options.expectedAction });
 const fetcher = (fn: (...args: any[]) => any) => vi.fn(fn) as unknown as typeof fetch;
@@ -96,7 +96,7 @@ it('composes server field validation and Siteverify before the protected mutatio
   const request = fetcher(() => Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] }));
   const verifier = createTurnstileVerifier({ ...options, fetch: request });
   async function submit(message: string, token: unknown) {
-    const checked = await validateObject({ message }, { message: { required: true, maxLength: 30 } });
+    const checked = await validate(input.object({ message: input.string({ required: true, maxLength: 30 }) }), { message });
     if (!checked.valid) return;
     const verified = await verifier.verify({ token });
     if (!verified.success) return;

@@ -9,16 +9,15 @@ export async function writeTurnstileAcceptance(root) {
   const write = async (file, source) => { const target = path.join(root, file); await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, source); };
   await write('src/TurnstileAudit.ts', `export const audit={mutations:0,requests:0,used:new Set<string>()};`);
   await write('src/pages/api/turnstile-audit.ts', `import {audit} from '../../TurnstileAudit';export const GET=(c:any)=>c.json({mutations:audit.mutations,requests:audit.requests});`);
-  await write('src/pages/contact/index.ts', `import {Cossack,Page,Client,ClientState,State,Server,ActionValidationError,createFormController,createFormBindings} from '@cossackframework/core';
+  await write('src/pages/contact/index.ts', `import {Cossack,Page,Client,ClientState,State,Server,ActionValidationError,createForm} from '@cossackframework/core';
 import {html,component} from '@cossackframework/renderer';import {Turnstile} from '@cossackframework/ui';
 import {createTurnstileVerifier} from '@cossackframework/auth/turnstile';import {config} from '@cossackframework/framework/config';
 import {contactInput} from '../../turnstile-input';import {audit} from '../../TurnstileAudit';
 @Page({transport:'http'})export default class ContactPage extends Cossack {
-  form=createFormController(contactInput,{message:'Hello',token:''});bindings=createFormBindings(this.form,{id:'contact-form'});unsubscribe?:()=>void;
+  form=createForm(this,contactInput,{id:'contact-form',values:{message:'Hello',token:''},action:this.send});
   @State() siteKey='';@ClientState() resetKey=0;@ClientState() outcome='';@ClientState() visible=true;
   @Server() async init(){this.siteKey=config<string>('turnstile.siteKey');}
-  @Client() onMount(){this.unsubscribe=this.form.subscribe(()=>{void this.requestUpdate();});(window as any).__turnstileFixture=this;}
-  onCleanup(){this.unsubscribe?.();this.bindings.dispose();}
+  @Client() onMount(){(window as any).__turnstileFixture=this;}
   @Server({input:contactInput})async send(data:{message:string;token:string}){
     const verifier=createTurnstileVerifier({secret:config<string>('turnstile.secret'),expectedHostname:config<string>('turnstile.hostname'),expectedAction:'contact',fetch:async(_url,options)=>{
       const marker='${TURNSTILE_PROVIDER_SENTINEL}';void marker;
@@ -33,13 +32,13 @@ import {contactInput} from '../../turnstile-input';import {audit} from '../../Tu
     if(!result.success)throw new ActionValidationError({token:'Fresh verification required.'});
     audit.mutations++;return{accepted:true};
   }
-  @Client() result(value:{status:string}){this.outcome=value.status;this.resetKey++;}
+  @Client() async submit(event:Event){event.preventDefault();this.outcome=(await this.form.submit()).status;this.form.setValue('token','');this.resetKey++;}
   @Client() hide(){this.visible=false;}
   @Client() show(){this.visible=true;}
-  render(){const message=this.bindings.field('message');return html\`<main><h1>Contact</h1><form ...=\${this.bindings.form(data=>this.send(data),{onResult:value=>this.result(value)})}>
+  render(){const message=this.form.field('message');return html\`<main><h1>Contact</h1><form ...=\${this.form.attributes} @submit=\${event=>this.submit(event)}>
     <label ...=\${message.label}>Message</label><input ...=\${message.input}>
-    \${this.visible?component(Turnstile,{id:'contact-verification',siteKey:this.siteKey,action:'contact',resetKey:this.resetKey,onTokenChange:token=>this.form.setFieldValue('token',token),onError:error=>{(window as any).__turnstileError=error.code;}}):''}
-    <p id="verification-error" role="alert">\${this.form.fieldError('token')??''}</p><button type="submit">Send</button><output id="outcome">\${this.outcome}</output></form>
+    \${this.visible?component(Turnstile,{id:'contact-verification',siteKey:this.siteKey,action:'contact',resetKey:this.resetKey,onTokenChange:token=>this.form.setValue('token',token),onError:error=>{(window as any).__turnstileError=error.code;}}):''}
+    <p id="verification-error" role="alert">\${this.form.field('token').error??''}</p><button type="submit">Send</button><output id="outcome">\${this.outcome}</output></form>
     <button id="hide-widget" @click=\${()=>this.hide()}>Hide verification</button><button id="show-widget" @click=\${()=>this.show()}>Show verification</button></main>\`;}
 }`);
   await write('turnstile-types.ts', `import {Turnstile,type TurnstileProps,type TurnstileClient} from '@cossackframework/ui';import {createTurnstileVerifier,type TurnstileVerification} from '@cossackframework/auth/turnstile';
@@ -85,7 +84,7 @@ export async function checkTurnstileAcceptance(browser, origin) {
     await page.getByRole('button',{name:'Retry verification'}).click();await waitWidgets(8);
     await emit(7,'success','valid-second');await page.getByRole('button',{name:'Send',exact:true}).click();await waitWidgets(9);expect(await audit()).toEqual({mutations:2,requests:5});
     await page.locator('#hide-widget').click();await browserExpect(field).toHaveCount(0);expect(await page.evaluate(()=>window.__turnstileMock.widgets[8].removed)).toBe(true);
-    await emit(8,'success','valid-after-disposal');expect(await page.evaluate(()=>window.__turnstileFixture.form.getFieldValue('token'))).toBe('');
+    await emit(8,'success','valid-after-disposal');expect(await page.evaluate(()=>window.__turnstileFixture.form.values.token)).toBe('');
     await page.locator('#show-widget').click();await waitWidgets(10);await browserExpect(field).toHaveValue('');expect(loads).toBe(2);expect(errors).toEqual([]);
   } finally { await page.close(); }
 }

@@ -41,13 +41,13 @@ export function browserless(origin, routeIds, diagnostics = () => '', options = 
     if (response.status !== 200) throw new Error(`${pathname} answered ${response.status}: ${visible(html).slice(0, 2000)}\n${diagnostics().slice(-6000)}`);
     return visible(html);
   };
-  const action = async (file, name, payload, { state = {}, params = {}, page } = {}) => {
+  const action = async (file, name, payload, { state = {}, params = {}, page, refusal = /^auth\//.test(file) } = {}) => {
     const componentRouteId = routeIds[`/src/pages/${file}`];
     if (!componentRouteId) throw new Error(`No route ID for ${file}`);
     const response = await request('/crpc', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ componentRouteId, action: name, payload, state, pageParams: params, ...(page ? { pageRouteId: routeIds[`/src/pages/${page}`] } : {}) }) });
     const body = await response.json();
-    if (response.status !== 200) throw new Error(`${file} ${name} answered ${response.status}: ${JSON.stringify(body)}\n${diagnostics().slice(-6000)}`);
+    if (response.status !== 200 && !(refusal && response.status === 400)) throw new Error(`${file} ${name} answered ${response.status}: ${JSON.stringify(body)}\n${diagnostics().slice(-6000)}`);
     return body;
   };
   return { request, post, page, action, jar };

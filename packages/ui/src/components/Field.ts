@@ -11,13 +11,17 @@ export type FieldControlAttributes = Readonly<{
 }>;
 /** With `field`, also the name, the value and the listeners. */
 export type FieldAttributes = FieldControlAttributes & Partial<Omit<FormField['input'], keyof FieldControlAttributes>>;
-export type FieldProps = GlobalAttributes<HTMLDivElement> & {
+export type FieldProps = GlobalAttributes<HTMLDivElement> & ({
+    /** Unique ID of the control. */
+    for: string;
+    field?: undefined;
+} | {
+    /** A field of `createForm()`. It gives the ID, the value and the error. */
+    field: Pick<FormField, 'id' | 'error' | 'input'>;
+    for?: string;
+}) & {
     /** Visible label. */
     label: string;
-    /** Unique ID of the control. Needed without `field`. */
-    for?: string;
-    /** A field of `createForm()`. It gives the ID, the value and the error. */
-    field?: Pick<FormField, 'id' | 'error' | 'input'>;
     hint?: string;
     error?: string;
     required?: boolean;
