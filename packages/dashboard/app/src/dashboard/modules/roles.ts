@@ -1,5 +1,5 @@
 import type { DashboardModule } from '../types';
-import { ShieldKeyholeIcon as iconSvg } from '@cossackframework/solar-icons/shield-keyhole/line';
+import { ShieldKeyholeIconLine as iconSvg } from '@cossackframework/solar-icons/shield-keyhole';
 
 const icon = { line: iconSvg };
 

@@ -4,7 +4,7 @@ import tenants, { myTenants } from './modules/tenants';
 import { dashboardModules } from './registry';
 import type { PublicUser } from '../auth';
 import type { DashboardModule, DashboardNotice, DashboardStatus } from './types';
-import { DatabaseIcon } from '@cossackframework/solar-icons/database/line';
+import { DatabaseIconLine } from '@cossackframework/solar-icons/database';
 import { holds, PERMISSIONS, permissionLabel } from '../lib/permissions';
 import { permissionsOf } from '../services/rbac';
 import { resourceLinks, resourcePermissions } from '../services/resources';
@@ -21,7 +21,7 @@ export async function navigation(c: Context): Promise<DashboardModule[]> {
     const modules = !tenantsEnabled || currentTenant(c) ? dashboardModules
         : [...dashboardModules, user?.networkAdmin ? tenants : myTenants];
     const resources = resourceLinks(user).map((link): DashboardModule => ({
-        id: `resource-${link.name}`, label: link.label, href: `/dashboard/${link.name}`, icon: link.icon ?? { line: DatabaseIcon }, authorization: 'authenticated', activeFor: `/dashboard/${link.name}`,
+        id: `resource-${link.name}`, label: link.label, href: `/dashboard/${link.name}`, icon: link.icon ?? { line: DatabaseIconLine }, authorization: 'authenticated', activeFor: `/dashboard/${link.name}`,
     }));
     const account = modules.findIndex(module => module.placement === 'account');
     return [...modules.slice(0, account < 0 ? undefined : account), ...resources, ...(account < 0 ? [] : modules.slice(account))].filter(module => {

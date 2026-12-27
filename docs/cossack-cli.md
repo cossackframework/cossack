@@ -252,7 +252,7 @@ cossack add dashboard --features users,sessions
 Put your own screens in `src/pages/dashboard/`. The dashboard layout wraps them, but you must guard them yourself. List their links in `src/dashboard.config.ts`:
 
 ```ts
-import { ChartIcon } from '@cossackframework/solar-icons/chart/line';
+import { ChartIconLine } from '@cossackframework/solar-icons/chart';
 
 export const dashboard: DashboardConfig = {
   modules: ['users', 'sessions', 'settings', 'roles'],

@@ -1,5 +1,5 @@
 import type { DashboardModule } from '../types';
-import { Buildings2Icon as iconSvg } from '@cossackframework/solar-icons/buildings-2/line';
+import { Buildings2IconLine as iconSvg } from '@cossackframework/solar-icons/buildings-2';
 
 const icon = { line: iconSvg };
 

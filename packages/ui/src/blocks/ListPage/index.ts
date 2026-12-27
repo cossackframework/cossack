@@ -2,7 +2,7 @@
 The filters are a GET form, so the address keeps them. */
 import { component, html, ifDefined, type TemplateResult } from '@cossackframework/renderer';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
-import { MagnifierIcon } from '@cossackframework/solar-icons/magnifier/line';
+import { MagnifierIconLine } from '@cossackframework/solar-icons/magnifier';
 import { Badge } from '../../components/Badge.js';
 import { Button } from '../../components/Button.js';
 import { Card, CardBody } from '../../components/Card.js';
@@ -100,7 +100,7 @@ export interface ListTableOptions<T> {
     rowAttribute?: string;
 }
 
-const SEARCH_ICON: IconEntry = { line: MagnifierIcon };
+const SEARCH_ICON: IconEntry = { line: MagnifierIconLine };
 
 const TH = 'px-3 py-2 font-medium';
 const TD = 'px-3 py-2';

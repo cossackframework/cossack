@@ -163,8 +163,8 @@ html`<${Icon} entry=${ArrowRightIcon} variant="duotone" size=${20} />`;
 ```
 
 `variant` is `line`, `bold`, `duotone`, `broken`, `outline` or `line-duotone`. A
-missing style falls back to `line`. For a smaller bundle, import one style:
-`@cossackframework/solar-icons/arrow-right/bold`.
+missing style falls back to `line`. For a smaller bundle, import one style by its
+name: `ArrowRightIconBold` from `@cossackframework/solar-icons/arrow-right`.
 
 If data chooses the icon, keep a map of the icons that you use. Do not import the
 full set, which is about 9 MB.

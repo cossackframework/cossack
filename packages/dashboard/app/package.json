@@ -29,7 +29,7 @@
     "cossack": "workspace:*",
     "hono": "^5.0.5",
     "@cossackframework/ui": "workspace:*",
-    "@cossackframework/solar-icons": "0.8.0",
+    "@cossackframework/solar-icons": "0.9.0",
     "@cossackframework/database": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "@cossackframework/auth": "workspace:*",

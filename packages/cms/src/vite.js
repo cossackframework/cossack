@@ -20,20 +20,12 @@ function icons() {
         .then(result => /** @type {IconModule} */ (result.module));
 }
 
-/** @type {Promise<Readonly<Record<string, Partial<Record<IconStyleName, string>>>>> | undefined} */
-/** Load only this icon's file, because the package's registry imports 8,700 modules. */
+/** Read the text of one style, because a server that runs for long would keep every imported icon module. */
 async function artwork(name, style) {
-    const file = new URL(`${name}/${style}.js`, artworkRoot());
-    const literal = /=\s*("(?:[^"\\]|\\.)*")\s*;/.exec(await readFile(file, 'utf8').catch(() => ''))?.[1];
-    if (literal) {
-        try { return JSON.parse(literal); } catch { }
-    }
-    try {
-        const markup = Object.values(await import(`@cossackframework/solar-icons/${name}/${style}`))[0];
-        return typeof markup === 'string' ? markup : undefined;
-    } catch {
-        return undefined;
-    }
+    const suffix = style.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join('');
+    const source = await readFile(new URL(`${name}.js`, artworkRoot()), 'utf8').catch(() => '');
+    const literal = new RegExp(`^export const \\w+Icon${suffix} = ("(?:[^"\\\\]|\\\\.)*");$`, 'm').exec(source)?.[1];
+    return literal ? JSON.parse(literal) : undefined;
 }
 
 let root;
