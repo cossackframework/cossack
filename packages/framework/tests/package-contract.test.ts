@@ -249,6 +249,7 @@ describe('external application SSR contract', () => {
           '@cossackframework/ui',
           '@cossackframework/solar-icons',
           '@cossackframework/core',
+          '@cossackframework/renderer',
         ],
       },
       environments: {
@@ -259,6 +260,7 @@ describe('external application SSR contract', () => {
               '@cossackframework/ui',
               '@cossackframework/solar-icons',
               '@cossackframework/core',
+              '@cossackframework/renderer',
             ],
           },
         },
@@ -285,6 +287,7 @@ describe('external application SSR contract', () => {
       '@cossackframework/ui',
       '@cossackframework/solar-icons',
       '@cossackframework/core',
+      '@cossackframework/renderer',
     ]);
   });
 

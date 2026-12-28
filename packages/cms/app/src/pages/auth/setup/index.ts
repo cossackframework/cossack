@@ -134,10 +134,10 @@ export default class SetupPage extends Cossack {
             ${options.hint ? html`<p class="text-xs text-muted-foreground">${options.hint}</p>` : null}
         </div>`;
         if (this.done) return html`<div class="space-y-4 text-center">
-            <h3 class="text-xl font-semibold text-foreground">${__('Your site is set up')}</h3>
+            <h1 class="text-xl font-semibold text-foreground">${__('Your site is set up')}</h1>
             <a class="text-primary font-medium hover:underline" href="/auth/login">${__('Sign in')}</a>
         </div>`;
-        if (this.members) return html`${this.imported ? html`<div class="mb-4">${component(Alert, { variant: 'success' }, this.imported)}</div>` : null}<h3 class="mb-2 text-xl font-semibold text-foreground">${__('Take over this site')}</h3>
+        if (this.members) return html`${this.imported ? html`<div class="mb-4">${component(Alert, { variant: 'success' }, this.imported)}</div>` : null}<h1 class="mb-2 text-xl font-semibold text-foreground">${__('Take over this site')}</h1>
             <p class="mb-6 text-sm text-muted-foreground">${this.siteTitle ? `${this.siteTitle}: ` : ''}${__('this database comes from another install, with')} ${this.members} ${this.members === 1 ? __('member') : __('members')}.
                 ${__('Sign in as one of its administrators: that account gets this password and runs this install. The site\'s own accounts keep their passwords; members who signed in with a network account get accounts without one, and set it with Forgot password, or you set it under Users.')}</p>
             <form method="post" class="space-y-4">
@@ -147,7 +147,7 @@ export default class SetupPage extends Cossack {
                 ${field('password', __('New password'), 'password', 'new-password', { minlength: 8, hint: __('At least 8 characters.') })}
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground border-none cursor-pointer">${__('Take over the site')}</button>
             </form>`;
-        return html`<h3 class="mb-2 text-xl font-semibold text-foreground">${__('Set up your site')}</h3>
+        return html`<h1 class="mb-2 text-xl font-semibold text-foreground">${__('Set up your site')}</h1>
             <p class="mb-6 text-sm text-muted-foreground">${__('This creates the database tables and your administrator account.')}</p>
             <form method="post" class="space-y-4">
                 ${this.error ? component(Alert, { variant: 'destructive' }, this.error) : null}

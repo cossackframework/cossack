@@ -244,6 +244,9 @@ New: [`cossack check`, `explain`, `call` and `logs`](./cossack-cli.md#cossack-ch
 
 #### Other changes
 
+- Pages now have `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options` and `Referrer-Policy`. If another site shows your pages in a frame, see [Security headers](./deployment.md#security-headers-and-limits).
+- Node: the server now compresses its answers. If your proxy compresses, pass `compress: false` to [`nodeApplication()`](./adapters.md#nodejs).
+- Node: for `pnpm dev --port 4000`, copy `scripts/dev.js` from a new project. Before, only the `PORT` variable worked.
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.
 - The page state is now in `<script type="application/json" id="cossack-state">`. Code that read `window.__INITIAL_STATE__ = ` from the HTML must read this element. In the browser, `window.__INITIAL_STATE__` exists after the client starts.
 - `cossack:ready` and `window.__cossackReady` now come when every component on the page is interactive, so later than before. The options of a closed `Command` are not in the HTML.

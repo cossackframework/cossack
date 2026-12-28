@@ -1,4 +1,4 @@
-import { Cossack, Page, State, Server, Client } from '@cossackframework/core';
+import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { AlertDialog } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -23,6 +23,10 @@ export default class RolesPage extends Cossack {
     @State() error = '';
     @State() message = '';
     @State() pendingDelete: RoleDetail | null = null;
+
+    head(): HeadValue {
+        return { title: __('Roles') };
+    }
 
     @Server()
     async init() {

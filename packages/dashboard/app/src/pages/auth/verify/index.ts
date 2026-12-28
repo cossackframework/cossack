@@ -1,4 +1,4 @@
-import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -12,6 +12,10 @@ export default class VerifyPage extends Cossack {
     @State() failed = false;
     @State() pending = false;
     @State() email = '';
+
+    head(): HeadValue {
+        return { title: __('Confirm your email') };
+    }
 
     async init() {
         this.token = (this.c.req.query('token') ?? '').trim();
@@ -38,7 +42,7 @@ export default class VerifyPage extends Cossack {
 
     render() {
         return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Confirm your email')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Confirm your email')}</h1>
             ${this.pending ? component(Alert, {}, __('Your email address is confirmed. An administrator approves new accounts on this site; we will email you when yours is ready.'))
             : this.failed ? component(Alert, { variant: 'destructive' }, __('This confirmation link is not valid any more. Register again to get a new one.')) : html`
                 <form class="space-y-4" @submit=${(event: Event) => this.submit(event)}>

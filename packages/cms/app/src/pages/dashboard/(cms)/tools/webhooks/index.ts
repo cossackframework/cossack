@@ -151,7 +151,7 @@ export default class WebhooksPage extends Cossack {
                                 ${delivery.status !== 'pending' ? html`<button type="button" class="text-xs text-primary hover:underline bg-transparent border-none p-0 cursor-pointer" @click=${() => this.redeliver(delivery.id)}>${__('Send again')}</button>` : null}</span>
                         </li>`)}</ul>` : html`<p class="px-4 py-6 text-sm text-muted-foreground">${__('No deliveries yet.')}</p>`)}`) : null}
                 </div>
-                <aside class="space-y-4">
+                <aside aria-label=${__('Details')} class="space-y-4">
                     ${component(Card, {}, component(CardBody, { class: 'space-y-3' }, html`<h2 class="text-base font-semibold text-foreground">${__('Webhooks')}</h2>
                         ${this.hooks.length ? html`<ul class="space-y-2">${this.hooks.map(entry => html`<li><a href=${`/dashboard/tools/webhooks?id=${entry.id}`}
                             class=${`block rounded-md border px-3 py-2 no-underline ${entry.id === this.selected ? 'border-primary' : 'border-border hover:bg-muted'}`}>

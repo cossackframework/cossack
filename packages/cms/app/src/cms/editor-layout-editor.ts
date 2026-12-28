@@ -201,7 +201,7 @@ export class EditorLayoutEditor extends Cossack<EditorLayoutEditorProps> {
         };
         return html`<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="space-y-6">${this.layoutCard()}</div>
-            <aside class="space-y-6">
+            <aside aria-label=${__('Details')} class="space-y-6">
                 ${component(Card, {}, html`
                     ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Meta boxes')}</h2>
                         <p class="text-sm text-muted-foreground">${__('What the editor can show, and where each meta box sits. One the layout does not place follows at the end of the first tab or the sidebar.')}</p>`)}

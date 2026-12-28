@@ -98,7 +98,7 @@ export default class UpdatesPage extends Cossack {
                         <pre class="rounded-md bg-muted px-3 py-2 text-xs"><code>pnpm cossack upgrade</code></pre>
                         <p class="text-muted-foreground">${__('To update from this page, give the site an update hook: CMS_UPDATE_HOOK_URL and CMS_UPDATE_HOOK_TOKEN in its environment. See docs/cms/updates.md.')}</p>`)}`) : null}
                 </div>
-                <aside class="space-y-4">
+                <aside aria-label=${__('Details')} class="space-y-4">
                     ${component(Card, {}, component(CardBody, { class: 'space-y-3' }, html`<h2 class="text-base font-semibold text-foreground">${__('How it works')}</h2>
                         <p class="text-xs text-muted-foreground">${__('Once a day the site asks the update server which version is the latest. It sends its own version and channel, and nothing about the site.')}</p>
                         <p class="text-xs text-muted-foreground">${__('The CMS is a package of the project. An update changes the project\'s dependencies, so it goes through the project\'s own pipeline, never around it.')}</p>`))}

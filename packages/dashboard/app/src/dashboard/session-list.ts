@@ -67,7 +67,7 @@ export function sessionTable(sessions: readonly SessionInfo[], options: { id: st
         `;
     };
     return html`
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full" id=${options.id}>
                 <thead>
                     <tr class="text-left text-xs uppercase tracking-wide text-muted-foreground">

@@ -10,14 +10,24 @@ const require = createRequire(import.meta.url);
 const NAME = '@cossackframework/scaffold';
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
 
-export async function resolveRegistryVersion(name, tag) {
+async function registryView(spec, field) {
   try {
-    const { stdout } = await execPackageManager('pnpm', ['view', `${name}@${tag}`, 'version', '--json'],
+    const { stdout } = await execPackageManager('pnpm', ['view', spec, field, '--json'],
       { timeout: 30_000, maxBuffer: 256 * 1024 });
-    const parsed = JSON.parse(stdout);
-    const version = Array.isArray(parsed) ? parsed.at(-1) : parsed;
-    return typeof version === 'string' && VERSION.test(version) ? version : null;
+    return JSON.parse(stdout);
   } catch { return null; }
+}
+
+export async function resolveRegistryVersion(name, tag) {
+  const found = await registryView(`${name}@${tag}`, 'version');
+  const version = Array.isArray(found) ? found.at(-1) : found;
+  return typeof version === 'string' && VERSION.test(version) ? version : null;
+}
+
+/** The newest version of a package that has its own releases, so it does not have this tag or version. */
+export async function resolveOwnRelease(name, tag) {
+  const tags = await registryView(name, 'dist-tags');
+  return tags && typeof tags === 'object' && !Object.hasOwn(tags, tag) && VERSION.test(tags.latest ?? '') ? tags.latest : null;
 }
 
 export async function resolveUpgradeVersion(tag) {

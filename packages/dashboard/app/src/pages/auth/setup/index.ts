@@ -36,12 +36,12 @@ export default class SetupPage extends Cossack {
 
     render() {
         if (this.done) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Set up your site')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Set up your site')}</h1>
             ${component(Alert, {}, __('This site is already set up.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Sign in')}</a></p>
         `;
         return html`
-            <h3 class="mb-2 text-xl font-semibold text-foreground">${__('Set up your site')}</h3>
+            <h1 class="mb-2 text-xl font-semibold text-foreground">${__('Set up your site')}</h1>
             <p class="mb-6 text-sm text-muted-foreground">${__('Create the first account. It administers the site.')}</p>
             <form ...=${this.form.attributes} class="space-y-4">
                 ${component(Field, { label: __('Setup code'), field: this.form.field('code'), hint: __('The value of SETUP_CODE in the environment.'),

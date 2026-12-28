@@ -87,15 +87,15 @@ export default class RegisterSitePage extends Cossack {
 
     render() {
         if (this.closed) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Register a site')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Register a site')}</h1>
             ${component(Alert, {}, __('Site registration is closed on this network.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Sign in')}</a></p>`;
         if (this.sent) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Check your email')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Check your email')}</h1>
             ${component(Alert, {}, __('We sent you a link to confirm your email address. Open it to create your site; it works for two days.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Back to sign in')}</a></p>`;
         return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Register a site')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Register a site')}</h1>
             <form ...=${this.form.attributes} class="space-y-4" data-register-site>
                 ${component(Field, { label: __('Site name'), field: this.form.field('siteName'),
                     control: attributes => component(Input, { ...attributes, type: 'text', required: true, maxlength: 120 }) })}

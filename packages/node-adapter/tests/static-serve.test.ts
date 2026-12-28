@@ -66,12 +66,12 @@ describe('serveStatic', () => {
 
         const javascript = await app.request('/assets/entry.abc12345.js');
         expect(javascript.status).toBe(200);
-        expect(javascript.headers.get('content-type')).toBe('application/javascript');
+        expect(javascript.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
         expect(javascript.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
 
         const stylesheet = await app.request('/assets/style.abc12345.css');
         expect(stylesheet.status).toBe(200);
-        expect(stylesheet.headers.get('content-type')).toBe('text/css');
+        expect(stylesheet.headers.get('content-type')).toBe('text/css; charset=utf-8');
 
         const publicFile = await app.request('/logo.svg');
         expect(publicFile.status).toBe(200);

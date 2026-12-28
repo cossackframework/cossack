@@ -233,8 +233,8 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       include.push(...served.client.filter(name => !include.includes(name)));
       const serverInclude = [...ssrOptimizedDependencies(), ...served.server];
       const inlined = ['@cossackframework/framework', '@cossackframework/ui', '@cossackframework/solar-icons', ...mounted.map(entry => entry.name)];
-      // Browser and server must read the same `import.meta.env.DEV`, or hydration fails.
-      if (env.command === 'serve') inlined.push('@cossackframework/core');
+      // Browser and server must read the same `import.meta.env.DEV`, or hydration fails. Core and the pages must share one renderer.
+      if (env.command === 'serve') inlined.push('@cossackframework/core', '@cossackframework/renderer');
       const linkedRoots = mounted.filter(entry => entry.linked).map(entry => entry.directory);
       const client = [...include, ...(userConfig.environments?.client?.optimizeDeps?.include ?? []), ...(userConfig.optimizeDeps?.include ?? [])];
       const ssr = [...serverInclude, ...(userConfig.environments?.ssr?.optimizeDeps?.include ?? []), ...(userConfig.ssr?.optimizeDeps?.include ?? [])];

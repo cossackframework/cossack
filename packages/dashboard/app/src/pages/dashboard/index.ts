@@ -1,4 +1,4 @@
-import { Cossack, Page, Server, State } from '@cossackframework/core';
+import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { Card, CardBody, Avatar } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { resourceCounts } from '#app/services/resources';
@@ -15,6 +15,10 @@ export default class DashboardPage extends Cossack {
     @State() userEmail = '';
     @State() userAvatar: string | null = null;
     @State() stats: DashboardStat[] = [];
+
+    head(): HeadValue {
+        return { title: __('Dashboard') };
+    }
 
     @Server()
     async init() {

@@ -787,7 +787,7 @@ it('serves hashed build output before the framework and public files behind poli
   try {
     const client = await request(`/${clientFile}`);
     expect(client.status).toBe(200);
-    expect(client.headers.get('content-type')).toBe('application/javascript');
+    expect(client.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
     expect(client.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     expect(client.headers.get('x-node-pipeline')).toBeNull();
     const clientBody = await client.text();

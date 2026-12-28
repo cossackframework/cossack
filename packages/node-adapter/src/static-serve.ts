@@ -174,6 +174,7 @@ export function serveStatic(options: StaticServeOptions) {
             }
 
             headers.set('Content-Type', getContentType(filePath));
+            headers.set('X-Content-Type-Options', 'nosniff');
             const start = range?.start ?? 0, end = range?.end ?? stats.size - 1;
             const status = range ? 206 : 200;
             if (range) headers.set('Content-Range', `bytes ${start}-${end}/${stats.size}`);
@@ -202,17 +203,19 @@ export function createStaticAssets(options: StaticServeOptions): { fetch(request
 function getContentType(filePath: string): string {
     const ext = path.extname(filePath).toLowerCase();
     const contentTypes: Record<string, string> = {
-        '.html': 'text/html',
-        '.css': 'text/css',
-        '.js': 'application/javascript',
-        '.mjs': 'application/javascript',
-        '.cjs': 'application/javascript',
+        '.html': 'text/html; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.js': 'text/javascript; charset=utf-8',
+        '.mjs': 'text/javascript; charset=utf-8',
+        '.cjs': 'text/javascript; charset=utf-8',
         '.json': 'application/json',
         '.map': 'application/json',
         '.webmanifest': 'application/manifest+json',
         '.xml': 'application/xml',
-        '.txt': 'text/plain',
+        '.txt': 'text/plain; charset=utf-8',
         '.png': 'image/png',
+        '.webp': 'image/webp',
+        '.avif': 'image/avif',
         '.jpg': 'image/jpeg',
         '.jpeg': 'image/jpeg',
         '.gif': 'image/gif',
@@ -221,6 +224,13 @@ function getContentType(filePath: string): string {
         '.woff': 'font/woff',
         '.woff2': 'font/woff2',
         '.ttf': 'font/ttf',
+        '.otf': 'font/otf',
+        '.wasm': 'application/wasm',
+        '.mp3': 'audio/mpeg',
+        '.mp4': 'video/mp4',
+        '.webm': 'video/webm',
+        '.csv': 'text/csv; charset=utf-8',
+        '.md': 'text/markdown; charset=utf-8',
         '.eot': 'application/vnd.ms-fontobject',
         '.pdf': 'application/pdf',
         '.zip': 'application/zip',

@@ -1,4 +1,4 @@
-import { Cossack, Page, State, Server, Client } from '@cossackframework/core';
+import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Alert, Button, Field, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -12,6 +12,10 @@ export default class TwoFactorPage extends Cossack {
     @State() error = '';
     @State() recovery = false;
     @State() returnTo = '';
+
+    head(): HeadValue {
+        return { title: __('Two-step sign-in') };
+    }
 
     async init() {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
@@ -44,7 +48,7 @@ export default class TwoFactorPage extends Cossack {
 
     render() {
         return html`
-            <h3 class="mb-2 text-xl font-semibold text-foreground">${__('Two-step sign-in')}</h3>
+            <h1 class="mb-2 text-xl font-semibold text-foreground">${__('Two-step sign-in')}</h1>
             <p id="two-factor-hint" class="mb-6 text-sm text-muted-foreground">${this.recovery ? __('Enter one of your recovery codes. Each works once.') : __('Enter the 6-digit code from your authenticator app.')}</p>
             <form class="space-y-4" @submit=${(event: Event) => this.submit(event)}>
                 ${component(Field, { label: this.recovery ? __('Recovery code') : __('Code'), for: 'two-factor-code',

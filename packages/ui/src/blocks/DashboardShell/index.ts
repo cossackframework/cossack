@@ -159,7 +159,7 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                 ${component(Sidebar, {
                     id: 'dashboard-navigation', label: labels.navigation, expandLabel: labels.expand, collapseLabel: labels.collapse,
                     title: brand.name,
-                    brand: html`<a href=${home} class="flex items-center gap-2 no-underline" aria-label=${labels.viewSite} title=${labels.viewSite}>
+                    brand: html`<a href=${home} class="flex items-center gap-2 no-underline" aria-label=${`${brand.name}: ${labels.viewSite}`} title=${labels.viewSite}>
                         ${brand.logoOnly
                             ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
                             : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}
@@ -174,7 +174,7 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                     footer: html`
                         ${props.sidebarFooter ? html`<div data-sidebar-footer>${props.sidebarFooter}</div>` : null}
                         ${props.onThemeToggle ? html`<div class="flex items-center gap-1">
-                            <button type="button" @click=${() => props.onThemeToggle?.()} title=${labels.toggleTheme} aria-label=${labels.toggleTheme}
+                            <button type="button" @click=${() => props.onThemeToggle?.()} title=${labels.toggleTheme}
                                 class="flex-1 flex items-center justify-center gap-2 px-2 py-1.5 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer border-none bg-transparent group-[.is-collapsed]:px-0">
                                 <span class=${`${themeIcon} inline-flex dark:hidden`}>${component(Icon, { entry: icons.light, size: 16 })}</span>
                                 <span class=${`${themeIcon} hidden dark:inline-flex`}>${component(Icon, { entry: icons.dark, size: 16 })}</span>
@@ -219,7 +219,7 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                             class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-foreground hover:bg-muted">
                             ${component(Icon, { entry: HamburgerMenuIcon, size: 20 })}
                         </button>
-                        <a href=${home} class="flex min-w-0 items-center gap-2 no-underline" aria-label=${labels.viewSite}>
+                        <a href=${home} class="flex min-w-0 items-center gap-2 no-underline" aria-label=${`${brand.name}: ${labels.viewSite}`}>
                             ${brand.logoOnly
                                 ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
                                 : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}

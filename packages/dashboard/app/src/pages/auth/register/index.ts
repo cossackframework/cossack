@@ -1,4 +1,4 @@
-import { Cossack, ClientVisibleError, Page, State, Server, createForm, flash, isClientVisibleError } from '@cossackframework/core';
+import { Cossack, ClientVisibleError, Page, State, Server, createForm, flash, isClientVisibleError, type HeadValue } from '@cossackframework/core';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { authSessions, registerUser, registrationOpen } from '#app/auth';
@@ -17,6 +17,10 @@ export default class RegisterPage extends Cossack {
     @State() closed = false;
     @State() botKey: string | null = null;
     @State() returnTo = '';
+
+    head(): HeadValue {
+        return { title: __('Register') };
+    }
 
     async init() {
         this.closed = !(await registrationOpen());
@@ -51,17 +55,17 @@ export default class RegisterPage extends Cossack {
 
     render() {
         if (this.sent) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Check your email')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Check your email')}</h1>
             ${component(Alert, {}, __('We sent you a link to confirm your email address. Open it to finish creating your account; it works for two days.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Back to sign in')}</a></p>
         `;
         if (this.pending) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Thanks for registering')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Thanks for registering')}</h1>
             ${component(Alert, {}, __('An administrator approves new accounts on this site. We will email you when yours is ready.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Back to sign in')}</a></p>
         `;
         if (this.closed) return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Register')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Register')}</h1>
             ${component(Alert, {}, __('Registration is closed on this site.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground">
                 ${__('Already have an account?')}
@@ -69,7 +73,7 @@ export default class RegisterPage extends Cossack {
             </p>
         `;
         return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Register')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Register')}</h1>
             <form ...=${this.form.attributes} class="space-y-4">
                 ${component(Field, { label: __('Name'), field: this.form.field('name'),
                     control: attributes => component(Input, { ...attributes, type: 'text', autocomplete: 'name' }) })}

@@ -29,7 +29,7 @@ export async function cachedPage(
 
   const stored = await store?.match(key).catch(() => undefined);
   if (stored) {
-    c.header('Content-Type', stored.headers.get('Content-Type') ?? 'text/html');
+    c.header('Content-Type', stored.headers.get('Content-Type') ?? 'text/html; charset=utf-8');
     c.header('Cache-Control', navigation ? 'private, no-store' : shared);
     return c.body(stored.body as ReadableStream);
   }
@@ -41,7 +41,7 @@ export async function cachedPage(
   if (!navigation) response.headers.set('Cache-Control', shared);
   if (store && method === 'GET') {
     const copy = new Response(response.clone().body, { headers: {
-      'Content-Type': response.headers.get('Content-Type') ?? 'text/html', 'Cache-Control': `public, s-maxage=${seconds}` } });
+      'Content-Type': response.headers.get('Content-Type') ?? 'text/html; charset=utf-8', 'Cache-Control': `public, s-maxage=${seconds}` } });
     const saved = store.put(key, copy).catch(() => {});
     try { c.executionCtx.waitUntil(saved); } catch { await saved; }
   }

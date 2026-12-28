@@ -30,7 +30,7 @@ export default class NotFoundPage extends Cossack {
 
 A subdirectory can have its own `404` and `error` pages, such as `src/pages/docs/404/index.ts`. The nearest one is used. These pages use the App and the layouts of their directories, like any other page.
 
-Without these files, or if the `error` page itself fails, the server answers with a plain `404 Not Found` or `Internal Server Error`. In development, the fallback also shows the error code, the request ID and the route.
+Without these files, or if the `error` page itself fails, the server answers with a simple "Page not found" page or `Internal Server Error`. A client that does not ask for HTML gets the text `404 Not Found`. In development, the fallback also shows the error code, the request ID and the route.
 
 ## Answer with a status
 

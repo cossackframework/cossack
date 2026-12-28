@@ -147,7 +147,7 @@ export default class FieldGroupPage extends Cossack {
                         <p class="text-sm text-muted-foreground">${__('Field blocks between columns, tabs, headings and notes, as the box should show them. A repeater holds rows of fields. Conditional logic shows a field on the values of the others.')}</p>`)}
                     ${component(CardBody, {}, component(FieldGroupEditor, { id: 'group', blocks: this.blocks, options: this.options, scope, error: this.error, onChange: (blocks: EditorBlock[]) => this.changeBlocks(blocks) }))}
                 `)}
-                <aside class="space-y-6">
+                <aside aria-label=${__('Details')} class="space-y-6">
                     ${component(Card, {}, component(CardBody, { class: 'space-y-4' }, html`
                         <h2 class="text-base font-semibold text-foreground">${__('Settings')}</h2>
                         ${component(Field, { label: __('Title'), for: 'group-title', ...(this.fresh ? { hint: draft.title ? `${__('Stored as')} ${collectionName(draft.title).replaceAll('_', '-') || '…'}` : __('Such as Product details.') } : {}),

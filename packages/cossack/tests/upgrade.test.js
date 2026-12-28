@@ -26,10 +26,10 @@ vi.mock('../src/upgrade-scaffold.js', async (importOriginal) => {
   return { ...actual, loadUpgradeScaffold: tag => tag === releases.older?.version ? releases.older : actual.loadUpgradeScaffold(tag) };
 });
 
-const installs = vi.hoisted(() => ({ recorded: null }));
+const installs = vi.hoisted(() => ({ recorded: null, answer: null }));
 vi.mock('../src/package-manager.js', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, execPackageManager: (...args) => installs.recorded ? void installs.recorded.push(args.slice(0, 2)) : actual.execPackageManager(...args) };
+  return { ...actual, execPackageManager: async (...args) => installs.answer ? installs.answer(args[1]) : installs.recorded ? void installs.recorded.push(args.slice(0, 2)) : actual.execPackageManager(...args) };
 });
 
 let temporaryParent;
@@ -89,6 +89,7 @@ beforeEach(async () => {
 afterEach(async () => {
   releases.older = null;
   installs.recorded = null;
+  installs.answer = null;
   vi.restoreAllMocks();
   await fs.rm(temporaryParent, { recursive: true, force: true });
 });
@@ -488,5 +489,43 @@ describe('a project\'s own files', () => {
     expect(await exists(path.join(root, '.cossack'))).toBe(false);
     const [, again] = await upgradeJson(root, []);
     expect(again.data.applied.recipe).toBe(false);
+  });
+});
+
+describe('a project without a recipe', () => {
+  const dependencies = { '@cossackframework/framework': '^1.0.0-rc.5', '@cossackframework/solar-icons': '^0.9.0', '@cossackframework/old-icons': '^0.8.0' };
+  const registry = missing => async ([command, spec, field]) => {
+    if (command === 'install') throw Object.assign(new Error('failed'), { stdout: 'Progress: resolved 1\nERR_PNPM_LINKED_PKG_DIR_NOT_FOUND  No folder ../engine' });
+    if (field === 'dist-tags') {
+      if (missing) throw new Error('offline');
+      return { stdout: JSON.stringify({ latest: '0.9.0' }) };
+    }
+    if (/-icons@/.test(spec)) throw new Error('No matching version');
+    return { stdout: JSON.stringify(installedVersion) };
+  };
+  const seed = async () => {
+    const root = path.join(temporaryParent, 'plain');
+    await write(root, 'package.json', JSON.stringify({ name: 'plain', dependencies }));
+    await write(root, 'pnpm-lock.yaml', '');
+    return root;
+  };
+
+  it('keeps the newest version of a package with its own releases, and shows why the installation failed', async () => {
+    const root = await seed();
+    installs.answer = registry(false);
+    expect(await runUpgrade(root, ['--yes'])).toBe(1);
+    const next = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).dependencies;
+    expect(next).toEqual({ '@cossackframework/framework': `^${installedVersion}`, '@cossackframework/solar-icons': '^0.9.0', '@cossackframework/old-icons': '^0.9.0' });
+    const printed = [...console.log.mock.calls, ...console.error.mock.calls].flat().join('\n');
+    expect(printed).toContain('ERR_PNPM_LINKED_PKG_DIR_NOT_FOUND');
+    expect(printed).not.toContain('Progress:');
+  });
+
+  it('prints why it refuses, and changes nothing', async () => {
+    const root = await seed();
+    installs.answer = registry(true);
+    expect(await runUpgrade(root, ['--yes'])).toBe(1);
+    expect(console.error.mock.calls.flat().join('\n')).toContain('Could not resolve @cossackframework/solar-icons');
+    expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).dependencies).toEqual(dependencies);
   });
 });

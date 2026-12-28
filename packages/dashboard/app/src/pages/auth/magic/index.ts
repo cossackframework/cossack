@@ -1,4 +1,4 @@
-import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -15,6 +15,10 @@ export default class MagicLinkPage extends Cossack {
     @State() message = '';
     @State() email = '';
     @State() returnTo = '';
+
+    head(): HeadValue {
+        return { title: __('Sign in') };
+    }
 
     async init() {
         this.token = (this.c.req.query('token') ?? '').trim();
@@ -53,7 +57,7 @@ export default class MagicLinkPage extends Cossack {
 
     render() {
         return html`
-            <h3 class="mb-3 text-xl font-semibold text-foreground">${__('Sign in')}</h3>
+            <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Sign in')}</h1>
             ${this.failed ? component(Alert, { variant: 'destructive' }, this.message || __('This sign-in link is not valid any more. Ask for a new one from the sign-in page.')) : html`
                 <form class="space-y-4" @submit=${(event: Event) => this.submit(event)}>
                     <p class="text-sm text-muted-foreground">${__('Continue to sign in as')} <strong class="text-foreground">${this.email}</strong>. ${__('If this is not your account, close this page.')}</p>

@@ -210,6 +210,16 @@ Until that page change, an old tab can call the new server. A call always goes t
 
 ## Security headers and limits
 
-The CMS adds `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and, over HTTPS, `Strict-Transport-Security` to responses that do not set them. It does not send a `Content-Security-Policy`. To add one, see [Content Security Policy](./content-security-policy.md).
+Each HTML page gets these headers, if your code does not set them:
+
+| Header | Value |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `X-Frame-Options` | `SAMEORIGIN` |
+
+`X-Frame-Options` is absent when your `Content-Security-Policy` has `frame-ancestors`. So to let another site show your pages in a frame, set `Content-Security-Policy: frame-ancestors https://other.example` in middleware.
+
+The CMS adds these headers to every response, and `Strict-Transport-Security` over HTTPS. Cossack sends no `Content-Security-Policy`. To add one, see [Content Security Policy](./content-security-policy.md).
 
 The sign-in pages refuse an email after 5 wrong passwords and an address after 20, for 15 minutes. They send at most 3 password reset emails per hour to one address. The CMS API allows 600 requests per minute for a signed-in caller and 120 for others.

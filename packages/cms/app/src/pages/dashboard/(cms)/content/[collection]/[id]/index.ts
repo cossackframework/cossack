@@ -2250,7 +2250,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
                         </div>`),
                     })), ...(tabs.includes('json') ? [{ value: 'json', label: 'JSON', content: this.mode === 'json' ? this.jsonPanel() : null }] : [])],
                 })}
-                <aside class=${`mt-4 space-y-4 ${this.mode === 'json' ? 'hidden' : ''}`}>
+                <aside aria-label=${__('Details')} class=${`mt-4 space-y-4 ${this.mode === 'json' ? 'hidden' : ''}`}>
                     ${this.publishBox(view)}
                     ${editorLayoutView(view.layout.sidebar, id => this.boxView(id), { sidebar: true })}
                 </aside>

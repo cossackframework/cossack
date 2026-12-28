@@ -240,7 +240,7 @@ const renderComponentSSR = (instance: CossackElement, opts: { hydrate?: boolean 
     ? wrappedRender.call(instance)
     : instance._finalizeRenderOutput(instance.render());
   if (!template) return '';
-  return renderTemplateMarkup(isTemplateResult(template) ? template : html`${template}`, opts);
+  return renderToString(isTemplateResult(template) ? template : html`${template}`, opts);
 };
 
 const valueToString = (value: unknown, opts: { hydrate?: boolean } = {}): string => {
@@ -254,7 +254,7 @@ const valueToString = (value: unknown, opts: { hydrate?: boolean } = {}): string
     return value.map((v) => valueToString(v, opts)).join('');
   }
   if (isTemplateResult(value)) {
-    return renderTemplateMarkup(value, opts);
+    return renderToString(value, opts);
   }
   if (value instanceof LiveResult || value instanceof IfDefinedResult) {
     return valueToString(value.value, opts);
@@ -514,6 +514,7 @@ class SSRScanner {
   private analysis: TemplateAnalysis;
   private stringStarts: number[] = [];
   private pendingSpreads: PendingSpreads | null = null;
+  private hasFormValue = false;
 
   constructor(private resultObj: TemplateResult, private opts: { hydrate?: boolean } = {}) {
     this.analysis = analysisFor(resultObj);
@@ -564,6 +565,7 @@ class SSRScanner {
 
           let replaced = true;
 
+          if (name === '...' || name === '.value') this.hasFormValue ||= !binding.directValue;
           if (name === '...') {
             this.result = this.result.trimEnd();
             const tagStart = this.stringStarts[binding.tagString] + binding.tagOffset;
@@ -642,15 +644,12 @@ class SSRScanner {
       this.stringIdx++;
     }
     if (this.pendingSpreads) this.result = finishSpreads(this.result, this.pendingSpreads);
-    return this.result;
+    return this.hasFormValue ? serializeFormValues(this.result) : this.result;
   }
 }
 
-const renderTemplateMarkup = (result: TemplateResult, opts: { hydrate?: boolean }): string =>
-  new SSRScanner(result, opts).scan();
-
 export const renderToString = (result: TemplateResult, opts: { hydrate?: boolean } = {}): string =>
-  serializeFormValues(renderTemplateMarkup(result, opts));
+  new SSRScanner(result, opts).scan();
 
 export interface HydrationDiagnosticMetadata {
   component?: string;

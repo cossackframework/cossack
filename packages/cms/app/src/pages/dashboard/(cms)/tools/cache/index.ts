@@ -70,7 +70,7 @@ export default class CachePage extends Cossack {
                         ${component(Badge, { variant: record.ok ? 'success' : 'destructive' }, record.ok ? __('Purged') : __('Failed'))}
                     </li>`)}</ul>` : html`<p class="px-4 py-6 text-sm text-muted-foreground">${purgers.length ? __('No purges from this process yet. Publishing or changing an entry, a menu, a setting or the theme purges the pages it touched.') : __('No purger is set up. On Cloudflare Workers, add the CmsPages entrypoint. On Node behind Cloudflare, set CLOUDFLARE_API_TOKEN (Zone → Cache Purge and Zone → Zone Read). For another CDN, add a plugin with a cms.cache.purge handler.')}</p>`)}`)}
                 </div>
-                <aside class="space-y-4">
+                <aside aria-label=${__('Details')} class="space-y-4">
                     ${component(Card, {}, component(CardBody, { class: 'space-y-3' }, html`<h2 class="text-base font-semibold text-foreground">${__('Hold')}</h2>
                         <p class="text-sm text-muted-foreground" data-testid="cache-hold">${hold}</p>
                         <p class="text-xs text-muted-foreground">${__('Anonymous pages say so in Cache-Control; a signed-in user\'s page, Live Edit, previews and protected entries are never held. Change it under')} <a href=${settingsSectionHref('cache')} class="text-primary hover:underline">${__('Settings → Cache')}</a>.</p>
