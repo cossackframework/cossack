@@ -7,6 +7,11 @@ import { declaredLengthExceeds, readBoundedBody } from '../request-body.js';
 import { readUploadCall, RequestUpload, setRequestUpload } from './upload-stream.js';
 
 const BODY_KEY = 'cossack:rpc-request';
+const BODY_READ_KEY = 'cossack:rpc-body-read';
+
+/** The whole body was read, so nothing is left to discard. */
+export const isRpcBodyRead = (c: Context): boolean => c.get(BODY_READ_KEY) === true;
+
 const invalid = (path: string): never => { throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `Invalid RPC request at ${path}.`); };
 
 export const RPC_JSON_REQUEST_MAX_BYTES = 1024 * 1024;
@@ -26,13 +31,22 @@ export class RpcRequestTooLarge extends RpcError {
 }
 
 async function readBody(c: Context, limit: number, option: string): Promise<Uint8Array<ArrayBuffer>> {
-    const body = c.req.raw.body;
     if (declaredLengthExceeds(c.req.raw.headers, limit)) {
-        void body?.cancel().catch(() => {});
+        void c.req.raw.body?.cancel().catch(() => {});
         const declared = Number(c.req.raw.headers.get('Content-Length'));
         throw new RpcRequestTooLarge(limit, option, Number.isSafeInteger(declared) ? declared : undefined);
     }
-    return body ? readBoundedBody(body, limit, () => new RpcRequestTooLarge(limit, option)) : new Uint8Array();
+    let bytes: Uint8Array<ArrayBuffer>;
+    // The server refuses a body longer than its declared length. The Node.js server reads `arrayBuffer()` without a stream.
+    if (/^\d+$/.test(c.req.raw.headers.get('Content-Length')?.trim() ?? '')) {
+        bytes = new Uint8Array(await c.req.raw.arrayBuffer());
+        if (bytes.byteLength > limit) throw new RpcRequestTooLarge(limit, option);
+    } else {
+        const body = c.req.raw.body;
+        bytes = body ? await readBoundedBody(body, limit, () => new RpcRequestTooLarge(limit, option)) : new Uint8Array();
+    }
+    c.set(BODY_READ_KEY, true);
+    return bytes;
 }
 
 function restoreFiles(payload: unknown, fileFor: (id: string) => unknown): unknown {

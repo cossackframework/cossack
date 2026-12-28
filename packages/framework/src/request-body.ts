@@ -7,10 +7,11 @@ export async function readBoundedBody(
     const reader = body.getReader();
     let size = 0;
     let bytes: Uint8Array<ArrayBuffer> = new Uint8Array(Math.min(4096, limit));
+    let ended = false;
     try {
         while (true) {
             const next = await read(reader);
-            if (next.done) break;
+            if (next.done) { ended = true; break; }
             size += next.value.byteLength;
             if (size > limit) throw tooLarge();
             if (size > bytes.length) {
@@ -21,7 +22,7 @@ export async function readBoundedBody(
         }
         return bytes.subarray(0, size);
     } finally {
-        await settleCancel(reader.cancel());
+        if (!ended) await settleCancel(reader.cancel());
         reader.releaseLock();
     }
 }

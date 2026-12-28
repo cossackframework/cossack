@@ -1,6 +1,6 @@
 import { logConfigRequirementFailure } from './config-diagnostics.js';
 import { logRuntimeFailure } from '@cossackframework/core/server-diagnostics';
-import { createServerFailureContext, preparedHeader, logServerFailure, reportServerFailure, setServerFailureHandler, type ServerFailureHandler } from './server-logging.js';
+import { createServerFailureContext, preparedHeader, keepPreparedHeaders, logServerFailure, reportServerFailure, setServerFailureHandler, type ServerFailureHandler } from './server-logging.js';
 export type { ServerFailure, ServerFailureHandler } from './server-logging.js';
 import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
@@ -131,7 +131,8 @@ function stopForResponse(c: Context, instance: Cossack): void {
 
 async function rpcRedirectResponse(c: Context, result: unknown, send: (data: Record<string, unknown>) => Response): Promise<Response | undefined> {
   const response = result instanceof Response ? result : undefined;
-  const existingCookies = new Set(c.res.headers.getSetCookie());
+  const prepared = (c.finalized ? c.res : c.body(null)).headers;
+  const existingCookies = new Set(response ? prepared.getSetCookie() : []);
   for (const value of response?.headers.getSetCookie() ?? []) {
     if (!existingCookies.has(value)) {
       c.header('Set-Cookie', value, { append: true });
@@ -139,8 +140,8 @@ async function rpcRedirectResponse(c: Context, result: unknown, send: (data: Rec
     }
   }
   const location = response && response.status >= 300 && response.status < 400
-    ? response.headers.get('Location') ?? c.res.headers.get('Location')
-    : c.res.headers.get('Location');
+    ? response.headers.get('Location') ?? prepared.get('Location')
+    : prepared.get('Location');
   if (!location) return undefined;
   // fetch() follows a redirect to HTML, so send the redirect as JSON.
   await response?.body?.cancel();
@@ -173,7 +174,7 @@ import {
 } from './transports/sse.js';
 import { handleWebSocketProxy } from './transports/websocket.js';
 import { getRequestUpload } from './transports/upload-stream.js';
-import { readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RPC_UPLOAD_REQUEST_MAX_BYTES } from './transports/http.js';
+import { isRpcBodyRead, readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RPC_UPLOAD_REQUEST_MAX_BYTES } from './transports/http.js';
 import { discardRequestBody } from './request-body.js';
 import { protectTransport } from './transports/security.js';
 import { TRANSPORT_ROUTES } from './transport-routes.js';
@@ -517,7 +518,7 @@ export function createApp(options: CreateAppOptions = {}) {
     upload?.close();
     // Outside Workers, a GET request has no body, and reading it makes the Node.js server build a full Request.
     if (options.runtimeAdapter && (c.req.method === 'GET' || c.req.method === 'HEAD')) return;
-    await discardRequestBody(c.req.raw, unreadBodyLimit);
+    if (!isRpcBodyRead(c)) await discardRequestBody(c.req.raw, unreadBodyLimit);
   });
 
   app.use('*', createRequestContextMiddleware());
@@ -1000,10 +1001,12 @@ Route: ${escapeHtml(context.route)}</pre>`
     app.use(TRANSPORT_ROUTES.upload, developmentRpcEvidence());
   }
   if (!import.meta.env?.DEV) for (const route of [TRANSPORT_ROUTES.rpc, TRANSPORT_ROUTES.upload]) app.use(route, async (c, next) => {
-    await next();
-    if (!c.env?.ASSETS?.fetch) return;
-    const build = clientBuild(await getManifest(c.env).catch(() => undefined));
+    const assets = c.env?.ASSETS as { fetch?: unknown } | undefined;
+    const build = assets?.fetch ? clientBuild(await getManifest(c.env).catch(() => undefined)) : undefined;
+    // Hono builds the response again for a header that comes after it.
     if (build) c.header(__CLIENT_BUILD_HEADER, build);
+    await next();
+    if (build && !c.res.headers.has(__CLIENT_BUILD_HEADER)) c.header(__CLIENT_BUILD_HEADER, build);
   });
   app.use(TRANSPORT_ROUTES.rpc, protectTransport(routerContext));
   app.use(TRANSPORT_ROUTES.upload, protectTransport(routerContext));
@@ -1074,10 +1077,9 @@ Route: ${escapeHtml(context.route)}</pre>`
     const startedAt = performance.now();
     const body = await readRpcRequest(c, routerContext.rpcBodyLimits);
     const { componentRouteId, action, state, payload, target, scopeKey: clientScopeKey } = body;
-    const requestId = c.res.headers.get('X-Cossack-Request-Id') ?? crypto.randomUUID();
+    const requestId = preparedHeader(c, 'X-Cossack-Request-Id') ?? crypto.randomUUID();
     if (typeof action !== 'string' || !action) return c.json({ error: 'Invalid action', code: 'COSSACK_RPC_REQUEST_INVALID', requestId }, 400);
-    // Hono drops prepared headers when a raw Response replaces an empty one.
-    c.res.headers.set('X-Cossack-Request-Id', requestId);
+    c.header('X-Cossack-Request-Id', requestId);
     const user = c.get('user');
     const runtimeInfo = await resolveRuntimeInfo();
     const runtime = runtimeInfo.adapter ?? (isCloudflareRuntime() ? 'cloudflare-workers' : runtimeInfo.platform);
@@ -1144,6 +1146,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           const denial = getAuthorizationFailure(e);
           if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
           if (e instanceof RpcError && e.code === 'COSSACK_RPC_CANCELLED') {
+            keepPreparedHeaders(c);
             return Response.json({ error: e.message, code: e.code, requestId }, { status: 499 });
           }
           if (isActionValidationError(e)) {
@@ -1172,6 +1175,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           });
           responseOwnsCleanup = true;
           upload?.retain();
+          keepPreparedHeaders(c);
           return response;
         }
 
@@ -1183,6 +1187,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           const finishResponseLifetime = retainResponseLifetime(c);
           responseOwnsCleanup = true;
           upload?.retain();
+          keepPreparedHeaders(c);
           return await retainRpcResponseBody(actionResult, c.req.raw.signal, async () => {
             try { await requestScope.disposeAsync(); }
             finally {
@@ -1302,7 +1307,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         await componentInstance.bootstrap({ context: componentContext, user, env: c.env, runtime: runtimeInfo, skipInit: true });
         if (componentInstance.__cossack_response) {
           const answered = componentInstance.__cossack_response;
-          return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? answered;
+          return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? (keepPreparedHeaders(c), answered);
         }
         const targetsChild = !!target && target !== componentInstance._id;
         // The shared state replaces the browser's, so an old tab cannot overwrite it.
@@ -1347,6 +1352,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           const denial = getAuthorizationFailure(validation);
           if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
           if (validation instanceof RpcError && validation.code === 'COSSACK_RPC_CANCELLED') {
+            keepPreparedHeaders(c);
             return Response.json({ error: validation.message, code: validation.code, requestId }, { status: 499 });
           }
           if (isActionValidationError(validation)) {
@@ -1415,6 +1421,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           });
           responseOwnsCleanup = true;
           upload?.retain();
+          keepPreparedHeaders(c);
           return response;
         }
 
@@ -1444,6 +1451,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           finishResponseLifetime = retainResponseLifetime(c);
           responseOwnsCleanup = true;
           upload?.retain();
+          keepPreparedHeaders(c);
           return await retainRpcResponseBody(actionResult, componentContext.req.raw.signal, cleanup,
             import.meta.env.DEV ? developmentRpcNative(c, requestId) : undefined, logContext);
         }
@@ -1474,6 +1482,7 @@ Route: ${escapeHtml(context.route)}</pre>`
     };
 
     if (sseStub) {
+      keepPreparedHeaders(c);
       const operationId = crypto.randomUUID();
       const inRequest = AsyncLocalStorage.snapshot();
       const signal = c.req.raw.signal;

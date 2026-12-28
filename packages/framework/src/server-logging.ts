@@ -53,6 +53,10 @@ function label(value: unknown, max: number): string {
 export function preparedHeader(c: Context, name: string): string | null {
   return (c.finalized ? c.res : c.body(null)).headers.get(name);
 }
+/** Hono adds the headers of `c.header()` to a raw Response only if `c.res` exists before it. */
+export function keepPreparedHeaders(c: Context): void {
+  void c.res;
+}
 export function createServerFailureContext(c: Context, options: { route?: string; action?: string; runtime?: string } = {}): ServerFailureContext {
   const existing = preparedHeader(c, 'X-Cossack-Request-Id');
   const requestId = existing && uuid.test(existing) ? existing : crypto.randomUUID();

@@ -61,16 +61,27 @@ export function resolveComponentRpcTarget(ctx: TargetContext, body: Record<strin
     return params ? { target: { componentPath, guardPath: pagePath, params } } : { error: 'params' };
 }
 
+interface RouteShape { pattern: string; kind: ReturnType<typeof classifyRoute>; declared: ReturnType<typeof routeParameters> }
+const routeShapes = new Map<string, RouteShape>();
+
+/** The keys are files of the application, so the map stays small. */
+function routeShape(filePath: string): RouteShape {
+    let shape = routeShapes.get(filePath);
+    if (!shape) {
+        const pattern = filePathToHttpRoute(filePath);
+        routeShapes.set(filePath, shape = { pattern, kind: classifyRoute(pattern), declared: routeParameters(pattern) });
+    }
+    return shape;
+}
+
 export function checkRouteParams(componentPath: string, value: unknown, layout = false): Record<string, string> | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return undefined;
-    let pattern: string;
-    let declared: ReturnType<typeof routeParameters>;
-    try {
-        pattern = filePathToHttpRoute(layout ? componentPath.replace(/\/layout\.ts$/, '/index.ts') : componentPath);
-        declared = routeParameters(pattern);
-    } catch { return undefined; }
+    let shape: RouteShape;
+    try { shape = routeShape(layout ? componentPath.replace(/\/layout\.ts$/, '/index.ts') : componentPath); }
+    catch { return undefined; }
+    const { declared, kind } = shape;
     const supplied = Reflect.ownKeys(value);
     const params: Record<string, string> = Object.create(null);
     for (const key of supplied) {
@@ -85,7 +96,6 @@ export function checkRouteParams(componentPath: string, value: unknown, layout =
         if (param === undefined) { if (optional) continue; return undefined; }
         if (catchAll && param.split('/').some(isDotSegment)) return undefined;
     }
-    const kind = classifyRoute(pattern);
     if (kind === 'api') return undefined;
     if (kind === 'page' && !layout && supplied.some(key => !declared.some(({ name }) => name === key))) return undefined;
     return { ...params };
@@ -124,8 +134,8 @@ function routePathFor(pattern: string, params: Record<string, string>): string |
 export function checkPageRouteParams(ctx: Pick<TargetContext, 'pages'>, pagePath: string, value: unknown): Record<string, string> | undefined {
     const params = checkRouteParams(pagePath, value);
     if (!params) return undefined;
-    const pattern = filePathToHttpRoute(pagePath);
-    if (classifyRoute(pattern) !== 'page') return params;
+    const { pattern, kind } = routeShape(pagePath);
+    if (kind !== 'page') return params;
     const path = routePathFor(pattern, params);
     if (path === undefined) return undefined;
     const winner = pageMatcher(ctx.pages).match('GET', path)[0][0]?.[0];
