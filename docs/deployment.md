@@ -144,6 +144,7 @@ assets: { runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-sla
 
 - Files in `/assets/` are the built JavaScript, CSS and images. Cloudflare serves them directly, so middleware does not run and they do not count as Worker requests. Everyone can download them.
 - All other files, including those from `public/`, are served after your global and page middleware. A page guard therefore also protects the files below the URL of that page.
+- For a URL without a file, the Worker asks the `ASSETS` binding once and remembers the answer for one minute. Later requests for that URL skip the question.
 - `htmlHandling` serves a static page at `/guide` instead of `/guide/`.
 
 `/assets/` is reserved. The build fails with `COSSACK_ASSETS_NAMESPACE_RESERVED` if you have `public/assets/` or a route below `/assets`. If you change the output file names in Vite, keep them in `assets/`.
