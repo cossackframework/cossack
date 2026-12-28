@@ -1,3 +1,4 @@
+import { buildEffectiveRouteModel } from '../src/scan-routes.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -43,9 +44,8 @@ it.each(['index.ts', 'layout.ts'])('fails checks for a missing %s default while 
   expect(await checkCommand(['routes'], ctx)).toBe(1);
   const result = JSON.parse(output.mock.calls.at(-1)[0]);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'COSSACK_ROUTE_DEFAULT_EXPORT_MISSING', source: expect.stringContaining(file) }));
-  expect(await inspectCommand(['routes'], ctx)).toBe(0);
-  const inspection = JSON.parse(output.mock.calls.at(-1)[0]);
-  const items = [...inspection.data.routes, ...inspection.data.layouts];
+  const inspection = await buildEffectiveRouteModel(root);
+  const items = [...inspection.pages, ...inspection.layouts];
   expect(items.find(item => item.filePath === `/src/pages/${file}`).moduleExport.status).toBe('missing');
   await fs.appendFile(path.join(root, 'src/pages', file), '\nexport default P;');
   expect(await checkCommand(['routes'], ctx)).toBe(0);
@@ -76,8 +76,7 @@ it.each([
   const ctx = { cwd: root, flags: { json: true } };
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
   expect(await checkCommand(['routes'], ctx)).toBe(0);
-  const page = JSON.parse(output.mock.calls.at(-1)[0]).data.routes[0];
-  expect(page).toMatchObject({ routeStyle: 'http-handlers', transport: 'http', layouts: [],
+  expect((await buildEffectiveRouteModel(root)).pages[0]).toMatchObject({ routeStyle: 'http-handlers', transport: 'http', layouts: [],
     methodExtraction: { method: 'not-applicable' }, declarationDispatch: { status: 'not-applicable' } });
   expect(await inspectCommand(['routes', '/api/items'], ctx)).toBe(0);
   const reasons = JSON.parse(output.mock.calls.at(-1)[0]).data.reasons.join(' ');
@@ -86,6 +85,6 @@ it.each([
   expect(reasons).not.toContain('set by the @Page decorator');
   await fs.writeFile(path.join(root, 'src/pages/not-api.ts'), source);
   expect(await checkCommand(['routes'], ctx)).toBe(0);
-  const endpoint = JSON.parse(output.mock.calls.at(-1)[0]).data.routes.find(route => route.filePath === '/src/pages/not-api.ts');
+  const endpoint = (await buildEffectiveRouteModel(root)).pages.find(route => route.filePath === '/src/pages/not-api.ts');
   expect(endpoint).toMatchObject({ route: '/not-api', kind: 'api', routeStyle: 'http-handlers', layouts: [] });
 });

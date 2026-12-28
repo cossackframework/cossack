@@ -82,7 +82,7 @@ export async function startMcpServer(project, options = {}) {
       request: value => ({ operation: 'database', ...value }), failure: () => ['COSSACK_ORM_UNAVAILABLE', 'The database could not be read.'],
     });
     tool('inspect_project', {
-      description: 'List the routes, Cloudflare configuration, translations, schedules, workflows or cache and rate-limit providers of the project. With check, return only what is wrong. No build and no remote check. Every scope except localization can import cloudflare.config.ts.',
+      description: 'List the routes, Cloudflare configuration, translations, schedules, workflows or cache and rate-limit providers of the project. The list of routes is short; pass route for every detail of one. With check, return only what is wrong. No build and no remote check. Every scope except localization can import cloudflare.config.ts.',
       input: z.object({
         scope: z.enum(['routes', 'cloudflare', 'providers', 'localization', 'schedules', 'workflows']), mode,
         route: z.string().min(1).max(2048).optional(), locale: z.string().min(1).max(64).optional(), check: z.boolean().default(false),

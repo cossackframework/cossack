@@ -3,6 +3,7 @@ import { generateRoutes } from '@cossackframework/framework/route-codegen';
 import { buildEffectiveRouteModel, layoutStackForPage } from '../scan-routes.js';
 import { findProjectRoot } from '../fs-utils.js';
 import { runWithSpec } from '../command-spec.js';
+import { summarizeRoutes } from '../route-summary.js';
 
 const spec = commandSpecs.routes;
 
@@ -20,12 +21,15 @@ export async function routesCommand(args, ctx) {
   }
 
 
+  if (ctx.flags.json === true && ctx.flags.full !== true) {
+    const { routes, layouts, runtime } = summarizeRoutes(effective);
+    return { routes, layouts, runtime, ...(generation ? { generation } : {}) };
+  }
   if (ctx.flags.json === true) {
     return { routes: effective.pages, pages: effective.pages.length, layouts: effective.layouts.length, scaffold: effective.scaffold, runtime: effective.runtime, manifest: effective.manifest, discovery: effective.discovery, ...(generation ? { generation } : {}) };
   }
 
   if (model.pages.length === 0 && model.layouts.length === 0) {
-    if (ctx.flags.json === true) return { routes: [], pages: 0, layouts: 0 };
     console.log('No routes found under src/pages/.');
     return null;
   }
@@ -91,5 +95,7 @@ export function routesHelp() {
   return commandSpecs.routes.help(`cossack routes
 
 List all routes discovered under src/pages/.
+--json returns a short form of each route. --full adds every detail: members,
+methods, middleware, route IDs and the runtime.
 Use --generate to emit typed URLs before a standalone TypeScript check.`);
 }

@@ -360,7 +360,7 @@ async function writeNodeLivePage(root) {
   await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; }`);
 }
 async function checkApiContractRoutes(root) {
-  const cli = await cossack(root, ['routes', '--json']);
+  const cli = await cossack(root, ['routes', '--json', '--full']);
   const inspected = JSON.parse(cli.stdout).data;
   expect(inspected.routes.find(route => route.name === '/api/declared/[id]').apiContracts.methods).toEqual([
     expect.objectContaining({ method: 'POST', declaration: 'defineApi', inputLocations: ['params', 'query', 'body'], output: 'json', authorization: 'declared' }),
@@ -719,7 +719,7 @@ it.each(['node', 'cloudflare'])('selects and hydrates source boundaries in a gen
   await vite(root, []);
   if (adapter === 'node') await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
-  const cli = await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'routes', '--json'], { cwd: root, timeout: 30000 });
+  const cli = await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'routes', '--json', '--full'], { cwd: root, timeout: 30000 });
   const inspected = JSON.parse(cli.stdout).data;
   expect(inspected.manifest).toEqual(manifest);
   const checkInspection = states => {
@@ -925,7 +925,7 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
   expect(user).toMatchObject({ pattern: '/users/:id', layoutPaths: ['/src/pages/layout.ts', '/src/pages/(account)/layout.ts'], errorBoundary: '/src/pages/(account)/error/index.ts' });
   expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).scripts.typecheck).toBe('cossack typecheck');
   await fs.rm(path.join(root, '.cossack/routes.ts'));
-  const cli = await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'routes', '--generate', '--json'], { cwd: root, timeout: 30000 });
+  const cli = await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'routes', '--generate', '--json', '--full'], { cwd: root, timeout: 30000 });
   const inspected = JSON.parse(cli.stdout).data;
   expect(inspected.manifest).toEqual(manifest);
   expect(inspected.routes.find(route => route.name === '/users/[id]').middlewareStack).toEqual([

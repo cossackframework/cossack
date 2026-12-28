@@ -4,6 +4,7 @@ import { findProjectRoot } from '../fs-utils.js';
 import { inspectProviders } from '../providers-inspection.js';
 import { commandFailure, diagnosticCode, diagnosticMessage, writeResult } from '../output.js';
 import { buildEffectiveRouteModel } from '../scan-routes.js';
+import { routeDetails, summarizeRoutes } from '../route-summary.js';
 import { showCommandHelp, validateCommand, runWithSpec } from '../command-spec.js';
 
 const routesSpec = inspectRoutesSpec;
@@ -14,7 +15,7 @@ async function inspectRoutes(args, ctx, command) {
     const root = await findProjectRoot(ctx.cwd);
     const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
     if (ctx.flags.json === true) {
-      return { scope: 'routes', routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime };
+      return { scope: 'routes', ...(ctx.flags.full === true ? routeDetails(effective) : summarizeRoutes(effective)) };
     }
     for (const page of effective.pages) {
       console.log(`${page.route.padEnd(34)} ${String(page.transport ?? 'http').padEnd(15)} ${page.source}`);
@@ -45,7 +46,7 @@ async function checkRoutes(ctx) {
   try {
     const root = await findProjectRoot(ctx.cwd);
     const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
-    const { ok, data, diagnostics } = checkRouteModel(effective, await reservedPathDiagnostics(root));
+    const { ok, data, diagnostics } = checkRouteModel(effective, await reservedPathDiagnostics(root), { full: ctx.flags.full === true });
     if (ctx.flags.json === true) writeResult('check', { ok, data, diagnostics });
     else {
       for (const diagnostic of diagnostics) console.error(`${diagnostic.code}: ${diagnostic.message} (${diagnostic.source})`);

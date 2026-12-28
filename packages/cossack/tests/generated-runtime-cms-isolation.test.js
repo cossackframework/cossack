@@ -130,7 +130,7 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
         return /CMS_DEV_ORIGIN=(\S+)/.exec(output)?.[1];
       }, { timeout: 90_000 }).toBeTruthy();
       const origin = /CMS_DEV_ORIGIN=(\S+)/.exec(output)[1];
-      const routeIds = JSON.parse((await cossack(root, ['routes', '--json'])).stdout).data.manifest.filePathToId;
+      const routeIds = JSON.parse((await cossack(root, ['routes', '--json', '--full'])).stdout).data.manifest.filePathToId;
       const { probe } = await exercise(root, origin, routeIds, () => output);
       expect(probe).toMatchObject({ fetch: expect.stringContaining('not permitted to access the internet'), env: 0, forged: 'CMS_FORBIDDEN' });
       expect(output).toContain('[plugin tickets-probe] [tickets-probe] triaged');

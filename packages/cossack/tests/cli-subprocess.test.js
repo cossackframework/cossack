@@ -302,9 +302,12 @@ describe('routes and inspection', () => {
     expect(code).toBe(0);
     expect(stderr).toBe('');
     const result = parseEnvelope(stdout);
-    const users = result.data.routes.find(route => route.params?.length);
+    const users = result.data.routes.find(route => route.route.includes(':'));
     expect(users).toMatchObject({ route: '/dashboard/users/:id', transport: 'sse' });
     expect(users.layouts).toContain('/src/pages/dashboard/layout.ts');
+    const full = parseEnvelope((await runCli(['routes', '--json', '--full'])).stdout).data;
+    expect(full.routes.find(route => route.params.length)).toMatchObject({ params: [{ name: 'id' }], routeId: expect.any(String) });
+    expect(full.manifest.filePathToId).toBeTypeOf('object');
     const explained = await runCli(['inspect', 'routes', '/dashboard/users/:id', '--json']);
     const explanation = parseEnvelope(explained.stdout);
     expect(explanation.data.reasons.join('\n')).toContain('Users (/src/pages/dashboard/layout.ts)');
@@ -319,7 +322,7 @@ describe('routes and inspection', () => {
         render() { return 'hello'; }
       }`);
     }
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(0);
     expect(checked.stderr).toBe('');
     expect(parseEnvelope(checked.stdout)).toMatchObject({
@@ -333,7 +336,7 @@ describe('routes and inspection', () => {
     await fs.writeFile(path.join(tmp, 'src/pages/dynamic/index.ts'), '@Page({ ...options }) export default class P {}');
     await fs.writeFile(path.join(tmp, 'src/pages/index.ts'), "@Page({ transport: 'invalid' }) export default class P {}");
     await fs.writeFile(path.join(tmp, 'src/pages/layout.ts'), '@Page(config) export default class Layout {}');
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(1);
     const result = parseEnvelope(checked.stdout);
     expect(result.ok).toBe(false);
@@ -341,7 +344,7 @@ describe('routes and inspection', () => {
       'COSSACK_ROUTE_OPTIONS_UNKNOWN', 'COSSACK_ROUTE_TRANSPORT_INVALID',
     ]));
     expect(result.diagnostics.every(d => d.source.startsWith('/src/pages/'))).toBe(true);
-    const inspected = await runCli(['inspect', 'routes', '--json']);
+    const inspected = await runCli(['inspect', 'routes', '--json', '--full']);
     expect(inspected.code).toBe(0);
     expect(parseEnvelope(inspected.stdout).ok).toBe(true);
   });
@@ -353,7 +356,7 @@ describe('routes and inspection', () => {
   data = server$(() => 'PRIVATE_LOADER', { initial: '' });
   render() { return this.data; }
 }`);
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(0);
     const result = parseEnvelope(checked.stdout);
     expect(result.data.routes[0].serverMethods).toEqual([
@@ -369,7 +372,7 @@ describe('routes and inspection', () => {
   it('check routes fails when declared member precedence is unknown', async () => {
     await fs.mkdir(path.join(tmp, 'src/pages'), { recursive: true });
     await fs.writeFile(path.join(tmp, 'src/pages/index.ts'), '@Page() export default class P { [unknownName]() { return 1; } }');
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(1);
     const result = parseEnvelope(checked.stdout);
     expect(result.diagnostics.map(d => d.code)).toContain('COSSACK_ROUTE_DISPATCH_UNKNOWN');
@@ -380,7 +383,7 @@ describe('routes and inspection', () => {
     await fs.mkdir(path.join(tmp, 'src/pages'), { recursive: true });
     await fs.writeFile(path.join(tmp, 'src/base.ts'), "throw new Error('must not execute'); export default class Base extends Cossack { @Server() load() { return 1; } }");
     await fs.writeFile(path.join(tmp, 'src/pages/index.ts'), "import Base from '../base.js'; @Page() export default class P extends Base { render() { return 1; } }");
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(0);
     const page = parseEnvelope(checked.stdout).data.routes[0];
     expect(page.inheritance).toEqual({ status: 'resolved', bases: ['Base'] });
@@ -390,7 +393,7 @@ describe('routes and inspection', () => {
   it('check routes diagnoses imported bases without executing imports', async () => {
     await fs.mkdir(path.join(tmp, 'src/pages'), { recursive: true });
     await fs.writeFile(path.join(tmp, 'src/pages/index.ts'), "import Base from './missing.js'; @Page() export default class P extends Base { render() { return 1; } }");
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(1);
     expect(parseEnvelope(checked.stdout).diagnostics.map(d => d.code)).toContain('COSSACK_ROUTE_INHERITANCE_UNKNOWN');
   });
@@ -398,7 +401,7 @@ describe('routes and inspection', () => {
   it('check routes rejects unsupported method metadata and scoped flags', async () => {
     await fs.mkdir(path.join(tmp, 'src/pages'), { recursive: true });
     await fs.writeFile(path.join(tmp, 'src/pages/index.ts'), "import { server$ } from '@cossackframework/core'; @Page() export default class P { data = server$(() => 1); }");
-    const checked = await runCli(['check', 'routes', '--json']);
+    const checked = await runCli(['check', 'routes', '--json', '--full']);
     expect(checked.code).toBe(1);
     expect(parseEnvelope(checked.stdout).diagnostics.map(d => d.code)).toContain('COSSACK_ROUTE_METHODS_UNKNOWN');
     const invalid = await runCli(['check', 'routes', '--remote', '--json']);

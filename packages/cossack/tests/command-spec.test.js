@@ -118,7 +118,7 @@ describe('command integration', () => {
     for (const route of result.data.routes) {
       expect(route).toHaveProperty('route');
       expect(route).toHaveProperty('filePath');
-      expect(Array.isArray(route.layouts)).toBe(true);
+      expect(route).not.toHaveProperty('members');
     }
   });
 });

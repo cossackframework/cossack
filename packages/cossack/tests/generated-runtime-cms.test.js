@@ -777,7 +777,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
       }, { timeout: 60_000 }).toBeTruthy();
       const origin = /CMS_DEV_ORIGIN=(\S+)/.exec(output)[1];
       expect(output).toContain(`started romedb serve for storage/romedb/app.romedb at http://127.0.0.1:${port}`);
-      const routeIds = JSON.parse((await cossack(root, ['routes', '--json'])).stdout).data.manifest.filePathToId;
+      const routeIds = JSON.parse((await cossack(root, ['routes', '--json', '--full'])).stdout).data.manifest.filePathToId;
       const web = browserless(origin, routeIds, () => output);
       contains(await web.page('/auth/setup'), 'Set up your site');
       const setup = await web.post('/auth/setup', { code, siteTitle: 'Workers Dev', name: 'Ada', email: 'ada@example.com', password: 'long password' });
