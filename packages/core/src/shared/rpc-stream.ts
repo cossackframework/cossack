@@ -386,23 +386,26 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
     const object = value as Record<string, unknown>;
     if (options.handled?.(object)) return value;
     if (seen.has(object)) return fail('cyclic reference');
-    if (value instanceof Date) {
-        if (!Number.isFinite(Date.prototype.getTime.call(value))) return fail('invalid Date');
-        return options.plain ? Date.prototype.toISOString.call(value) : toWireValue(value);
+    const prototype = Object.getPrototypeOf(object);
+    if (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null) {
+        if (value instanceof Date) {
+            if (!Number.isFinite(Date.prototype.getTime.call(value))) return fail('invalid Date');
+            return options.plain ? Date.prototype.toISOString.call(value) : toWireValue(value);
+        }
+        if (value instanceof Response || value instanceof Request || value instanceof Headers)
+            return fail(value instanceof Response ? 'Response' : value instanceof Request ? 'Request' : 'Headers');
+        if (value instanceof WeakMap || value instanceof WeakSet || (typeof WeakRef !== 'undefined' && value instanceof WeakRef)) return fail('weak collection');
+        if (value instanceof Map || value instanceof Set) {
+            if (options.plain) return fail(value instanceof Map ? 'Map' : 'Set');
+            seen.add(object);
+            try {
+                return toWireValue(value, (item, position) => snapshotValue(item, `${path}${position}`, seen, options, depth + 1, '', true) ?? null);
+            } finally { seen.delete(object); }
+        }
+        if (value instanceof ArrayBuffer || ArrayBuffer.isView(value) || value instanceof Blob) return fail('binary value');
+        if (value instanceof RegExp || value instanceof Error || value instanceof Promise ||
+            value instanceof Number || value instanceof String || value instanceof Boolean) return fail('native object');
     }
-    if (value instanceof Response || value instanceof Request || value instanceof Headers)
-        return fail(value instanceof Response ? 'Response' : value instanceof Request ? 'Request' : 'Headers');
-    if (value instanceof WeakMap || value instanceof WeakSet || (typeof WeakRef !== 'undefined' && value instanceof WeakRef)) return fail('weak collection');
-    if (value instanceof Map || value instanceof Set) {
-        if (options.plain) return fail(value instanceof Map ? 'Map' : 'Set');
-        seen.add(object);
-        try {
-            return toWireValue(value, (item, position) => snapshotValue(item, `${path}${position}`, seen, options, depth + 1, '', true) ?? null);
-        } finally { seen.delete(object); }
-    }
-    if (value instanceof ArrayBuffer || ArrayBuffer.isView(value) || value instanceof Blob) return fail('binary value');
-    if (value instanceof RegExp || value instanceof Error || value instanceof Promise ||
-        value instanceof Number || value instanceof String || value instanceof Boolean) return fail('native object');
     seen.add(object);
     try {
         let toJSON: unknown;

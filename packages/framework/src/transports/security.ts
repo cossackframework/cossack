@@ -5,6 +5,7 @@ import type { RouterContext } from '../route-ids.js';
 import { readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RpcRequestTooLarge } from './http.js';
 import { logRpcFailure } from './rpc-logging.js';
 import { discardRequestBody } from '../request-body.js';
+import { keepPreparedHeaders } from '../server-logging.js';
 import { withRuntimeRouteParams } from '../runtime-websocket.js';
 import { isTransportPath, TRANSPORT_ACTION, TRANSPORT_GUARD_PATH, TRANSPORT_TARGET_PATH } from '../transport-routes.js';
 import { checkPageRouteParams, checkRouteParams, resolveComponentRpcTarget, resolveServiceRpcTarget } from './rpc-target.js';
@@ -39,7 +40,7 @@ export function protectTransport(ctx: RouterContext): MiddlewareHandler {
             const suppliedId = c.req.header('X-Cossack-Request-Id');
             const requestId = suppliedId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedId)
                 ? suppliedId : crypto.randomUUID();
-            c.res.headers.set('X-Cossack-Request-Id', requestId);
+            c.header('X-Cossack-Request-Id', requestId);
             const startedAt = performance.now();
             try {
                 const body = await readRpcRequest(c, ctx.rpcBodyLimits);
@@ -115,13 +116,18 @@ export function protectTransport(ctx: RouterContext): MiddlewareHandler {
             if (!middleware) return next();
             const response = await middleware(guarded, () => dispatch(position + 1));
             // `return next()` gives the Context, not a Response.
-            if (response instanceof Response) c.res = response;
+            if (response instanceof Response) {
+                keepPreparedHeaders(c);
+                c.res = response;
+            }
         };
         await dispatch(0);
-        const location = c.res.headers.get('Location');
-        if (c.req.method === 'POST' && c.res.status >= 300 && c.res.status < 400 && location) {
-            c.res.headers.delete('Location');
-            c.res = c.json({ _cossack_redirect: location }, 200);
+        if (c.req.method === 'POST' && c.res.status >= 300 && c.res.status < 400) {
+            const location = c.res.headers.get('Location');
+            if (location) {
+                c.res.headers.delete('Location');
+                c.res = c.json({ _cossack_redirect: location }, 200);
+            }
         }
         return c.res;
     };
