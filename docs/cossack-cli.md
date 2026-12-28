@@ -450,6 +450,8 @@ List the pages, layouts and API routes, including those of mounted packages. `co
 | Option | Description |
 | --- | --- |
 | `--verbose` | Add route details. |
+| `--json` | Return each route in a short form: address, file, methods and layouts. The routes of your project come first. |
+| `--json --full` | Return every detail of the routes, and the route IDs. For one route, use [`cossack inspect routes <route>`](#cossack-inspect). |
 | `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--markdown` | Include Markdown routes if the project does not record the `markdown` feature. |
 

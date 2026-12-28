@@ -1,3 +1,5 @@
+import { summarizeRoutes } from './route-summary.js';
+
 export function explainRoute(effective, route) {
   const sourcePage = effective.pages.find(candidate => candidate.filePath === route);
   const publicPages = effective.pages.filter(candidate => candidate.route === route);
@@ -122,7 +124,7 @@ export function checkRouteModel(effective, reserved = []) {
   }
   const ok = diagnostics.length === 0;
   const data = {
-    scope: 'routes', routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime,
+    scope: 'routes', ...summarizeRoutes(effective), runtime: effective.runtime,
     readiness: { staticMetadata: ok ? 'valid' : 'invalid', inheritance: 'not-checked', runtime: 'not-checked' },
   };
   return { ok, data, diagnostics };
@@ -137,7 +139,7 @@ export async function inspectProject(root, { scope, mode, route, locale, check =
       if (!explanation) throw Object.assign(new Error('No matching route. Inspect routes to list valid identities.'), { code: 'COSSACK_ROUTE_UNKNOWN' });
       return { ok: true, data: { scope, ...explanation }, diagnostics: [] };
     }
-    return { ok: true, data: { scope, routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime }, diagnostics: [] };
+    return { ok: true, data: { scope, ...summarizeRoutes(effective) }, diagnostics: [] };
   }
   if (scope === 'cloudflare') {
     const { summary, diagnostics } = await (await import('./deployment.js')).inspectDeployment(root, mode);

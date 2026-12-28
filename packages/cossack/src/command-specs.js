@@ -179,6 +179,7 @@ export const commandSpecs = {
     subcommands: { cloudflare: {}, routes: {}, providers: {}, workflows: {}, schedules: {}, templates: {} } }),
   routes: new CommandSpec({ name: 'routes', globals: ['json', 'help', 'dry-run'], flags: {
     mode, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),
+    full: bool('Return every detail of the routes. Needs --json.'),
     markdown: bool('Include Markdown routes. The Vite plugin must configure markdownProcessor.'),
   }, check: (_args, flags) => flags['dry-run'] === true && flags.generate !== true
     ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--dry-run requires --generate for routes.' }] : [] }),

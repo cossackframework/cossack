@@ -1,3 +1,4 @@
+import { buildEffectiveRouteModel } from '../src/scan-routes.js';
 import { inspectProject } from '../src/inspection-service.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
@@ -166,7 +167,11 @@ describe('Route inspection and explanation (CLI-04)', () => {
     expect(await inspectCommand(['routes'], { ...ctx, flags: { json: true } })).toBe(0);
     const result = JSON.parse(output.mock.calls[0][0]);
     expect(result.command).toBe('inspect');
-    const users = result.data.routes.find((route) => route.route === '/dashboard/users/:id');
+    expect(result.data.routes.find((route) => route.route === '/dashboard/users/:id')).toEqual({
+      route: '/dashboard/users/:id', kind: 'page', filePath: '/src/pages/dashboard/users/[id]/index.ts', transport: 'sse', serverMethods: ['load'],
+      layouts: ['/src/pages/layout.ts', '/src/pages/dashboard/layout.ts'],
+    });
+    const users = (await buildEffectiveRouteModel(ctx.cwd)).pages.find((route) => route.route === '/dashboard/users/:id');
     expect(users).toMatchObject({
       transport: 'sse',
       middlewares: 1,

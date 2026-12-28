@@ -302,9 +302,12 @@ describe('routes and inspection', () => {
     expect(code).toBe(0);
     expect(stderr).toBe('');
     const result = parseEnvelope(stdout);
-    const users = result.data.routes.find(route => route.params?.length);
+    const users = result.data.routes.find(route => route.route.includes(':'));
     expect(users).toMatchObject({ route: '/dashboard/users/:id', transport: 'sse' });
     expect(users.layouts).toContain('/src/pages/dashboard/layout.ts');
+    const full = parseEnvelope((await runCli(['routes', '--json', '--full'])).stdout).data;
+    expect(full.routes.find(route => route.params.length)).toMatchObject({ params: [{ name: 'id' }], routeId: expect.any(String) });
+    expect(full.manifest.filePathToId).toBeTypeOf('object');
     const explained = await runCli(['inspect', 'routes', '/dashboard/users/:id', '--json']);
     const explanation = parseEnvelope(explained.stdout);
     expect(explanation.data.reasons.join('\n')).toContain('Users (/src/pages/dashboard/layout.ts)');

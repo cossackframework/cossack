@@ -4,6 +4,7 @@ import { findProjectRoot } from '../fs-utils.js';
 import { inspectProviders } from '../providers-inspection.js';
 import { commandFailure, diagnosticCode, diagnosticMessage, writeResult } from '../output.js';
 import { buildEffectiveRouteModel } from '../scan-routes.js';
+import { summarizeRoutes } from '../route-summary.js';
 import { showCommandHelp, validateCommand, runWithSpec } from '../command-spec.js';
 
 const routesSpec = inspectRoutesSpec;
@@ -14,7 +15,7 @@ async function inspectRoutes(args, ctx, command) {
     const root = await findProjectRoot(ctx.cwd);
     const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
     if (ctx.flags.json === true) {
-      return { scope: 'routes', routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime };
+      return { scope: 'routes', ...summarizeRoutes(effective) };
     }
     for (const page of effective.pages) {
       console.log(`${page.route.padEnd(34)} ${String(page.transport ?? 'http').padEnd(15)} ${page.source}`);
