@@ -553,7 +553,7 @@ export function createApp(options: CreateAppOptions = {}) {
   }));
 
   app.use('*', createFlashMiddleware());
-  app.use('*', createAssetsMiddleware(routerContext));
+  app.use('*', createAssetsMiddleware(routerContext, { immutable: !options.runtimeAdapter && !import.meta.env?.DEV }));
 
   const realtimeTargetFor = async (c: Context, owner: RealtimeOwner, params: Record<string, string>): Promise<string | undefined> => {
     let name: string;

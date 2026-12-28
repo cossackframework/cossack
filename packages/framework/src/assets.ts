@@ -7,7 +7,31 @@ import { isBuildMetadataPath } from './runtime-constants.js';
 interface AssetOwner { filePath: string; pattern: string }
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 
-export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
+const NO_FILE_LIMIT = 2000;
+const NO_FILE_MS = 60_000;
+
+/** The paths where the binding had no file. Each question to it delays the page. */
+function createNoFilePaths() {
+  const until = new Map<string, number>();
+  return {
+    has(pathname: string): boolean {
+      const end = until.get(pathname);
+      if (end === undefined) return false;
+      if (Date.now() < end) return true;
+      until.delete(pathname);
+      return false;
+    },
+    add(pathname: string): void {
+      if (pathname.length > 256) return;
+      if (until.size >= NO_FILE_LIMIT) until.delete(until.keys().next().value!);
+      until.set(pathname, Date.now() + NO_FILE_MS);
+    },
+  };
+}
+
+/** Set `immutable` only where the files cannot change while the server runs, as on Cloudflare. */
+export function createAssetsMiddleware(ctx: RouterContext, { immutable = false } = {}): MiddlewareHandler {
+  const noFile = immutable ? createNoFilePaths() : undefined;
   const exact = new TrieRouter<AssetOwner>();
   const namespaces = new TrieRouter<AssetOwner>();
   const owners = resolvePageRouteFiles(Object.keys(ctx.pages)).map(filePath => ({
@@ -26,7 +50,9 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
     const assets = c.env?.ASSETS as AssetsBinding | undefined;
     if (!assets?.fetch || !['GET', 'HEAD'].includes(c.req.method)) return next();
     // Route and asset matchers can read encoded separators differently.
-    if (/%(?:2f|5c)/i.test(new URL(c.req.url).pathname)) return next();
+    const requested = new URL(c.req.url).pathname;
+    if (/%(?:2f|5c)/i.test(requested)) return next();
+    if (noFile?.has(requested)) return next();
     const pathname = c.req.path;
     // `//host` in a redirect Location sends the browser to another site.
     if (pathname.includes('//') || pathname.includes('\\')) return next();
@@ -51,6 +77,7 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
     if (fetched?.status === 404) {
       // On Node, reading `body` turns the light response into a slow one.
       if (fetched.headers.get('Content-Length') !== '0') await fetched.body?.cancel();
+      noFile?.add(requested);
       return next();
     }
     // Fetch responses can have immutable headers.

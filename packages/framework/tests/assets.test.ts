@@ -149,3 +149,52 @@ describe('Worker-first static assets', () => {
       expect(response.status).not.toBe(308);
     });
 });
+
+describe('paths without a file', () => {
+  const page = '/src/pages/index.ts';
+  function app(immutable: boolean) {
+    const files = new Set(['/logo.svg']);
+    const fetch = vi.fn(async (request: Request) => files.has(new URL(request.url).pathname)
+      ? new Response('file') : new Response(null, { status: 404 }));
+    const app = new Hono();
+    app.use('*', createAssetsMiddleware({ ...computeRouteIds([page], []), pages: { [page]: {} }, layouts: {} }, { immutable }));
+    app.get('*', c => c.text('page'));
+    const get = async (path: string) => (await app.request(path, undefined, { ASSETS: { fetch } })).text();
+    return { get, fetch, files };
+  }
+
+  it('asks the binding once for a page, and each time for a file', async () => {
+    const { get, fetch } = app(true);
+    for (const path of ['/', '/?tab=2', '/']) expect(await get(path)).toBe('page');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 2; i++) expect(await get('/logo.svg')).toBe('file');
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again after a minute, and drops the oldest path when there are too many', async () => {
+    vi.useFakeTimers();
+    try {
+      const { get, fetch, files } = app(true);
+      await get('/late.txt');
+      files.add('/late.txt');
+      expect(await get('/late.txt')).toBe('page');
+      vi.advanceTimersByTime(60_000);
+      expect(await get('/late.txt')).toBe('file');
+      await get('/first');
+      for (let i = 0; i < 2000; i++) await get(`/p/${i}`);
+      fetch.mockClear();
+      await get('/p/1999');
+      expect(fetch).not.toHaveBeenCalled();
+      await get('/first');
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('asks each time where files can change', async () => {
+    const { get, fetch, files } = app(false);
+    expect(await get('/new.txt')).toBe('page');
+    files.add('/new.txt');
+    expect(await get('/new.txt')).toBe('file');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
