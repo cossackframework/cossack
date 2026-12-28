@@ -17,6 +17,7 @@ const list = (description, values) => choices(description, values, { list: true,
 const database = choices('Database provider.', Object.keys(DATABASE_PROVIDERS), { aliases: ['dialect'] });
 const yes = bool('Accept defaults without prompting.', { aliases: ['y'] });
 const mode = str('Vite mode, which cloudflare.config.ts receives (default: production).');
+const fullRoutes = bool('Return every detail of the routes. Needs --json.');
 const commonDatabase = {
   config: str('ORM config path (default: orm.config.ts).'), mode,
   target: choices('Database target (default: local).', ['local', 'remote']),
@@ -172,14 +173,14 @@ export const commandSpecs = {
       providers: { flags: { mode } },
       workflows: { flags: { mode } },
       schedules: { flags: { mode } },
-      routes: { positionals: ['route'], flags: { mode, verbose: bool('Include route details.') } },
+      routes: { positionals: ['route'], flags: { mode, full: fullRoutes, verbose: bool('Include route details.') } },
     } }),
   check: new CommandSpec({ name: 'check', globals: readonly, positionals: ['scope'],
     flags: { mode, verbose: bool('Also list template hints.') },
-    subcommands: { cloudflare: {}, routes: {}, providers: {}, workflows: {}, schedules: {}, templates: {} } }),
+    subcommands: { cloudflare: {}, routes: { flags: { full: fullRoutes } }, providers: {}, workflows: {}, schedules: {}, templates: {} } }),
   routes: new CommandSpec({ name: 'routes', globals: ['json', 'help', 'dry-run'], flags: {
     mode, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),
-    full: bool('Return every detail of the routes. Needs --json.'),
+    full: fullRoutes,
     markdown: bool('Include Markdown routes. The Vite plugin must configure markdownProcessor.'),
   }, check: (_args, flags) => flags['dry-run'] === true && flags.generate !== true
     ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--dry-run requires --generate for routes.' }] : [] }),
@@ -244,5 +245,5 @@ for (const name of ['dev', 'build', 'start', 'ssg']) {
 }
 export const inspectRoutesSpec = new CommandSpec({
   name: 'inspect', globals: readonly, positionals: ['route'],
-  flags: { mode, verbose: bool('Include route details.') },
+  flags: { mode, full: fullRoutes, verbose: bool('Include route details.') },
 });

@@ -8,10 +8,14 @@ export function summarizeRoutes({ pages, layouts, runtime }) {
       route: page.route, kind: page.kind, filePath: page.filePath, package: page.package,
       transport: page.kind === 'api' ? null : page.transport, ssg: page.ssg,
       methods: page.apiContracts?.methods?.map(({ method }) => method),
-      serverMethods: page.serverMethods?.map(({ name }) => name),
+      serverMethods: page.serverMethods?.map(({ name, resource }) => resource ?? name),
       layouts: page.layouts, services: page.services,
     })),
     layouts: layouts.map(layout => short({ filePath: layout.filePath, package: layout.package, services: layout.services })),
     runtime: short({ name: runtime.name, mode: runtime.mode }),
   };
+}
+
+export function routeDetails({ pages, layouts, scaffold, runtime }) {
+  return { routes: pages, layouts, scaffold, runtime };
 }

@@ -1,4 +1,4 @@
-import { summarizeRoutes } from './route-summary.js';
+import { routeDetails, summarizeRoutes } from './route-summary.js';
 
 export function explainRoute(effective, route) {
   const sourcePage = effective.pages.find(candidate => candidate.filePath === route);
@@ -89,7 +89,7 @@ export async function reservedPathDiagnostics(root) {
     source: relative(root, diagnostic.file).split(sep).join('/') }));
 }
 
-export function checkRouteModel(effective, reserved = []) {
+export function checkRouteModel(effective, reserved = [], { full = false } = {}) {
   const diagnostics = [...effective.scaffold.diagnostics, ...effective.runtime.diagnostics, ...reserved];
   const add = (code, message, source) => diagnostics.push({ code, severity: 'error', message, source });
   for (const item of [...effective.pages, ...effective.layouts]) {
@@ -124,7 +124,7 @@ export function checkRouteModel(effective, reserved = []) {
   }
   const ok = diagnostics.length === 0;
   const data = {
-    scope: 'routes', ...summarizeRoutes(effective), runtime: effective.runtime,
+    scope: 'routes', ...(full ? routeDetails(effective) : summarizeRoutes(effective)), runtime: effective.runtime,
     readiness: { staticMetadata: ok ? 'valid' : 'invalid', inheritance: 'not-checked', runtime: 'not-checked' },
   };
   return { ok, data, diagnostics };
