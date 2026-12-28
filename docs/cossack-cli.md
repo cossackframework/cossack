@@ -463,7 +463,16 @@ Check the whole project. Run it after each change and in CI. It does not run you
 cossack check
 ```
 
-It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+
+It also warns about code that compiles and then fails or does nothing:
+
+| Code | Problem |
+| --- | --- |
+| `COSSACK_ENV_IN_BROWSER_CODE` | `render()` or a browser method reads `process.env`. |
+| `COSSACK_BROWSER_GLOBAL_ON_SERVER` | A field or `render()` uses `window`, `document` or browser storage, which the server does not have. |
+| `COSSACK_FIELD_NOT_STATE` | A method changes a field that `render()` shows, and the field has no `@State()`. |
+| `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. This is an error. |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 

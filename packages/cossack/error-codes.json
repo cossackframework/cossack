@@ -315,7 +315,9 @@
    "scaffold",
    "cms"
   ],
-  "messages": [],
+  "messages": [
+   "of your environment file.</p>"
+  ],
   "docs": [
    "cossack-cli.md#cossack-add-cms"
   ]
@@ -1021,6 +1023,17 @@
   ],
   "messages": [],
   "help": "The browser build cannot remove server code from this file, so it stops. Move the server part to a file in src/server/, or use it only in a method with @Server()."
+ },
+ "COSSACK_BROWSER_GLOBAL_ON_SERVER": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "….… uses …, which does not exist on the server, so the page fails. Read it in onMount()."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-check"
+  ]
  },
  "COSSACK_BUILD_BINDINGS_UNKNOWN": {
   "packages": [
@@ -2106,6 +2119,17 @@
    "… is not an ejected file. Ejected: …."
   ]
  },
+ "COSSACK_ENV_IN_BROWSER_CODE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "….… reads process.env.…. The browser runs this method too: it has no process, and the value would be in the page. Read it in init() and keep only what the page may show."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-check"
+  ]
+ },
  "COSSACK_FEATURE_ADD_FAILED": {
   "packages": [
    "cossack"
@@ -2128,6 +2152,17 @@
   ],
   "messages": [
    "Unknown feature: …. Available features: …"
+  ]
+ },
+ "COSSACK_FIELD_NOT_STATE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "….… changes …, and render() shows it, but … is not state, so the page keeps the old value. Add @State() to …."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-check"
   ]
  },
  "COSSACK_FILE_EXISTS": {
@@ -2383,6 +2418,14 @@
   "messages": [
    "The .cossack directory must be a regular directory.",
    "Translation types must be a regular file."
+  ]
+ },
+ "COSSACK_LINK_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No page or public file answers …."
   ]
  },
  "COSSACK_LOCALE_DEFAULT": {
@@ -2823,6 +2866,17 @@
   ],
   "messages": [
    "the middleware module of ' + key + ' must default-export an array of middleware.'); middlewares.push(...list); } for (const key of Object.keys(pluginModules).sort()) { const list = pluginModules[key].default; if (!Array.isArray(list)) throw new Error('[Cossack] COSSACK_PLUGIN_MIDDLEWARE_INVALID: ' + key.slice(1) + ' must default-export an array of middleware.'); // Tagged with the plugin's name, so the router runs them only while it is active. const plugin = key.split('/')[3]; middlewares.push(...list.map(middleware => Object.assign((c, next) => middleware(c, next), { cossackPlugin: plugin }))); } export default middlewares;"
+  ]
+ },
+ "COSSACK_PAGE_NOT_A_CLASS": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "A file that exports a function is an HTTP endpoint, so it must return a Response, not a template. For a page, export a class that extends Cossack."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-check"
   ]
  },
  "COSSACK_PAGE_SERVICES_UNSUPPORTED": {
@@ -4499,6 +4553,14 @@
   ],
   "messages": [
    "The … handler of …"
+  ]
+ },
+ "COSSACK_TEMPLATE_IMAGE_ALT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "<img> needs alt with a description of the image. Use alt=\"\" for a decorative image."
   ]
  },
  "COSSACK_TEMPLATE_INLINE_SCRIPT": {

@@ -1,6 +1,9 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { readFileSync } from 'node:fs';
+import type { ViteDevServer } from 'vite';
+import { codeFrame } from './vite-development-errors.js';
 
 export interface TemplateDiagnosticRecord {
   code: string;
@@ -145,5 +148,27 @@ export function startDevelopmentTemplateChecks(root: string, report: (file: stri
       if (timer) clearTimeout(timer);
       void worker.terminate();
     },
+  };
+}
+
+/** Shows the first template error in the browser, also after a reload, until it is fixed. */
+export function templateErrorOverlay(server: ViteDevServer): (file: string, diagnostics: TemplateDiagnosticRecord[]) => void {
+  const errors = new Map<string, TemplateDiagnosticRecord>();
+  const send = (target: { send(payload: import('vite').HotPayload): void }) => {
+    const [error] = errors.values();
+    if (!error) return;
+    let frame = '';
+    try { frame = codeFrame(readFileSync(join(server.config.root, error.file), 'utf8'), error.line); } catch { }
+    target.send({ type: 'error', err: { message: `${error.code}: ${error.message}`, stack: '', frame,
+      id: error.file, loc: { file: error.file, line: error.line, column: error.column }, plugin: 'cossack templates' } });
+  };
+  server.ws.on('connection', socket => send({ send: payload => socket.send(JSON.stringify(payload)) }));
+  return (file, diagnostics) => {
+    const error = diagnostics.find(diagnostic => diagnostic.severity === 'error');
+    const shown = errors.size;
+    if (error) errors.set(file, error); else errors.delete(file);
+    if (errors.size) send(server.ws);
+    // An empty update closes the overlay.
+    else if (shown) server.ws.send({ type: 'update', updates: [] });
   };
 }

@@ -21,7 +21,7 @@ async function project({ defects = true } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-check-templates-'));
   roots.push(root);
   await fs.cp(fixtures, root, { recursive: true });
-  if (!defects) for (const name of ['defects', 'misspelled-event.ts']) await fs.rm(path.join(root, name), { recursive: true });
+  if (!defects) for (const name of ['defects', 'misspelled-event.ts', 'image-alt.ts']) await fs.rm(path.join(root, name), { recursive: true });
   const config = JSON.parse(await fs.readFile(path.join(root, 'tsconfig.json'), 'utf8'));
   config.compilerOptions.paths = {
     '@cossackframework/renderer': [path.join(rendererSource, 'index.ts')],
@@ -41,7 +41,7 @@ it('reports each defect with file, line and column, and fails', async () => {
   expect(lines).toContain('defects/unknown-attribute.ts:5:11 - error COSSACK_TEMPLATE_UNKNOWN_ATTRIBUTE: <button> has no attribute "colour".');
   const defects = (await fs.readdir(path.join(cwd, 'defects'))).filter(file => file.endsWith('.ts'));
   for (const file of defects) expect(lines.some(line => new RegExp(`^defects/${file.replace('.', '\\.')}:\\d+:\\d+ - error `).test(line))).toBe(true);
-  expect(output.mock.calls.at(-1)[0]).toMatch(new RegExp(`^Templates in \\d+ file\\(s\\): ${defects.length} error\\(s\\), 2 warning\\(s\\)\\.`));
+  expect(output.mock.calls.at(-1)[0]).toMatch(new RegExp(`^Templates in \\d+ file\\(s\\): ${defects.length} error\\(s\\), 3 warning\\(s\\)\\.`));
   expect(lines).toContain('misspelled-event.ts:5:11 - warning COSSACK_TEMPLATE_UNKNOWN_EVENT: <button> has no @clik event. Did you mean @click?');
 });
 
@@ -50,7 +50,7 @@ it('emits one versioned JSON result', async () => {
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
   expect(await checkCommand(['templates'], { cwd, flags: { json: true } })).toBe(1);
   const result = JSON.parse(output.mock.calls[0][0]);
-  expect(result).toMatchObject({ schemaVersion: 1, command: 'check', ok: false, data: { scope: 'templates', errors: 20, warnings: 2 } });
+  expect(result).toMatchObject({ schemaVersion: 1, command: 'check', ok: false, data: { scope: 'templates', errors: 20, warnings: 3 } });
   expect(result.diagnostics).toContainEqual({
     code: 'COSSACK_TEMPLATE_SELF_CLOSING_ELEMENT', severity: 'error', file: 'defects/self-closing-element.ts', line: 5, column: 3,
     source: 'defects/self-closing-element.ts:5:3', message: expect.stringContaining('<div /> does not close the element'),

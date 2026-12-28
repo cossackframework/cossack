@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
-import { cossackSecurityPlugin, findUncheckedServerMethods, findUndecoratedHandlers } from './vite-security-plugin.js';
+import { cossackSecurityPlugin, findComponentMistakes, findTemplateEndpoint, findUncheckedServerMethods, findUndecoratedHandlers, type ComponentMistake } from './vite-security-plugin.js';
 
 export interface BrowserCodeProblem {
-  code: 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
+  code: ComponentMistake['code'] | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
   severity: 'error' | 'warning';
   message: string;
   file: string;
@@ -68,9 +68,14 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
     const context = { environment: { name: 'client' }, warn: (message: string) => add(message, 'warning') };
     const source = readFileSync(file, 'utf8');
     try {
+      const lineOf = (offset: number) => source.slice(0, offset).split('\n').length;
+      const template = name.startsWith('src/pages/') ? findTemplateEndpoint(source) : null;
+      if (template !== null) {
+        diagnostics.push({ code: 'COSSACK_PAGE_NOT_A_CLASS', severity: 'error', file: name, line: lineOf(template),
+          message: 'A file that exports a function is an HTTP endpoint, so it must return a Response, not a template. For a page, export a class that extends Cossack.' });
+      }
       const stub = await plugin.load.call(context, file);
       if (stub) continue;
-      const lineOf = (offset: number) => source.slice(0, offset).split('\n').length;
       const handlers = findUndecoratedHandlers(source, file, { file, root });
       for (const handler of handlers) {
         diagnostics.push({ code: 'COSSACK_HANDLER_UNDECORATED', severity: 'error', file: name, line: lineOf(handler.offset),
@@ -79,6 +84,9 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
       for (const { className, method, offset } of findUncheckedServerMethods(source, file, { file, root })) {
         diagnostics.push({ code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'warning', file: name, line: lineOf(offset),
           message: `${className}.${method} takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input }).` });
+      }
+      for (const { code, message, offset } of findComponentMistakes(source, file, { file, root })) {
+        diagnostics.push({ code, severity: 'warning', file: name, line: lineOf(offset), message });
       }
       if (handlers.length) continue;
       const result = await plugin.transform.call(context, source, file) as { code: string } | undefined;

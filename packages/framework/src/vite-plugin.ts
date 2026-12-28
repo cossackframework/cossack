@@ -2,6 +2,7 @@ export { cossackWorkflows } from './vite-workflows.js';
 export { cossackSchedules } from './vite-schedules.js';
 export { cossackBuildBudgets } from './vite-build-budgets.js';
 export { cossackDevelopmentErrors } from './vite-development-errors.js';
+export { cossackHotUpdates } from './vite-hot-updates.js';
 import { checkConfigBuildRequirements } from './config-preflight.js';
 import type { ConfigRuntime } from './config-requirements.js';
 import { generateConfigTypes, discoverConfigSources } from './config-codegen.js';
@@ -12,7 +13,7 @@ import { logRuntimeFailure } from '@cossackframework/core/server-diagnostics';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { installDevelopmentTraceBridge, TRACE_BRIDGE_MODULE } from './vite-development-traces.js';
 import { installPublicReloadPrivacy } from './vite-public-diagnostics.js';
-import { buildTemplateCheck, formatTemplateDiagnostic, startDevelopmentTemplateChecks } from './vite-template-diagnostics.js';
+import { buildTemplateCheck, formatTemplateDiagnostic, startDevelopmentTemplateChecks, templateErrorOverlay } from './vite-template-diagnostics.js';
 import { clientOptimizedDependencies, linkedDependenciesConfig, linkedDependencyFolders, restartOnLinkedRebuilds, ssrOptimizedDependencies, type LinkedDependency } from './vite-dependency-optimization.js';
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { resolve, dirname, relative } from 'path';
@@ -498,7 +499,9 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         }
         if (options.templateDiagnostics !== false && server.httpServer && !server.config.server?.middlewareMode) {
           const logger = server.config.logger;
+          const overlay = templateErrorOverlay(server);
           const checks = startDevelopmentTemplateChecks(projectRoot, (file, diagnostics) => {
+            overlay(file, diagnostics);
             if (!diagnostics.length) logger.info(`[cossack] ${file}: templates are clean.`, { timestamp: true });
             for (const diagnostic of diagnostics) {
               const line = `[cossack] ${formatTemplateDiagnostic(diagnostic)}`;

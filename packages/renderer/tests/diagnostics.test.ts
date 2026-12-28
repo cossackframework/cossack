@@ -39,6 +39,10 @@ describe('template diagnostics', () => {
     expect(source.slice(error.start, error.start + error.length).length).toBe(error.length);
   });
 
+  it('warns about an image without alt', () => {
+    expect(check('image-alt.ts').map(({ code, severity, line }) => [code, severity, line])).toEqual([['COSSACK_TEMPLATE_IMAGE_ALT', 'warning', 4]]);
+  });
+
   it('points at the exact source text', () => {
     const [unknown] = check('defects/unknown-attribute.ts');
     expect(unknown).toMatchObject({ line: 5, column: 11, length: 'colour'.length });

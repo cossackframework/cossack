@@ -221,6 +221,8 @@ The type of a row now has only what the query loads. Run `cossack typecheck` and
 | A `vitest.config.ts` with plugins of Cossack | `export default cossackTest()` from [`cossack/vitest`](./testing.md) |
 | `cossack check templates` as the check script | `cossack check` runs it together with all other checks |
 | Nothing reported a server method that takes arguments without a schema | `cossack check` warns with `COSSACK_SERVER_INPUT_MISSING`. Add [`@Server({ input })`](./validation.md). |
+| `@Server()` on `render()`, `head()`, `onMount()`, `onCleanup()` or `clientInit()` made the browser call the server again and again | The build refuses it. Remove the decorator. |
+| A page file that exported a function could return a template, and answered 500 | The error says to export a class. `cossack check` finds it. |
 | `cossack docs` printed every guide | It prints the list of pages. Use `cossack docs search <words>` or `cossack docs <page>`. |
 | `cossack routes --json`, `cossack inspect routes --json` and `cossack check routes --json` returned every detail | They return a short form. `--full` returns the old one. |
 | `cossack docs --json` returned every detail | It returns a short form. `--full` returns the old one. |

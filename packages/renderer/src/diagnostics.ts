@@ -412,6 +412,10 @@ class TypeRules {
     const attributes = known ? this.propertyType(map, key!)! : svg ? this.types.svgGlobal : this.types.global;
     const elementType = key === undefined ? undefined : this.propertyType(svg ? this.types.svgElements : this.types.htmlElements, key);
     for (const attribute of element.attributes) this.elementAttribute(element, attribute, attributes, known, elementType);
+    const names = new Set(element.attributes.map(({ name }) => name.toLowerCase()));
+    if (!svg && element.name === 'img' && !['alt', '.alt', '...', 'aria-hidden'].some(name => names.has(name))) {
+      this.report('COSSACK_TEMPLATE_IMAGE_ALT', 'warning', '<img> needs alt with a description of the image. Use alt="" for a decorative image.', this.template.position(element.startTag.start), this.template.position(element.startTag.end));
+    }
   }
 
   private svgTag(tag: string): string | undefined {

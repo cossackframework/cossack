@@ -18,6 +18,7 @@ const SKIPPED = /node_modules|\/dist\/|\/tests?\/|\/stubs\/|\/pages\/|\/template
 
 /** Git leaves out the files that `pnpm sync` copies, which exist only after a build. */
 function files(directory) {
+  if (!fs.existsSync(directory)) return [];
   return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', directory], { cwd: root, encoding: 'utf8' })
     .split('\0').filter(file => /\.(?:ts|js|mjs)$/.test(file) && !SKIPPED.test(`/${file}`)).sort().map(file => path.join(root, file)).filter(file => fs.existsSync(file));
 }

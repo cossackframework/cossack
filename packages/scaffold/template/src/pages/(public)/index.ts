@@ -67,6 +67,7 @@ export default class IndexPage extends Cossack {
                         onSubmit: this.handleSubmit,
                     })}
                 </div>
+                ${import.meta.env.DEV ? html`<p class="mt-8 text-center text-sm text-muted-foreground">Edit <code>src/pages/(public)/index.ts</code> to change this page.</p>` : null}
             </div>
         `;
     }

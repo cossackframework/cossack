@@ -6,6 +6,7 @@ import { isBuiltin } from 'node:module';
 import { dirname, isAbsolute, join, posix, resolve as resolvePath } from 'node:path';
 import { isHttpHandlerProgram } from './page-inspection.js';
 import { servedFile } from './package-mounts.js';
+import type { HotModule, HotModuleApi } from './vite-hot-updates.js';
 
 export interface CossackSecurityPluginOptions {
   devWarning?: boolean;
@@ -101,6 +102,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
   const plugin: Plugin = {
     name: 'cossack-security',
     enforce: 'pre',
+    api: { inspectHotModule: (code, id) => shouldProcessFile(id) ? inspectHotModule(code, id, discoveryOptions(id)) : null } satisfies HotModuleApi,
 
     configResolved(config) {
       projectRoot = config.root;
@@ -1542,6 +1544,9 @@ function memberDecoratorNames(program: any): { aliases: ReadonlyMap<string, stri
 }
 
 /** Skips getters and setters. render() reads them, and the search for calls does not see that. */
+const BROWSER_LIFECYCLE: ReadonlySet<string> = new Set(['render', 'loadingTemplate', 'head', 'onMount', 'onCleanup', 'clientInit', 'onNavigateComplete']);
+const lineAt = (code: string, offset: number) => code.slice(0, offset).split('\n').length;
+
 function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
   const methods: AstMethod[] = [];
   const { aliases, namespaces } = memberDecoratorNames(program);
@@ -1557,6 +1562,7 @@ function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
     canonical ??= typedMemberDecorator(callee) ?? (callee?.type === 'Identifier' ? callee.name : undefined);
     return canonical ? `@${canonical}${code.slice(callee.end, d.end)}` : sourceSlice(code, d);
   });
+  const isService = cls?.superClass?.name === 'CossackService' || (cls?.decorators ?? []).some((decorator: any) => ['Service', 'Injectable'].includes(decoratorCallee(decorator)?.name));
   for (const member of cls?.body?.body ?? []) {
     const decorators = decoratorSources(member);
     const serverOnly = decorators.some((d) => SERVER_MEMBER_DECORATOR.test(d));
@@ -1568,6 +1574,9 @@ function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
       if (member.kind === 'constructor') continue;
       const name = memberKeyName(member.key);
       if (name === null) continue;
+      if (serverOnly && !isService && BROWSER_LIFECYCLE.has(name)) {
+        throw new Error(`[Cossack Security] ${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line ${lineAt(code, member.key.start)}.`);
+      }
       const fn = member.value;
       const body = fn?.body;
       if (!body || body.type !== 'BlockStatement') continue;
@@ -1897,6 +1906,39 @@ function analyzeClassMethods(
   return { methods, preserved, handlers: computeUndecoratedHandlers(cls, methods, preserved, handlerCalls) };
 }
 
+/** Null when the browser cannot replace the classes of this module while the page is open. */
+function inspectHotModule(code: string, id: string, options: ClassDiscoveryOptions): HotModule | null {
+  const { program, imported } = new ParsedModule(code).discover(options);
+  if (!program) return null;
+  const classes = new Map([...frameworkClasses(program, imported)].map(cls => [cls, classNameOf(program, cls)]));
+  if (!classes.size) return null;
+  const names = new Set(classes.values());
+  const removed: Array<[number, number]> = [];
+  for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') { removed.push([statement.start, statement.end]); continue; }
+    if (!statement.type.startsWith('Export') || statement.exportKind === 'type') continue;
+    const { declaration, specifiers } = statement;
+    const exportsClasses = statement.type !== 'ExportAllDeclaration' && !statement.source && (declaration
+      ? /^TS(?:Interface|TypeAlias)/.test(declaration.type) || (classes.has(declaration) && declaration.id) || (declaration.type === 'Identifier' && names.has(declaration.name))
+      : specifiers.every((specifier: any) => specifier.exportKind === 'type' || names.has(specifier.local.name)));
+    if (!exportsClasses) return null;
+  }
+  try {
+    for (const [cls, name] of classes) {
+      if (!name || cls.body.body.some((member: any) => member.key?.type === 'PrivateIdentifier' || member.type === 'StaticBlock')) return null;
+      const { methods, preserved } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
+      for (const method of methods) {
+        if (method.member.type === 'MethodDefinition' && !method.isStatic && !method.hasServerDecorator && preserved.has(method.name) && (!BROWSER_LIFECYCLE.has(method.name) || method.name === 'render' || method.name === 'loadingTemplate')) {
+          removed.push([method.bodyStart, method.bodyEnd]);
+        }
+      }
+    }
+  } catch { return null; }
+  let signature = code;
+  for (const [start, end] of removed.sort((a, b) => b[0] - a[0])) signature = signature.slice(0, start) + signature.slice(end);
+  return { signature: signature.replace(/\s+/g, ' ').trim(), classes: [...names] as string[] };
+}
+
 export interface CompilerMethodFact {
   name: string;
   resource?: string;
@@ -2214,6 +2256,104 @@ export function findUncheckedServerMethods(code: string, id: string, discovery: 
     const names = options.properties.map((property: any) => memberKeyName(property.key));
     return !names.includes('input') && !names.includes('rpc');
   }).map(({ name, member }) => ({ className: classNameOf(program, cls) ?? 'Anonymous', method: name, offset: member.key.start })));
+}
+
+export interface ComponentMistake { code: 'COSSACK_ENV_IN_BROWSER_CODE' | 'COSSACK_BROWSER_GLOBAL_ON_SERVER' | 'COSSACK_FIELD_NOT_STATE'; message: string; offset: number }
+
+const BROWSER_GLOBALS: ReadonlySet<string> = new Set(['window', 'document', 'localStorage', 'sessionStorage']);
+const FUNCTION_NODES: ReadonlySet<string> = new Set(['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression', 'ClassExpression', 'ClassDeclaration']);
+
+function visitNodes(node: any, visit: (node: any, parent?: any) => boolean | void, parent?: any): void {
+  if (!node || typeof node.type !== 'string' || visit(node, parent) === false) return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'parent' || TYPE_ONLY_KEYS.has(key)) continue;
+    for (const child of Array.isArray(value) ? value : [value]) visitNodes(child, visit, node);
+  }
+}
+
+const fieldOfThis = (node: any): string | null => node?.type === 'MemberExpression' && !node.computed && node.object?.type === 'ThisExpression' && node.property?.type === 'Identifier' ? node.property.name : null;
+
+/** Mistakes that compile, and then fail or do nothing at run time. */
+export function findComponentMistakes(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): ComponentMistake[] {
+  const { program, imported } = new ParsedModule(code).discover(discovery);
+  if (!program) return [];
+  const mistakes: ComponentMistake[] = [];
+  const declared = new Set<string>();
+  visitNodes(program, node => {
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') declared.add(node.id.name);
+    if (node.type === 'ImportSpecifier' || node.type === 'ImportDefaultSpecifier') declared.add(node.local.name);
+    if (FUNCTION_NODES.has(node.type)) for (const parameter of node.params ?? []) if (parameter.type === 'Identifier') declared.add(parameter.name);
+  });
+  for (const cls of frameworkClasses(program, imported)) {
+    const className = classNameOf(program, cls) ?? 'Anonymous';
+    const { methods, preserved } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
+    const inBrowser = methods.filter(method => preserved.has(method.name) && !method.hasServerDecorator);
+    for (const { name, member } of inBrowser) visitNodes(member.value, node => {
+      const env = node.type === 'MemberExpression' && node.object?.type === 'MemberExpression' && node.object.object?.name === 'process' && memberPropertyName(node.object) === 'env' ? memberPropertyName(node) : null;
+      if (env && env !== 'NODE_ENV') mistakes.push({ code: 'COSSACK_ENV_IN_BROWSER_CODE', offset: node.start,
+        message: `${className}.${name} reads process.env.${env}. The browser runs this method too: it has no process, and the value would be in the page. Read it in init() and keep only what the page may show.` });
+    });
+
+    const fields = (cls.body?.body ?? []).filter((member: any) => member.type === 'PropertyDefinition' && !member.static && !member.declare && member.key?.type === 'Identifier' && !member.computed);
+    const renders = methods.filter(method => method.name === 'render' && !method.isStatic);
+    const onServer = [...fields.map((field: any) => ({ name: field.key.name, node: field.value })), ...renders.map(method => ({ name: 'render', node: method.member.value.body }))];
+    for (const { name, node } of onServer) {
+      if (!node || /\btypeof\s+(?:window|document)\b|\bisServer\b|\bisClient\b|import\.meta\.env\.SSR/.test(code.slice(node.start, node.end))) continue;
+      let found = false;
+      visitNodes(node, child => {
+        if (found || FUNCTION_NODES.has(child.type)) return false;
+        if (child.type !== 'MemberExpression' || child.object?.type !== 'Identifier' || !BROWSER_GLOBALS.has(child.object.name) || declared.has(child.object.name)) return;
+        found = true;
+        mistakes.push({ code: 'COSSACK_BROWSER_GLOBAL_ON_SERVER', offset: child.start,
+          message: `${className}.${name} uses ${child.object.name}, which does not exist on the server, so the page fails. Read it in onMount().` });
+      });
+    }
+
+    const plain = new Map<string, any>(fields.filter((field: any) => !field.decorators?.length && !FUNCTION_NODES.has(field.value?.type) && !/^server\$/.test(code.slice(field.value?.start ?? 0, field.value?.end ?? 0)))
+      .map((field: any) => [field.key.name, field]));
+    const shown = new Set<string>();
+    for (const { member } of renders) visitNodes(member.value, (node, parent) => {
+      // An event handler reads a field without showing it. Only a callback such as map(), and a function with a template, draw.
+      if (parent && FUNCTION_NODES.has(node.type) && parent.type !== 'CallExpression' && !/\bhtml\s*`/.test(code.slice(node.start, node.end))) return false;
+      const field = fieldOfThis(node);
+      if (field) shown.add(field);
+    });
+    const reported = new Set<string>();
+    for (const { name, member, decorators } of methods) {
+      if (!decorators.length || /\bthis\s*\.\s*requestUpdate\b/.test(code.slice(member.start, member.end))) continue;
+      const changed: Array<[string, number]> = [];
+      visitNodes(member.value, node => {
+        const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : null;
+        const field = fieldOfThis(target);
+        if (field) changed.push([field, node.start]);
+      });
+      if (!changed.length || !changed.every(([field]) => plain.has(field))) continue;
+      for (const [field, offset] of changed) {
+        if (!shown.has(field) || reported.has(field)) continue;
+        reported.add(field);
+        mistakes.push({ code: 'COSSACK_FIELD_NOT_STATE', offset,
+          message: `${className}.${name} changes ${field}, and render() shows it, but ${field} is not state, so the page keeps the old value. Add @State() to ${field}.` });
+      }
+    }
+  }
+  return mistakes;
+}
+
+/** A page file that exports a function is an HTTP endpoint, which must return a Response. */
+export function findTemplateEndpoint(code: string): number | null {
+  const program = parseProgram(code);
+  const main = program?.body.find((statement: any) => statement.type === 'ExportDefaultDeclaration')?.declaration;
+  if (!main || !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(main.type)) return null;
+  let offset: number | null = null;
+  const returned = (node: any) => {
+    const value = unwrapExpression(node);
+    if (offset === null && value?.type === 'TaggedTemplateExpression' && value.tag?.name === 'html') offset = value.start;
+  };
+  visitNodes(main, node => {
+    if (node.type === 'ReturnStatement') returned(node.argument);
+    if (node.type === 'ArrowFunctionExpression' && node.expression) returned(node.body);
+  });
+  return offset;
 }
 
 function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {
