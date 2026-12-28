@@ -816,7 +816,7 @@ it('serves hashed build output before the framework and public files behind poli
     const record = await request('/vault/record.txt', { headers: open });
     expect(record.status).toBe(200);
     expect(await record.text()).toBe('vault static body file');
-    expect(record.headers.get('content-type')).toBe('text/plain');
+    expect(record.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(record.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
     expect(record.headers.get('x-vault-policy')).toBe('ran');
     expect(record.headers.get('x-node-pipeline')).toBe('ran');
