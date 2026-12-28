@@ -103,6 +103,8 @@ function actions<T extends abstract new (...args: any[]) => object>(Base: T) {
             }, { highWaterMark: 0 }));
         }
         @Server() async echo(value: unknown) { this.effectOwner.runs++; return value; }
+        @Server({ input: input.args(input.string().optional(), input.string().nullable(), input.string().optional()) })
+        async absentArguments(...values: unknown[]) { this.effectOwner.runs++; return values.map(value => value === undefined ? 'undefined' : value === null ? 'null' : value); }
         @Server() async structured() { this.effectOwner.runs++; return wireData(); }
         @Server() rootJson() { return { toJSON(key: string) { return { key }; } }; }
         @Server() async *rootJsonStream() { yield this.rootJson(); return this.rootJson(); }
@@ -595,6 +597,10 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         for await (const value of call) values.push(value);
         expect(values).toEqual([expectedWireData]); expect(await call).toEqual(expectedWireData);
         expect(effects.current.jsonCalls).toBe(2); settled();
+    });
+    it('keeps an argument that is undefined apart from null', async () => {
+        expect(await wire.target.absentArguments(undefined, null, 'last')).toEqual(['undefined', 'null', 'last']);
+        expect(await wire.target.absentArguments('first', null, undefined)).toEqual(['first', 'null', 'undefined']); settled();
     });
     it('normalizes client payloads before dispatch without invoking hooks twice', async () => {
         expect(await wire.target.echo(wireData())).toEqual(expectedWireData);

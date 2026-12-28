@@ -63,6 +63,8 @@ Arguments, results, yields and public state keep these types: strings, finite nu
 
 An HTTP client of an [API route](./api-routes.md) gets JSON, where a `Date` is a string.
 
+An argument that is `undefined` stays `undefined`, so a method can have optional parameters before others.
+
 Functions, invalid dates, `NaN`, circular objects, binary data and an object with a field named `$cossack` fail with `COSSACK_RPC_SERIALIZATION_FAILED`, and the error names the path. A returned model sends all its fields, also `private` ones, so return only the fields that the browser may see.
 
 ## Upload files

@@ -1,4 +1,5 @@
 import { snapshotRpcValue } from './rpc-stream';
+import { keepAbsentArguments } from './wire';
 
 export function snapshotRpcPayload(payload: unknown[]): { payload: unknown[]; files: Map<string, File> } {
     const files = new Map<string, File>();
@@ -20,7 +21,7 @@ export function snapshotRpcPayload(payload: unknown[]): { payload: unknown[]; fi
         }
         return value;
     };
-    return { payload: extract(normalized), files };
+    return { payload: keepAbsentArguments(payload, extract(normalized)), files };
 }
 
 export function rpcFormData(body: Record<string, unknown>, files: Map<string, File>): FormData {

@@ -16,6 +16,7 @@ import { readRpcJsonResponse, readRpcHttpError } from './rpc-json';
 import { awaitRpcResponse } from './rpc-response';
 import { sendRpcUpload } from './rpc-upload';
 import { rpcFormData } from './rpc-files';
+import { keepAbsentArguments } from './wire';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { TRANSPORT_ROUTES } from './transport-routes';
 import { followServerRedirect, invalidateClientPageCache } from './page-cache';
@@ -288,7 +289,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
             try {
                 const files = new Map<string, File>();
                 const normalizedArgs = snapshotRpcValue(args, 'payload', { handled: handledByUpload }) as unknown[];
-                payload = normalizedArgs.map(arg => extractFilesFromArg(arg, files));
+                payload = keepAbsentArguments(args, normalizedArgs.map(arg => extractFilesFromArg(arg, files)));
                 const liveState = callState(component, optimisticRequestState(component, component.getPublicState()));
                 requestState = liveState;
                 requestState = snapshotTransportState(liveState);
@@ -477,7 +478,7 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
             let requestState: Record<string, unknown> = {};
             try {
                 requestState = optimisticRequestState(component, component.getPublicState());
-                payload = snapshotRpcValue(payload, 'payload') as unknown[];
+                payload = keepAbsentArguments(args, snapshotRpcValue(payload, 'payload') as unknown[]);
                 requestState = snapshotTransportState(requestState);
                 message = JSON.stringify({
                     v: 1,
