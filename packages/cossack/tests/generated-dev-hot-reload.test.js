@@ -74,6 +74,25 @@ it.each(['node', 'cloudflare'])('keeps the state of an open page when its templa
     await expect.poll(() => tab.innerText('body').catch(() => ''), { timeout: 15_000 }).toContain("reading 'name'");
     await save({ title: 'six', start: 500 });
     await expect.poll(title, { timeout: 15_000 }).toBe('six');
+
+    // The page receives the old module only after the change.
+    await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+    let release, asked;
+    const changed = new Promise(resolve => { release = resolve; });
+    const requested = new Promise(resolve => { asked = resolve; });
+    await tab.route(url => url.pathname === '/src/pages/hot/index.ts', async route => {
+      const response = await route.fetch();
+      asked();
+      await changed;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await tab.reload({ waitUntil: 'commit' });
+    await requested;
+    const updates = () => output.split('hmr update').length, sent = updates();
+    await fs.writeFile(file, page({ title: 'seven', start: 500 }));
+    await expect.poll(updates, { timeout: 15_000 }).toBeGreaterThan(sent);
+    release();
+    await expect.poll(title, { timeout: 15_000 }).toBe('seven');
   } finally {
     await browser?.close();
     if (child.connected) child.send('STOP'); else child.kill('SIGTERM');
