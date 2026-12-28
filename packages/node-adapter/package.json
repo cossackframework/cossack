@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/node-adapter",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "type": "module",
   "description": "Node.js runtime adapter for the Cossack Framework",
   "license": "MIT",
