@@ -1,7 +1,9 @@
-import {
-    generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
-    type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON,
+import type {
+    AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+
+// This library is large, and most requests do not need it.
+const webauthn = () => import('@simplewebauthn/server');
 
 export type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON };
 
@@ -25,6 +27,7 @@ export interface RegisteredPasskey extends StoredPasskey {
 }
 
 export async function passkeyRegistrationOptions(config: PasskeyConfig, user: { id: string; name: string; displayName?: string }, existing: readonly StoredPasskey[] = []): Promise<PublicKeyCredentialCreationOptionsJSON> {
+    const { generateRegistrationOptions } = await webauthn();
     return generateRegistrationOptions({
         rpName: config.rpName, rpID: config.rpID, userName: user.name, userDisplayName: user.displayName ?? user.name,
         userID: new TextEncoder().encode(user.id), attestationType: 'none',
@@ -34,6 +37,7 @@ export async function passkeyRegistrationOptions(config: PasskeyConfig, user: { 
 }
 
 export async function verifyPasskeyRegistration(config: PasskeyConfig, response: RegistrationResponseJSON, expectedChallenge: string): Promise<RegisteredPasskey | null> {
+    const { verifyRegistrationResponse } = await webauthn();
     try {
         const result = await verifyRegistrationResponse({
             response, expectedChallenge, expectedOrigin: [...[config.origin].flat()], expectedRPID: config.rpID, requireUserVerification: true,
@@ -50,6 +54,7 @@ export async function verifyPasskeyRegistration(config: PasskeyConfig, response:
 }
 
 export async function passkeyAuthenticationOptions(config: PasskeyConfig, allow: readonly StoredPasskey[] = []): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const { generateAuthenticationOptions } = await webauthn();
     return generateAuthenticationOptions({
         rpID: config.rpID, userVerification: 'required',
         ...(allow.length ? { allowCredentials: allow.map(passkey => ({ id: passkey.id, ...(passkey.transports ? { transports: [...passkey.transports] } : {}) })) } : {}),
@@ -59,6 +64,7 @@ export async function passkeyAuthenticationOptions(config: PasskeyConfig, allow:
 /** Returns the new signature counter to store, or null when the answer is not valid. */
 export async function verifyPasskeyAuthentication(config: PasskeyConfig, response: AuthenticationResponseJSON, expectedChallenge: string, passkey: StoredPasskey): Promise<{ counter: number } | null> {
     if (response?.id !== passkey.id) return null;
+    const { verifyAuthenticationResponse } = await webauthn();
     try {
         const result = await verifyAuthenticationResponse({
             response, expectedChallenge, expectedOrigin: [...[config.origin].flat()], expectedRPID: config.rpID, requireUserVerification: true,
