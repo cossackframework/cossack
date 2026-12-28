@@ -389,5 +389,16 @@ describe('content helpers', () => {
         const at = Date.UTC(2026, 9, 16, 23, 30);
         expect(formatSiteDate(at, { 'general.timezone': 'UTC', 'general.dateFormat': 'long' })).toBe('October 16, 2026');
         expect(formatSiteDate(at, { 'general.timezone': 'Asia/Ho_Chi_Minh', 'general.dateFormat': 'iso' }, { time: '24h' })).toBe('2026-10-17 06:30');
+        expect(formatSiteDate(at, { 'general.timezone': 'UTC', 'general.dateFormat': 'us' }, { time: '12h' })).toBe('10/16/2026 11:30 pm');
+        expect(formatSiteDate(at, { 'general.timezone': 'Not/AZone', 'general.dateFormat': 'medium' })).toBe('Oct 16, 2026');
+        const { DateTimeFormat } = Intl;
+        let created = 0;
+        Intl.DateTimeFormat = class extends DateTimeFormat {
+            constructor(...options: ConstructorParameters<typeof DateTimeFormat>) { super(...options); created++; }
+        } as typeof DateTimeFormat;
+        try {
+            for (let index = 0; index < 50; index++) formatSiteDate(at + index, { 'general.timezone': 'Europe/Paris', 'general.dateFormat': 'eu' }, { time: '24h' });
+        } finally { Intl.DateTimeFormat = DateTimeFormat; }
+        expect(created).toBe(2);
     });
 });

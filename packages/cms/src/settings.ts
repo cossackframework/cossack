@@ -388,19 +388,40 @@ export interface SiteSettings {
     readonly [key: string]: unknown;
 }
 
+const DATE_PARTS = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
+const DATE_STYLES = { medium: { dateStyle: 'medium' }, long: { dateStyle: 'long' } } as const;
+const CLOCKS = { '12h': { hour: 'numeric', minute: '2-digit', hour12: true }, '24h': { hour: 'numeric', minute: '2-digit', hour12: false } } as const;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** A formatter takes far longer to create than to use. Throws for an unknown time zone. */
+function dateFormatter(name: string, timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    const key = `${name} ${timeZone}`;
+    let formatter = formatters.get(key);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', { timeZone, ...options });
+        if (formatters.size >= 200) formatters.clear();
+        formatters.set(key, formatter);
+    }
+    return formatter;
+}
+
 export function formatSiteDate(value: number, settings: Pick<SiteSettings, 'general.timezone' | 'general.dateFormat'>, options: { time?: false | keyof typeof TIME_FORMATS } = {}): string {
     const timeZone = validTimeZone(settings['general.timezone']) ? settings['general.timezone'] : 'UTC';
-    const date = new Date(value);
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
-    const text = settings['general.dateFormat'] === 'iso' ? `${parts.year}-${parts.month}-${parts.day}`
-        : settings['general.dateFormat'] === 'us' ? `${parts.month}/${parts.day}/${parts.year}`
-        : settings['general.dateFormat'] === 'eu' ? `${parts.day}/${parts.month}/${parts.year}`
-        : new Intl.DateTimeFormat('en-US', { timeZone, dateStyle: settings['general.dateFormat'] === 'medium' ? 'medium' : 'long' }).format(date);
+    const date = new Date(value), format = settings['general.dateFormat'];
+    let text: string;
+    if (format === 'iso' || format === 'us' || format === 'eu') {
+        const { year, month, day } = Object.fromEntries(dateFormatter('parts', timeZone, DATE_PARTS).formatToParts(date).map(part => [part.type, part.value]));
+        text = format === 'iso' ? `${year}-${month}-${day}` : format === 'us' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`;
+    } else {
+        const style = format === 'medium' ? 'medium' : 'long';
+        text = dateFormatter(style, timeZone, DATE_STYLES[style]).format(date);
+    }
     if (!options.time) return text;
-    const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: options.time === '12h' }).format(date);
-    return `${text} ${options.time === '12h' ? time.toLowerCase() : time}`;
+    const clock = options.time === '12h' ? '12h' : '24h';
+    const time = dateFormatter(clock, timeZone, CLOCKS[clock]).format(date);
+    return `${text} ${clock === '12h' ? time.toLowerCase() : time}`;
 }
 
 export function validTimeZone(zone: string): boolean {
-    try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+    try { dateFormatter('parts', zone, DATE_PARTS); return true; } catch { return false; }
 }
