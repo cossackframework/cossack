@@ -36,6 +36,10 @@ it.each(['node', 'cloudflare'])('keeps the state of an open page when its templa
     await expect.poll(() => { if (child.exitCode !== null) throw new Error(output); return /DEV_PORT=(\d+)/.exec(output)?.[1]; }, { timeout: 60_000 }).toBeTruthy();
     browser = await chromium.launch();
     const tab = await browser.newPage();
+    let connected = false, active = 0;
+    tab.on('framenavigated', () => { connected = false; });
+    tab.on('response', () => { active = Date.now(); });
+    tab.on('console', message => { if (message.text() === '[vite] connected.') connected = true; });
     await tab.goto(`http://127.0.0.1:${/DEV_PORT=(\d+)/.exec(output)[1]}/hot`);
     const count = () => tab.textContent('button');
     const title = () => tab.textContent('h1').catch(() => null);
@@ -43,29 +47,32 @@ it.each(['node', 'cloudflare'])('keeps the state of an open page when its templa
     const before = Number(await count());
     await tab.evaluate(() => { window.sameDocument = true; });
     const reloaded = () => tab.evaluate(() => window.sameDocument !== true);
+    // A page that has just loaded misses a change until it is connected to Vite again.
+    const settled = () => connected && Date.now() - active > 300;
+    const save = async options => { await expect.poll(settled, { timeout: 15_000 }).toBe(true); await fs.writeFile(file, page(options)); };
 
-    await fs.writeFile(file, page({ title: 'two', step: 10 }));
+    await save({ title: 'two', step: 10 });
     await expect.poll(title, { timeout: 15_000 }).toBe('two');
     expect(await count()).toBe(String(before));
     await tab.click('button');
     await expect.poll(count).toBe(String(before + 10));
     expect(await reloaded()).toBe(false);
 
-    await fs.writeFile(file, page({ title: 'three', step: 10, start: 500 }));
+    await save({ title: 'three', step: 10, start: 500 });
     await expect.poll(title, { timeout: 15_000 }).toBe('three');
     expect(await count()).toBe('500');
     expect(await reloaded()).toBe(true);
 
     const overlay = () => tab.evaluate(() => document.querySelector('vite-error-overlay')?.shadowRoot.textContent ?? '');
-    await fs.writeFile(file, page({ title: 'four', start: 500, attribute: 'onClick' }));
+    await save({ title: 'four', start: 500, attribute: 'onClick' });
     await expect.poll(overlay, { timeout: 30_000 }).toContain('COSSACK_TEMPLATE_EVENT_ATTRIBUTE');
-    await fs.writeFile(file, page({ title: 'five', start: 500 }));
+    await save({ title: 'five', start: 500 });
     await expect.poll(title, { timeout: 15_000 }).toBe('five');
     await expect.poll(overlay, { timeout: 15_000 }).toBe('');
 
-    await fs.writeFile(file, page({ title: '${this.missing.name}', start: 500 }));
+    await save({ title: '${this.missing.name}', start: 500 });
     await expect.poll(() => tab.innerText('body').catch(() => ''), { timeout: 15_000 }).toContain("reading 'name'");
-    await fs.writeFile(file, page({ title: 'six', start: 500 }));
+    await save({ title: 'six', start: 500 });
     await expect.poll(title, { timeout: 15_000 }).toBe('six');
   } finally {
     await browser?.close();
