@@ -1,5 +1,5 @@
 {
   "name": "cossack",
-  "version": "1.0.0-rc.6",
+  "version": "1.0.0-rc.7",
   "description": "Cossack Framework skills: setup-auth, setup-ui, setup-websocket, and the cossack-best-practices background skill"
 }
