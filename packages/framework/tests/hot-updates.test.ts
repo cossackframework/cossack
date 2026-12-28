@@ -1,6 +1,9 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, it } from 'vitest';
 import { cossackSecurityPlugin } from '../src/vite-security-plugin';
-import { hotModuleCode, type HotModuleApi } from '../src/vite-hot-updates';
+import { cossackHotUpdates, hotModuleCode, type HotModuleApi } from '../src/vite-hot-updates';
 
 const plugin = cossackSecurityPlugin({ devWarning: false }) as any;
 plugin.configResolved.call({}, { root: '/app', command: 'serve', logger: { info() {} }, resolve: { alias: [] } });
@@ -53,4 +56,27 @@ it('exports the class that stays in use', () => {
   expect(code).not.toContain('export default Home;');
   expect(code).toContain('Home = _Home = globalThis.__cossackHot?.("/app/src/pages/index.ts", "Home", Home) ?? Home;');
   expect(code).toContain('import.meta.hot.accept();');
+});
+
+it('reloads a page that loaded a version from before the last change', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-hot-'));
+  const file = path.join(directory, 'index.ts');
+  try {
+    await fs.writeFile(file, page());
+    const hot = cossackHotUpdates() as any;
+    let loaded!: (data: unknown, client: { send(payload: unknown): void }) => void;
+    hot.configResolved({ server: {}, plugins: [{ name: 'cossack-security', api: { inspectHotModule: inspect } }] });
+    hot.configureServer({ environments: { client: { hot: { on: (_event: string, listener: typeof loaded) => { loaded = listener; } } } } });
+    const context = { environment: { name: 'client' } };
+    const report = async () => JSON.parse(/hot\.send\("cossack:module-loaded", (\{.*?\})\)/.exec((await hot.transform.call(context, 'let Home = class {};', file)).code)![1]);
+    const answers = (data: unknown) => { const sent: unknown[] = []; loaded(data, { send: payload => sent.push(payload) }); return sent; };
+
+    const first = await report();
+    expect(answers(first)).toEqual([]);
+    await hot.hotUpdate.handler.call(context, { file, modules: [{ type: 'js', importers: new Set() }], read: async () => page({ render: 'two' }), type: 'update' });
+    expect(answers(first)).toEqual([{ type: 'full-reload' }]);
+    expect(answers(await report())).toEqual([]);
+    expect(answers({ file, version: 'x' })).toEqual([]);
+    expect(answers(undefined)).toEqual([]);
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
 });
