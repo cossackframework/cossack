@@ -10,6 +10,10 @@ export type WireValue = { [WIRE_TAG]: WireKind; value?: unknown };
 const tagged = (kind: WireKind, value?: unknown): WireValue => ({ [WIRE_TAG]: kind, ...(value === undefined ? {} : { value }) });
 export const WIRE_UNDEFINED: WireValue = Object.freeze(tagged('undefined'));
 
+/** JSON turns an `undefined` argument into `null`, which `.optional()` refuses. */
+export const keepAbsentArguments = (args: readonly unknown[], encoded: unknown[]): unknown[] =>
+    encoded.map((value, index) => args[index] === undefined ? WIRE_UNDEFINED : value);
+
 /** `convert` runs on the content of a Map or Set. Returns `undefined` for a value that is plain JSON or not supported. */
 export function toWireValue(value: unknown, convert: (value: unknown, path: string) => unknown = content => content): WireValue | undefined {
     if (typeof value === 'bigint') return tagged('bigint', String(value));
