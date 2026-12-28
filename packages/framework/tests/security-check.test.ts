@@ -88,6 +88,7 @@ it.each([
   ['an environment variable in a browser method', shown('  @Client() log() { console.log(process.env["TOKEN"]); }'), 'COSSACK_ENV_IN_BROWSER_CODE', 9],
   ['window in a field', shown('  width = window.innerWidth;'), 'COSSACK_BROWSER_GLOBAL_ON_SERVER', 9],
   ['localStorage in render()', shown('', "return localStorage.getItem('name');"), 'COSSACK_BROWSER_GLOBAL_ON_SERVER', 10],
+  ['a changed field that a list shows', shown('  count = 0;\n  @Client() add() { this.count++; }', 'const row = () => html`<i>${[1].map(() => this.count)}</i>`; return row();'), 'COSSACK_FIELD_NOT_STATE', 10],
   ['a changed field that is not state', shown('  count = 0;\n  @Client() add() { this.count++; }'), 'COSSACK_FIELD_NOT_STATE', 10],
 ])('warns about %s', async (_name, source, code, line) => {
   file('src/pages/index.ts', source);
@@ -103,6 +104,7 @@ it.each([
   ['a local name', shown('', 'const document = { title: 1 }; return document.title;')],
   ['a field that render() does not read', shown('  timer = 0;\n  @Client() start() { this.timer = 1; }', "return '';")],
   ['a field that only an event handler of the template reads', shown('  drag = false;\n  @Client() start() { this.drag = true; }', 'return html`<b @click=${() => this.drag}></b>`;')],
+  ['a field that only a handler in a variable reads', shown('  drag = false;\n  @Client() start() { this.drag = true; }', 'const select = () => { if (this.drag) return; }; return html`<b @click=${select}></b>`;')],
   ['a field with requestUpdate()', shown('  count = 0;\n  @Client() add() { this.count++; this.requestUpdate(); }')],
   ['a field that changes together with state', shown("  count = 0;\n  @core.State() open = false;\n  @Client() add() { this.count++; this.open = true; }")],
 ])('says nothing about %s', async (_name, source) => {

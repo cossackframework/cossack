@@ -2313,8 +2313,8 @@ export function findComponentMistakes(code: string, id: string, discovery: Class
       .map((field: any) => [field.key.name, field]));
     const shown = new Set<string>();
     for (const { member } of renders) visitNodes(member.value, (node, parent) => {
-      // An event handler, such as @click=${() => this.drag}.
-      if (parent?.type === 'TemplateLiteral' && FUNCTION_NODES.has(node.type)) return false;
+      // An event handler reads a field without showing it. Only a callback such as map(), and a function with a template, draw.
+      if (parent && FUNCTION_NODES.has(node.type) && parent.type !== 'CallExpression' && !/\bhtml\s*`/.test(code.slice(node.start, node.end))) return false;
       const field = fieldOfThis(node);
       if (field) shown.add(field);
     });
