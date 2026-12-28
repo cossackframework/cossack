@@ -288,21 +288,21 @@ async function freePort() {
   return port;
 }
 
-async function serve(root, env, check, file = 'dist/server/index.js') {
+async function serve(root, env, check, { file = 'dist/server/index.js', host = '127.0.0.1' } = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, ['--env-file-if-exists=.env', file],
-    { cwd: root, env: { ...process.env, ...env, PORT: String(port), APP_URL: `http://127.0.0.1:${port}` }, stdio: ['ignore', 'pipe', 'pipe'] });
+    { cwd: root, env: { ...process.env, ...env, PORT: String(port), APP_URL: `http://${host}:${port}` }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { output += data; });
   const exited = new Promise(resolve => child.once('exit', resolve));
   try {
     const deadline = Date.now() + 60_000;
-    while (!await fetch(`http://127.0.0.1:${port}/own.txt`).catch(() => null)) {
+    while (!await fetch(`http://${host}:${port}/own.txt`).catch(() => null)) {
       if (child.exitCode !== null || Date.now() > deadline) throw new Error(`The server did not start:\n${output.slice(-4000)}`);
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     await check(async (url, expected, options) => {
-      const response = await fetch(`http://127.0.0.1:${port}${url}`, { redirect: 'manual', signal: AbortSignal.timeout(60_000), ...options });
+      const response = await fetch(`http://${host}:${port}${url}`, { redirect: 'manual', signal: AbortSignal.timeout(60_000), ...options });
       const text = await response.text();
       assert.equal(response.status, 200, `${url} answered ${response.status}: ${text.slice(0, 500)}\n${output.slice(-3000)}`);
       assert.match(text.replaceAll(/<!--.*?-->/g, ''), expected, url);
@@ -385,7 +385,7 @@ async function verifyProject(name, { directory, base, releases, published }) {
       say('pages and data are intact');
       // Only an installed app shows this: with linked packages, development always has one renderer.
       if (index === 0) {
-        await serve(root, env, get => get('/upgrade-helpers', HELPERS_OUTPUT), 'scripts/dev.js');
+        await serve(root, env, get => get('/upgrade-helpers', HELPERS_OUTPUT), { file: 'scripts/dev.js', host: 'localhost' });
         say('development renders the template helpers');
       }
     }
