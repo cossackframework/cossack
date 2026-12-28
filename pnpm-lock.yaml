@@ -795,9 +795,6 @@ importers:
       css-tree:
         specifier: ^3.2.1
         version: 3.2.1
-      parse5:
-        specifier: 8.1.1
-        version: 8.1.1
     devDependencies:
       happy-dom:
         specifier: ^21.0.4
@@ -805,6 +802,9 @@ importers:
       oxlint:
         specifier: ^1.41.0
         version: 1.41.0
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
       source-map-js:
         specifier: ^1.2.2
         version: 1.2.2

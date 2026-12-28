@@ -1,4 +1,4 @@
-import { Cossack, Page, State, ClientState, Client, Server, createForm, getLocale, getSupportedLocales, setLocale } from '@cossackframework/core';
+import { Cossack, Page, State, ClientState, Client, Server, createForm, getLocale, getSupportedLocales, setLocale, type HeadValue } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Avatar, Form, NativeSelect } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -29,6 +29,10 @@ export default class ProfilePage extends Cossack {
     @ClientState() avatarPreview = '';
     @State() languages: { code: string; label: string }[] = [];
     @State() language = '';
+
+    head(): HeadValue {
+        return { title: __('Profile') };
+    }
 
     async init() {
         const user = this.user;

@@ -223,7 +223,6 @@ export function cossackApp(options = {}) {
           dev: { preTransformRequests: true },
           optimizeDeps: {
             include: [
-              '@cossackframework/renderer > parse5',
               ...sharedEntries,
               ...optional.filter(name => name !== '@cossackframework/solar-icons'),
               ...(has('@cossackframework/ui') ? ['@cossackframework/ui/blocks'] : []),

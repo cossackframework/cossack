@@ -1,4 +1,4 @@
-import { Cossack, Page, State, Server } from '@cossackframework/core';
+import { Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import { Card, CardBody, CardHeader, Button } from '@cossackframework/ui';
@@ -18,6 +18,10 @@ import { sessionTable } from '#app/dashboard/session-list';
 export default class SessionsPage extends Cossack {
     @State() sessions: SessionInfo[] = [];
     @State() error = '';
+
+    head(): HeadValue {
+        return { title: __('Sessions') };
+    }
 
     @Server()
     async init() {

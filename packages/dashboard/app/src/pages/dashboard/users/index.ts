@@ -1,4 +1,4 @@
-import { ClientVisibleError, Cossack, Page, State, Server, Client } from '@cossackframework/core';
+import { ClientVisibleError, Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Avatar, Badge, NativeSelect, AlertDialog } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -38,6 +38,10 @@ export default class UsersPage extends Cossack {
     @State() pendingBulk: BulkChoice | null = null;
     @State() message = '';
     @State() now = 0;
+
+    head(): HeadValue {
+        return { title: __('Users') };
+    }
 
     @Server()
     async init() {

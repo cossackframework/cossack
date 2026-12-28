@@ -1,4 +1,4 @@
-import { Cossack, ClientVisibleError, Page, Server, createForm } from '@cossackframework/core';
+import { Cossack, ClientVisibleError, Page, Server, createForm, type HeadValue } from '@cossackframework/core';
 import { Field, PasswordInput, Button, Alert } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { resetPassword } from '#app/auth';
@@ -28,9 +28,13 @@ export default class ResetPasswordPage extends Cossack {
         this.redirect('/auth/login');
     }
 
+    head(): HeadValue {
+        return { title: __('Reset Password') };
+    }
+
     render() {
         return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Reset Password')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Reset Password')}</h1>
             <form ...=${this.form.attributes} class="space-y-4">
                 <input ...=${this.form.field('token').input} type="hidden">
                 ${component(Field, { label: __('New Password'), field: this.form.field('password'),

@@ -47,7 +47,7 @@ export default class FieldGroupsPage extends Cossack {
                             <td class=${td}>
                                 <a href=${`/dashboard/field-groups/${row.id}`} class="font-medium text-foreground hover:text-primary no-underline">${row.title}</a>
                                 ${row.description ? html`<p class="text-xs text-muted-foreground">${row.description}</p>` : null}
-                                <div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-80 group-hover:opacity-100">
+                                <div class="mt-1 flex flex-wrap items-center gap-2 text-xs">
                                     <a href=${`/dashboard/field-groups/${row.id}`} class="text-primary hover:underline">${__('Edit')}</a>
                                     <span aria-hidden="true" class="text-muted-foreground">|</span>
                                     <code class="text-muted-foreground">${row.id}</code>

@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setClientAddress } from '@cossackframework/core';
 import { STATIC_ASSET_DIRECTORY } from '@cossackframework/core/static-assets';
 import { createStaticAssets, serveStatic } from './static-serve';
+import { compress } from './compress';
 import { createNodeEmailSender } from './email';
 import { installNodeShutdown } from './shutdown';
 import type { createNodeAdapter } from './adapter';
@@ -25,6 +26,8 @@ export interface NodeApplicationOptions {
     entry: string;
     /** Pass `import.meta.env?.DEV` of the entry module. */
     dev?: boolean;
+    /** Compress text answers with Brotli or gzip. Default: `true`. Set `false` when a proxy does this. */
+    compress?: boolean;
     /** More bindings. They replace the defaults with the same name. */
     bindings?(variables: Variables): Bindings | Promise<Bindings>;
     /** Runs when the production server starts. */
@@ -40,6 +43,7 @@ export interface NodeApplication {
 /** The Node server of an application. It starts when Node runs the entry module. */
 export async function nodeApplication(options: NodeApplicationOptions): Promise<NodeApplication> {
     const app = new Hono();
+    if (!options.dev && options.compress !== false) app.use('*', compress);
     app.use(`/${STATIC_ASSET_DIRECTORY}/*`, serveStatic({
         root: fileURLToPath(new URL(`../client/${STATIC_ASSET_DIRECTORY}`, options.entry)),
         prefix: `/${STATIC_ASSET_DIRECTORY}`,

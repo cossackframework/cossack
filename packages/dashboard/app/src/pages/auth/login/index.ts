@@ -1,4 +1,4 @@
-import { Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError } from '@cossackframework/core';
+import { Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
 import { html, component, unsafeHTML } from '@cossackframework/renderer';
@@ -34,6 +34,10 @@ export default class LoginPage extends Cossack {
     @State() oauth: string[] = [];
     @State() credentials = true;
     @State() magicLink = true;
+
+    head(): HeadValue {
+        return { title: __('Login') };
+    }
 
     async init() {
         this.oauth = authOptions.authMethods.includes('oauth') ? [...authOptions.oauth] : [];
@@ -137,7 +141,7 @@ export default class LoginPage extends Cossack {
             // Cloudflare accepts a token once.
             resetKey: problem, responseFieldName: 'turnstile', onTokenChange: token => this.credentials ? this.form.setValue('turnstile', token) : this.link.setValue('turnstile', token) }) : null;
         if (!this.credentials) return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h1>
             ${this.magicLink ? html`<form ...=${this.link.attributes} class="space-y-4">
                 ${component(Field, { label: __('Email'), field: this.link.field('email'),
                     control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com' }) })}
@@ -154,7 +158,7 @@ export default class LoginPage extends Cossack {
             ${providers}
         `;
         return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h1>
             <form ...=${this.form.attributes} class="space-y-4">
                 ${component(Field, { label: __('Email'), field: this.form.field('email'),
                     control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com' }) })}

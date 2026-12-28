@@ -932,8 +932,7 @@
  "COSSACK_AUTH_SESSION_READ_FAILED": {
   "packages": [
    "auth",
-   "dashboard",
-   "cms"
+   "dashboard"
   ],
   "messages": [
    "Session lookup failed. Check application session storage."
@@ -2580,8 +2579,7 @@
  "COSSACK_OAUTH_CREDENTIALS_MISSING": {
   "packages": [
    "auth",
-   "dashboard",
-   "cms"
+   "dashboard"
   ],
   "messages": [
    "OAuth credentials are missing. Configure clientId, clientSecret and redirectUrl for the provider."
@@ -2606,8 +2604,7 @@
  "COSSACK_OAUTH_PROVIDER_UNKNOWN": {
   "packages": [
    "auth",
-   "dashboard",
-   "cms"
+   "dashboard"
   ],
   "messages": [
    "Unknown OAuth provider. Register the provider before mounting its routes."
@@ -2624,8 +2621,7 @@
  "COSSACK_OAUTH_SECRET_INVALID": {
   "packages": [
    "auth",
-   "dashboard",
-   "cms"
+   "dashboard"
   ],
   "messages": [
    "OAuth state secret must contain at least 16 characters. Configure a random secret through server bindings."
@@ -4910,8 +4906,7 @@
    "cossack"
   ],
   "messages": [
-   "Dependency installation failed. Changes are recorded in applied; run … install to retry.",
-   "Dependency installation with … failed."
+   "Dependency installation failed. Changes are recorded in applied; run … install to retry."
   ]
  },
  "COSSACK_UPGRADE_MANIFEST_INVALID": {

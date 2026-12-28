@@ -193,7 +193,22 @@ const EDITS = {
   '.gitignore': '\nown-folder/\n',
 };
 
+const HELPERS_PAGE = `import { Cossack, Page, State } from '@cossackframework/core';
+import { bind, cache, guard, html, ifDefined, repeat } from '@cossackframework/renderer';
+
+@Page()
+export default class Helpers extends Cossack {
+  @State() name = 'Ada';
+
+  render() {
+    return html\`<main id="helpers" title=\${ifDefined(undefined)}>\${repeat(['a', 'b'], row => row, row => html\`<i>\${row}</i>\`)}<input .value=\${bind(this, 'name')}>\${guard([1], () => html\`<b>guard</b>\`)}\${cache(html\`<u>cache</u>\`)}</main>\`;
+  }
+}
+`;
+const HELPERS_OUTPUT = /<main id="helpers"><i>a<\/i><i>b<\/i><input value="Ada"><b>guard<\/b><u>cache<\/u><\/main>/;
+
 async function customize(root) {
+  await write(root, 'src/pages/upgrade-helpers/index.ts', HELPERS_PAGE);
   for (const [file, content] of Object.entries(OWN_FILES)) await write(root, file, content);
   for (const [file, addition] of Object.entries(EDITS)) await fs.appendFile(path.join(root, file), addition);
   const models = await read(root, 'src/models/index.ts');
@@ -273,21 +288,21 @@ async function freePort() {
   return port;
 }
 
-async function serve(root, env, check) {
+async function serve(root, env, check, { file = 'dist/server/index.js', host = '127.0.0.1' } = {}) {
   const port = await freePort();
-  const child = spawn(process.execPath, ['--env-file-if-exists=.env', 'dist/server/index.js'],
-    { cwd: root, env: { ...process.env, ...env, PORT: String(port), APP_URL: `http://127.0.0.1:${port}` }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['--env-file-if-exists=.env', file],
+    { cwd: root, env: { ...process.env, ...env, PORT: String(port), APP_URL: `http://${host}:${port}` }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { output += data; });
   const exited = new Promise(resolve => child.once('exit', resolve));
   try {
     const deadline = Date.now() + 60_000;
-    while (!await fetch(`http://127.0.0.1:${port}/own.txt`).catch(() => null)) {
+    while (!await fetch(`http://${host}:${port}/own.txt`).catch(() => null)) {
       if (child.exitCode !== null || Date.now() > deadline) throw new Error(`The server did not start:\n${output.slice(-4000)}`);
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     await check(async (url, expected, options) => {
-      const response = await fetch(`http://127.0.0.1:${port}${url}`, { redirect: 'manual', signal: AbortSignal.timeout(60_000), ...options });
+      const response = await fetch(`http://${host}:${port}${url}`, { redirect: 'manual', signal: AbortSignal.timeout(60_000), ...options });
       const text = await response.text();
       assert.equal(response.status, 200, `${url} answered ${response.status}: ${text.slice(0, 500)}\n${output.slice(-3000)}`);
       assert.match(text.replaceAll(/<!--.*?-->/g, ''), expected, url);
@@ -368,6 +383,11 @@ async function verifyProject(name, { directory, base, releases, published }) {
         if (index) await get('/api/upgrade-data?probe=1', /"upgradeProbe":"new column"/);
       });
       say('pages and data are intact');
+      // Only an installed app shows this: with linked packages, development always has one renderer.
+      if (index === 0) {
+        await serve(root, env, get => get('/upgrade-helpers', HELPERS_OUTPUT), { file: 'scripts/dev.js', host: 'localhost' });
+        say('development renders the template helpers');
+      }
     }
   } finally { npm.close(); }
 }

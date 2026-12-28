@@ -1,4 +1,4 @@
-import { ClientVisibleError, Cossack, Page, State, Server, createForm } from '@cossackframework/core';
+import { ClientVisibleError, Cossack, Page, State, Server, createForm, type HeadValue } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Checkbox, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -45,6 +45,10 @@ export default class EditRolePage extends Cossack {
         if (!role) throw new ClientVisibleError(__('Role not found'));
         await updateRole(role.id, { name, permissions: permissions as Permission[] });
         this.name = name;
+    }
+
+    head(): HeadValue {
+        return { title: this.name || __('Role') };
     }
 
     render() {

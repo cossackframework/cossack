@@ -1,4 +1,4 @@
-import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge, NativeSelect } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -104,6 +104,10 @@ export default class ResourcePage extends Cossack {
                 <option value="" ?selected=${!value}>${field.label}: ${__('all')}</option>
                 ${options.map(option => html`<option value=${option.value} ?selected=${option.value === value}>${option.label}</option>`)}`)}</div>`;
         })}`;
+    }
+
+    head(): HeadValue {
+        return { title: this.list?.view.label ?? '' };
     }
 
     render() {

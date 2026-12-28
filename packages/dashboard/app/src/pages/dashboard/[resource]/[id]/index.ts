@@ -1,4 +1,4 @@
-import { Client, Cossack, createForm, Page, Server, State } from '@cossackframework/core';
+import { Client, Cossack, createForm, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -55,6 +55,10 @@ export default class EditResourceRowPage extends Cossack {
     async confirm() {
         this.deleting = false;
         await this.remove();
+    }
+
+    head(): HeadValue {
+        return { title: this.record?.title ?? '' };
     }
 
     render() {

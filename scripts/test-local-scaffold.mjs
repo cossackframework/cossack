@@ -312,7 +312,7 @@ async function verifyNodeProductionAssets(projectDir) {
   if (!stylesheets.length) throw new Error('Node production smoke test could not find an emitted stylesheet');
 
   const requests = [
-    { path: `/${entry.file}`, contentType: 'application/javascript', immutable: true },
+    { path: `/${entry.file}`, contentType: 'text/javascript', immutable: true },
     {
       path: `/${path.relative(clientDirectory, stylesheets[0]).split(path.sep).join('/')}`,
       contentType: 'text/css',

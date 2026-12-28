@@ -44,7 +44,7 @@ describe('page responses', () => {
     it.each([{}, navigation])('sends a page with hydrate: false without the client entry and the state', async init => {
         const response = await createApp().request('/legal', init, {} as any);
         const markup = await response.text();
-        expect(response.headers.get('content-type')).toBe('text/html');
+        expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
         expect(markup).toContain('<h1>Legal</h1>');
         expect(markup).not.toMatch(/entry-client|cossack-state|state-value|modulepreload/);
     });

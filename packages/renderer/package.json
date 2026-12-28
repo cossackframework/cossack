@@ -68,12 +68,12 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "css-tree": "^3.2.1",
-    "parse5": "8.1.1"
+    "css-tree": "^3.2.1"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
     "oxlint": "^1.41.0",
+    "parse5": "8.1.1",
     "source-map-js": "^1.2.2",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@6.0.3",

@@ -1,7 +1,10 @@
+import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 
 async function main() {
-  const server = await createServer({ server: { port: Number(process.env.PORT ?? 3000) } });
+  const { values } = parseArgs({ options: { port: { type: 'string', short: 'p' }, host: { type: 'string' } } });
+  const port = Number(values.port ?? process.env.PORT ?? 3000);
+  const server = await createServer({ server: { port, ...(values.host ? { host: values.host } : {}) } });
   const close = () => server.close().catch(error => {
     console.error('[cossack dev] shutdown failed:', error);
     process.exitCode = 1;

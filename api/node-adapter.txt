@@ -26,6 +26,7 @@ interface NodeApplication
   env: Bindings
 interface NodeApplicationOptions
   bindings?(variables: Variables): Bindings | Promise<Bindings>
+  compress?: boolean
   dev?: boolean
   entry: string
   fetch(request: Request, env: never): Response | Promise<Response>

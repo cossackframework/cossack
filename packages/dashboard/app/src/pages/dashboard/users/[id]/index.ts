@@ -1,4 +1,4 @@
-import { ActionValidationError, ClientVisibleError, Cossack, Page, State, ClientState, Client, Server, createForm } from '@cossackframework/core';
+import { ActionValidationError, ClientVisibleError, Cossack, Page, State, ClientState, Client, Server, createForm, type HeadValue } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Alert, Card, CardBody, CardHeader, Field, Input, PasswordInput, Button, Checkbox, Form, Tabs } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -228,6 +228,10 @@ export default class EditUserPage extends Cossack {
             if (!target || !current || !(await passwordMatches(id, current))) throw new ActionValidationError({ current: __('The current password is incorrect.') });
         }
         await changeUserPassword(id, password, id === this.user?.id ? this.c : undefined);
+    }
+
+    head(): HeadValue {
+        return { title: this.userDetail?.name || this.userDetail?.email || __('User') };
     }
 
     render() {

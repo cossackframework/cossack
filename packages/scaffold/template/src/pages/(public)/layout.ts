@@ -100,7 +100,7 @@ export default class PublicLayout extends Cossack {
                 <header class="border-b border-border sticky top-0 z-30 bg-background/95 backdrop-blur">
                     <div class="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-4">
                         <a href="/" class="flex items-center gap-2 font-semibold text-foreground shrink-0">
-                            <img src="/logo.svg" alt=${this.appName} width="28" height="28" />
+                            <img src="/logo.svg" alt="" width="28" height="28" />
                             <span>${this.appName}</span>
                         </a>
 

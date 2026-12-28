@@ -8,7 +8,7 @@ export default class AuthLayout extends Cossack {
     brand = server$(() => signInBrand(), { initial: { name: 'Cossack', logo: '/logo.svg', logoOnly: false, home: '/', network: '', networkSignIn: null } });
     render() {
         return html`
-            <div class="flex justify-center items-center min-h-screen bg-muted/40 px-4">
+            <main class="flex justify-center items-center min-h-screen bg-muted/40 px-4">
                 ${component(Card, { class: 'w-full max-w-sm' }, html`
                     ${component(CardBody, { class: 'pt-6' }, html`
                         <a href=${this.brand.home} class="flex items-center justify-center gap-2 mb-6">
@@ -26,7 +26,7 @@ export default class AuthLayout extends Cossack {
                         </div>
                     `)}
                 `)}
-            </div>
+            </main>
         `;
     }
 }

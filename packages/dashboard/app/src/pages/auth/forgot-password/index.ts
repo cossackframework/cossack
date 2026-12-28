@@ -1,4 +1,4 @@
-import { Cossack, Page, State, Server, ClientVisibleError, createForm } from '@cossackframework/core';
+import { Cossack, Page, State, Server, ClientVisibleError, createForm, type HeadValue } from '@cossackframework/core';
 import { Field, Input, Button, Alert, Turnstile } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { requestPasswordReset } from '#app/auth';
@@ -10,6 +10,10 @@ import { BOT_CHECK_FAILED } from '#app/auth-bot-token';
 export default class ForgotPasswordPage extends Cossack {
     form = createForm(this, resetRequestInput, { id: 'reset', values: { email: '', turnstile: '' }, action: this.requestReset });
     @State() botKey: string | null = null;
+
+    head(): HeadValue {
+        return { title: __('Forgot Password') };
+    }
 
     async init() {
         this.botKey = botCheckKey();
@@ -31,7 +35,7 @@ export default class ForgotPasswordPage extends Cossack {
 
     render() {
         return html`
-            <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Forgot Password')}</h3>
+            <h1 class="mb-6 text-xl font-semibold text-foreground">${__('Forgot Password')}</h1>
             ${this.form.error ? html`<div class="mb-4">${component(Alert, { variant: 'destructive' }, this.form.error)}</div>` : null}
             ${this.form.submitted
                 ? component(Alert, { variant: 'success', title: __('Check your email') },

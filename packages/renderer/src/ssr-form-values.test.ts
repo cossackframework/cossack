@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { html, renderToString, hydrate, render } from './cossack-html';
-import { parseFragment } from 'parse5';
 import { bind, live } from './directives';
 
 for (const spread of [false, true]) {
@@ -80,11 +79,9 @@ it('leaves literal value attributes and static selected options unchanged', () =
 });
 
 
-it('preserves a leading LF through standards-based HTML parsing', () => {
+it('keeps a leading newline, which the parser would drop', () => {
   const output = renderToString(html`<textarea .value=${'\nfirst line'}></textarea>`);
-  const parsed = parseFragment(output);
-  const textarea = parsed.childNodes[0];
-  expect('childNodes' in textarea && textarea.childNodes[0]).toMatchObject({ value: '\nfirst line' });
+  expect(output).toBe('<textarea >\n\nfirst line</textarea>');
 });
 
 
@@ -108,4 +105,26 @@ it('selects option property values and overrides conflicting static defaults', (
   container.innerHTML = renderToString(html`<input value="old" .value=${'new'}><select .value=${'b'}><option>A</option><option value="old" .value=${'b'}>Other label</option></select>`);
   expect(container.querySelector('input')!.value).toBe('new');
   expect(container.querySelector('select')!.value).toBe('b');
+});
+
+
+it('finds the options that nested templates and components render', () => {
+  const options = ['a', 'b'].map(value => html`<option value=${value} ?selected=${value === 'a'}>${value}</option>`);
+  expect(renderToString(html`<select .value=${'b'}>${options}</select>`)).toBe('<select ><option value="a" >a</option><option value="b" selected>b</option></select>');
+});
+
+it('does not read tags in attribute values, comments, scripts and text', () => {
+  const inner = html`<div title=${'<select .value="b">'}></div><!-- <option .value="b"> --><p>${' .value="b"'}</p>`;
+  const output = renderToString(html`${inner}<textarea .value=${'x'}></textarea>`);
+  expect(output).toContain('<!-- <option .value="b"> -->');
+  expect(output).toContain('<textarea >x</textarea>');
+});
+
+it('writes a plain value attribute on an SVG element', () => {
+  expect(renderToString(html`<svg><g value="old" .value=${'a & b'}></g></svg>`)).toContain('value="a &amp; b"');
+});
+
+it('closes an option without an end tag', () => {
+  expect(renderToString(html`<select .value=${'B'}><option>A<option>B<optgroup label="x"><option>C</optgroup></select>`))
+    .toBe('<select ><option>A<option selected>B<optgroup label="x"><option>C</optgroup></select>');
 });

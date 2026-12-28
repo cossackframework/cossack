@@ -1,4 +1,4 @@
-import { ClientVisibleError, Cossack, Page, State, Server, createForm } from '@cossackframework/core';
+import { ClientVisibleError, Cossack, Page, State, Server, createForm, type HeadValue } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Checkbox, Field, Input, PasswordInput, Button, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -53,6 +53,10 @@ export default class NewUserPage extends Cossack {
         }
         await createUser({ email, ...(invite ? { invite: true } : { password }), name: name || undefined, ...(chosen ? { roleIds: chosen } : {}) });
         this.redirect('/dashboard/users');
+    }
+
+    head(): HeadValue {
+        return { title: __('New user') };
     }
 
     render() {

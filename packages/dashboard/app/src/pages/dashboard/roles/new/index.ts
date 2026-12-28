@@ -1,4 +1,4 @@
-import { Cossack, Page, Server, State, createForm } from '@cossackframework/core';
+import { Cossack, Page, Server, State, createForm, type HeadValue } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Checkbox, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -33,6 +33,10 @@ export default class NewRolePage extends Cossack {
     async create({ name, permissions }: RoleInput) {
         await createRole({ name, permissions: permissions as Permission[] });
         this.redirect('/dashboard/roles');
+    }
+
+    head(): HeadValue {
+        return { title: __('New role') };
     }
 
     render() {

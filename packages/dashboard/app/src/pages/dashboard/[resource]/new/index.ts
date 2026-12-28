@@ -1,4 +1,4 @@
-import { Cossack, createForm, Page, Server, State } from '@cossackframework/core';
+import { Cossack, createForm, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
@@ -30,6 +30,10 @@ export default class NewResourceRowPage extends Cossack {
     async save(values: Record<string, unknown>) {
         await saveResource(this.c, values);
         this.redirect(`/dashboard/${this.c.req.param('resource')}`);
+    }
+
+    head(): HeadValue {
+        return { title: this.record ? `${__('New')}: ${this.record.view.singular}` : '' };
     }
 
     render() {

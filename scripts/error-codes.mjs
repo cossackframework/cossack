@@ -1,6 +1,7 @@
 // Lists every COSSACK_* code of the packages with its messages, the help in error-notes.json and the docs that name it.
 //   node scripts/error-codes.mjs            write packages/cossack/error-codes.json
 //   node scripts/error-codes.mjs --check    fail when the file is outdated
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -15,13 +16,10 @@ const NAMES = /^(?:COSSACK_(?:OBJECT|SSE|SSE_BINDING|ERROR_ROOT|SSG_CLIENT|SSG_R
 const PACKAGES = ['core', 'renderer', 'framework', 'node-adapter', 'auth', 'database', 'romedb', 'scaffold', 'cossack', 'ui', 'studio', 'dashboard', 'cms'];
 const SKIPPED = /node_modules|\/dist\/|\/tests?\/|\/stubs\/|\/pages\/|\/template\/|\.d\.ts$|\.test\./;
 
+/** Git leaves out the files that `pnpm sync` copies, which exist only after a build. */
 function files(directory) {
-  if (!fs.existsSync(directory)) return [];
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-    const file = path.join(directory, entry.name);
-    if (SKIPPED.test(entry.isDirectory() ? `${file}/` : file)) return [];
-    return entry.isDirectory() ? files(file) : /\.(?:ts|js|mjs)$/.test(entry.name) ? [file] : [];
-  });
+  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', directory], { cwd: root, encoding: 'utf8' })
+    .split('\0').filter(file => /\.(?:ts|js|mjs)$/.test(file) && !SKIPPED.test(`/${file}`)).sort().map(file => path.join(root, file)).filter(file => fs.existsSync(file));
 }
 
 /** The text of a string or a template, with `…` in place of each value. */

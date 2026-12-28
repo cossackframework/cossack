@@ -157,6 +157,8 @@ import configuredMiddlewares from 'virtual:cossack-middlewares';
 import configFactories, { requirements as configRequirements, environment as configEnvironment } from 'virtual:cossack-config';
 import { SSR_MANIFEST_ASSET_PATH } from './runtime-constants.js';
 import { computeRouteIds, filePathToRoutePath, filePathToHttpRoute, getModulePreloads, compareHttpRoutes, resolvePageRouteFiles, resolveLayoutPaths, resolveNearestSpecialPage, createNotFoundResolver, classifyRoute, APP_ROUTE_ID, type RouterContext } from './route-ids.js';
+import { documentHeaders } from './document-headers.js';
+import { notFoundDocument } from './not-found-document.js';
 import { CossackElement, escapeHtml, html } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 import {
@@ -502,6 +504,8 @@ export function createApp(options: CreateAppOptions = {}) {
     realtimeComponents,
   };
 
+  app.use('*', documentHeaders);
+
   if (!options.runtimeAdapter) app.use('*', async (c, next) => {
     let context: { exports?: Record<string, unknown> } | undefined;
     try { context = c.executionCtx as typeof context; } catch { }
@@ -751,7 +755,7 @@ export function createApp(options: CreateAppOptions = {}) {
         const headTags = Cossack.composeHead(pageInstance, layoutInstances, appInstance);
 
         c.header('X-Cossack-Request-Id', failureContext.requestId);
-        c.header('Content-Type', 'text/html');
+        c.header('Content-Type', 'text/html; charset=utf-8');
         if (user) c.header('Cache-Control', 'private, no-store');
         const manifest = await getManifest(c.env);
         const document = { body: finalHtml, manifest, headTags, componentStyles, inlineCss,
@@ -955,7 +959,8 @@ Route: ${escapeHtml(context.route)}</pre>`
         runtime: options.runtimeAdapter?.name ?? 'cloudflare' });
       return runWithContext(context, () => renderBoundary(component, chosen.path, context, { type: '404', status: 404, requestId }));
     }
-    return c.text('404 Not Found', 404);
+    const accept = c.req.header('accept') ?? '';
+    return accept.toLowerCase().includes('text/html') ? c.html(notFoundDocument(getLocale(), c.get('secureHeadersNonce')), 404) : c.text('404 Not Found', 404);
   };
 
   const renderDenialDocument = async (

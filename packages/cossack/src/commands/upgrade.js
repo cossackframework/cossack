@@ -10,7 +10,7 @@ import {
 } from '@cossackframework/scaffold';
 import { hostFilesSince, hostStepsSince, mountedPackages, projectTemplate, versionBelow } from '@cossackframework/framework/package-mounts';
 import { readPluginState, upgradePlugin } from '@cossackframework/scaffold/plugins';
-import { loadUpgradeScaffold, resolveRegistryVersion, resolveUpgradeVersion } from '../upgrade-scaffold.js';
+import { loadUpgradeScaffold, resolveOwnRelease, resolveRegistryVersion, resolveUpgradeVersion } from '../upgrade-scaffold.js';
 import { mergeEjected } from '../eject.js';
 import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
 import { readPackageVersion } from '../pkg.js';
@@ -40,6 +40,11 @@ const publicChange = change => ({ ...change,
   ...(Object.hasOwn(change, 'from') ? { from: publicVersion(change.from) } : {}),
   ...(Object.hasOwn(change, 'to') ? { to: publicVersion(change.to) } : {}),
 });
+
+function refusal(ctx, data, diagnostics) {
+  if (ctx.flags.json !== true) for (const { message } of diagnostics) console.error(message);
+  return { exitCode: 1, data: ctx.out.data(data), diagnostics };
+}
 
 async function assertOwnedPath(root, relative) {
   let current = root;
@@ -134,11 +139,9 @@ async function upgradeCommandInner(args, ctx) {
     const markers = flagString(ctx.flags.conflicts) === 'markers';
     const ejectedPreview = await mergeEjected(root, { markers, dryRun: true });
     const unresolvedConflicts = ejectedPreview.filter(entry => entry.status === 'unresolved').map(entry => entry.path);
-    if (unresolvedConflicts.length) return {
-      exitCode: 1, data: ctx.out.data({ status: 'unresolved-conflicts', files: unresolvedConflicts }),
-      diagnostics: unresolvedConflicts.map(relative => ({ code: 'COSSACK_UPGRADE_UNRESOLVED_CONFLICT', severity: 'error', path: relative,
-        message: `${relative} still has conflict markers from an earlier upgrade. Resolve them and remove the marker lines, then run upgrade again.` })),
-    };
+    if (unresolvedConflicts.length) return refusal(ctx, { status: 'unresolved-conflicts', files: unresolvedConflicts },
+      unresolvedConflicts.map(relative => ({ code: 'COSSACK_UPGRADE_UNRESOLVED_CONFLICT', severity: 'error', path: relative,
+        message: `${relative} still has conflict markers from an earlier upgrade. Resolve them and remove the marker lines, then run upgrade again.` })));
     // pnpm reads its settings only from the root of a workspace.
     const ownsSettings = !await findWorkspaceRoot(root);
     const migration = record && ownsSettings
@@ -197,11 +200,9 @@ async function upgradeCommandInner(args, ctx) {
     }
     if (sources.writes.size) ctx.out.line(`Source code: ${sources.writes.size} ${sources.writes.size === 1 ? 'file' : 'files'} in src get the forms of this release. Review them with git diff.`);
     for (const note of sources.notes) ctx.out.warn(note);
-    if (unresolved.length) return {
-      exitCode: 1, data: ctx.out.data({ status: 'planning-failed', plan }),
-      diagnostics: unresolved.map(update => ({ code: 'COSSACK_UPGRADE_VERSION_UNRESOLVED', severity: 'error',
-        message: `Could not resolve ${update.name}@${tag}. Check the registry and retry; no changes were applied.` })),
-    };
+    if (unresolved.length) return refusal(ctx, { status: 'planning-failed', plan },
+      unresolved.map(update => ({ code: 'COSSACK_UPGRADE_VERSION_UNRESOLVED', severity: 'error',
+        message: `Could not resolve ${update.name}@${tag}. Check the registry and retry; no changes were applied.` })));
     if (ctx.dryRun) {
       if (dependencyChanges || migration.packageChanged || recordMoves) ctx.out.file('planned', path.join(root, 'package.json'));
       if (migration.workspaceChanged || workspace) ctx.out.file('planned', path.join(root, 'pnpm-workspace.yaml'));
@@ -213,11 +214,9 @@ async function upgradeCommandInner(args, ctx) {
 
     for (const [relative, baseline] of expected) {
       await assertOwnedPath(root, relative);
-      if (await hashFile(path.join(root, relative)) !== baseline) return {
-        exitCode: 1, data: ctx.out.data({ status: 'stale-plan', plan }),
-        diagnostics: [{ code: 'COSSACK_UPGRADE_PLAN_STALE', severity: 'error',
-          message: `File changed during planning: ${relative}. Re-run upgrade; no changes were applied.`, path: relative }],
-      };
+      if (await hashFile(path.join(root, relative)) !== baseline) return refusal(ctx, { status: 'stale-plan', plan },
+        [{ code: 'COSSACK_UPGRADE_PLAN_STALE', severity: 'error',
+          message: `File changed during planning: ${relative}. Re-run upgrade; no changes were applied.`, path: relative }]);
     }
 
     const applied = { dependencies: false, pnpmBuildSettings: false, files: [], recipe: false, installed: false, ejected: [], plugins: [], hostSteps: [] };
@@ -365,10 +364,16 @@ export function collectCossackDeps(pkg) {
 async function resolveVersions(deps, tag) {
   const updates = [];
   const added = [];
-  for (const name of Object.keys(deps)) {
+  await Promise.all(Object.entries(deps).map(async ([name, { range, section }], index) => {
     const version = await resolveRegistryVersion(name, tag);
-    updates.push({ name, from: deps[name].range, to: version ? `^${version}` : null, section: deps[name].section });
-  }
+    let to = version ? `^${version}` : null;
+    if (!to) {
+      const own = await resolveOwnRelease(name, tag);
+      const current = /^[~^]?(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)$/.exec(range)?.[1];
+      if (own) to = current && compareVersions(current, own) >= 0 ? range : `^${own}`;
+    }
+    updates[index] = { name, from: range, to, section };
+  }));
   return { updates, added };
 }
 
@@ -382,7 +387,8 @@ async function runInstall(pm, cwd) {
     await execPackageManager(pm, pm === 'pnpm' ? ['install', '--no-frozen-lockfile'] : ['install'], { cwd, timeout: 120_000, maxBuffer: 1024 * 1024,
       env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
   } catch (err) {
-    throw Object.assign(new Error(`Dependency installation with ${pm} failed.`),
+    const output = `${err.stdout ?? ''}\n${err.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map(line => line.trimEnd()).filter(line => line && !/^Progress:/.test(line));
+    throw Object.assign(new Error([`Dependency installation with ${pm} failed.`, ...output.slice(-15), `Correct the problem, then run ${pm} install.`].join('\n')),
       { code: 'COSSACK_UPGRADE_INSTALL_FAILED' });
   }
 }

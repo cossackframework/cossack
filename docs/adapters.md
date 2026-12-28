@@ -57,6 +57,8 @@ export const { app, createEnv, env } = await nodeApplication({
 
 The server listens on `PORT` (default: 3000). If you set `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS`, the bindings include an `EMAIL` sender. `nodeApplication()` also accepts `bindings(variables)`, which returns more bindings, and `started(env)`, which runs when the server listens.
 
+The server compresses HTML, scripts, styles and JSON with Brotli or gzip. It leaves event streams, images and answers with `Cache-Control: no-transform` as they are. If a proxy in front of the server compresses, pass `compress: false`.
+
 ### Adapter options
 
 `createNodeAdapter(options)` accepts:

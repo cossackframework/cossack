@@ -456,7 +456,7 @@ export default class CollectionBuilder extends Cossack {
                     ${this.groupsCard(draft)}
                     ${draft.content ? this.templateCard(draft) : null}
                 </div>
-                <aside class="space-y-6">
+                <aside aria-label=${__('Details')} class="space-y-6">
                     ${component(Card, {}, component(CardBody, { class: 'space-y-4' }, html`
                         <h2 class="text-base font-semibold text-foreground">${__('Settings')}</h2>
                         ${control('label', __('Plural name'))}

@@ -21,7 +21,6 @@ export default defineConfig({
     },
     rolldownOptions: {
       external: [
-        'parse5',
         'css-tree/parser',
         'css-tree/generator',
         'css-tree/walker',

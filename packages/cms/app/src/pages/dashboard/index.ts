@@ -179,13 +179,13 @@ export default class DashboardPage extends Cossack {
             ${this.attention.map(item => html`<a href=${item.href} class="block no-underline">${notice(item.text, 'error')}</a>`)}
             <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
                 <div class="space-y-6 xl:col-span-2">
-                    ${box(__('At a glance'), html`<dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        ${glance.map(entry => html`<a href=${entry.href} class="group rounded-lg border border-border p-3 no-underline transition-colors hover:border-primary/50 hover:bg-muted/40">
-                            <dt class="flex items-center gap-2 text-sm text-muted-foreground group-hover:text-foreground"><span class="inline-flex [&_svg]:size-4">${component(Icon, { entry: icon(entry.icon), size: 16 })}</span>${entry.label}</dt>
-                            <dd class="mt-1 text-2xl font-semibold text-foreground">${entry.published}</dd>
-                            ${entry.note ? html`<dd class="text-xs text-muted-foreground">${entry.note}</dd>` : null}
-                        </a>`)}
-                    </dl>`, { id: 'box-glance' })}
+                    ${box(__('At a glance'), html`<ul class="grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3">
+                        ${glance.map(entry => html`<li class="grid"><a href=${entry.href} class="group rounded-lg border border-border p-3 no-underline transition-colors hover:border-primary/50 hover:bg-muted/40">
+                            <span class="flex items-center gap-2 text-sm text-muted-foreground group-hover:text-foreground"><span class="inline-flex [&_svg]:size-4">${component(Icon, { entry: icon(entry.icon), size: 16 })}</span>${entry.label}</span>
+                            <span class="mt-1 block text-2xl font-semibold text-foreground">${entry.published}</span>
+                            ${entry.note ? html`<span class="block text-xs text-muted-foreground">${entry.note}</span>` : null}
+                        </a></li>`)}
+                    </ul>`, { id: 'box-glance' })}
                     ${this.notesForMe.length ? html`<div id="notes-for-you">${box(__('Notes for you'), list(this.notesForMe, ''), { id: 'box-notes', extra: component(Badge, { variant: 'warning' }, String(this.notesForMe.length)) })}</div>` : null}
                     ${this.pendingTotal ? html`<div id="pending-review">${box(__('Waiting for review'), html`${list(this.pending, '')}
                         ${this.pendingTotal > this.pending.length ? html`<p class="mt-3 text-xs"><a href="/dashboard/content/posts?status=pending" class="text-primary hover:underline">${__('Show everything pending')}</a></p>` : null}`,
