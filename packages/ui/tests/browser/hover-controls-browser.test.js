@@ -89,6 +89,19 @@ window.fresh=()=>{window.unmount();tip={};card={};draw();};
     await browserExpect(page.getByRole('button',{name:'Foreground action'})).toBeFocused();
     expect(await tip.evaluate(el=>el.matches(':popover-open'))).toBe(true);
     await page.keyboard.press('Escape');await browserExpect(page.locator('#foreground-dialog')).not.toBeVisible();await browserExpect(tip).not.toBeVisible();
+    await page.evaluate(()=>{const dialog=document.querySelector('#foreground-dialog');document.querySelector('#save').addEventListener('click',()=>dialog.showModal());});
+    const dialog=page.locator('#foreground-dialog');
+    for(const close of [()=>page.keyboard.press('Escape'),()=>dialog.evaluate(el=>el.close())]){
+      await after.focus();await page.mouse.move(1200,650);await save.hover();await browserExpect(tip).toBeVisible();
+      await save.click();await browserExpect(dialog).toBeVisible();await browserExpect(tip).not.toBeVisible();
+      await page.waitForTimeout(300);await close();await browserExpect(dialog).not.toBeVisible();await browserExpect(save).toBeFocused();
+      await page.waitForTimeout(400);await browserExpect(tip).not.toBeVisible();
+      await page.mouse.move(1200,650);await save.hover();await browserExpect(tip).toBeVisible();
+    }
+    await page.mouse.move(1200,650);await after.focus();await browserExpect(tip).not.toBeVisible();
+    await save.focus();await browserExpect(tip).toBeVisible();await page.keyboard.press('Enter');await browserExpect(tip).not.toBeVisible();
+    await page.keyboard.press('Escape');await browserExpect(save).toBeFocused();await page.waitForTimeout(200);await browserExpect(tip).not.toBeVisible();
+    await after.focus();await save.focus();await browserExpect(tip).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await browser?.close();
