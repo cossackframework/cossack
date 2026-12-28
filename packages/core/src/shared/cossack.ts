@@ -87,6 +87,7 @@ import type { ServiceScope } from './service-scope';
 let rpcReconstructionDepth = 0;
 /** Stops the loop of a component that writes state in every render. */
 const MAX_UPDATE_RERUNS = 25;
+import { bindHotMethod, hotUpdateFailed, hotUpdates, trackHotInstance } from './hot-update';
 import { TaskCommitError, type TaskContext } from './task';
 import { getActionIdentityScope, type ActionIdentity } from './action-identity-scope';
 
@@ -574,6 +575,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         super();
         this._id = 'root';
         this.autoBindMethods();
+        if (hotUpdates) trackHotInstance(this);
         if (import.meta.env?.DEV) registerDevelopmentInspector(this, fields => {
             const metadata = collectReactiveMetadata(this.constructor);
             const clientKeys = new Set([...metadata.clientState, ...metadata.clientStore]);
@@ -707,7 +709,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 bound?.add(name);
                 const descriptor = Object.getOwnPropertyDescriptor(proto, name);
                 if (descriptor && typeof descriptor.value === 'function') {
-                    this._setOwnMethod(name, descriptor, descriptor.value.bind(this));
+                    this._setOwnMethod(name, descriptor, hotUpdates ? bindHotMethod(this, proto, name) : descriptor.value.bind(this));
                 }
             }
         }
@@ -2379,6 +2381,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             if (propagateError) throw e;
             if (failureContext) logRuntimeFailure(failureContext, 'dispatch', 'COSSACK_RUNTIME_FAILED', e);
             else console.error('Error during update:', e);
+            if (hotUpdates) hotUpdateFailed(this);
         } finally {
             this._updateCommitting = false;
         }

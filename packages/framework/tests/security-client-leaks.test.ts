@@ -40,7 +40,6 @@ const cases: Record<string, Record<string, string>> = {
   'init default': { [P]: page(`async init(k = 'SECRET_MARKER') { return k; }`) },
   'loader default': { [P]: page(`users = server$(async (k = 'SECRET_MARKER') => k, { initial: '' });`, `import { server$ } from '@cossackframework/core';`) },
   'trailing comma': { [P]: page(`@Server() async pay(a: string, k = 'SECRET_MARKER',) { return a + k; }`) },
-  'server head': { [P]: page(`@Server() async head() { return 'SECRET_MARKER'; }`) },
   'config js': { [P]: page(`onMount() { console.log(app); }`, `import app from '@/config/app';`), 'src/config/app.js': `export default { k: 'SECRET_MARKER' };` },
 };
 

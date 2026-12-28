@@ -842,6 +842,7 @@ export function unavailable(): TemplateResult {
     return html`<section class="space-y-2 py-16 text-center">
         <h1 class="text-2xl font-bold text-foreground">${__('This site is being set up')}</h1>
         <p class="text-muted-foreground">${__('Please come back soon.')}</p>
+        ${import.meta.env.DEV ? html`<p class="text-muted-foreground">Development: open <a class="text-primary underline" href="/auth/setup">/auth/setup</a> and enter the CMS_SETUP_CODE of your environment file.</p>` : null}
     </section>`;
 }
 

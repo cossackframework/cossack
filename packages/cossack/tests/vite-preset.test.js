@@ -25,7 +25,7 @@ async function project(options, mounted = []) {
     'package.json': { name: '@cossackframework/framework', type: 'module', exports: {
       './vite-plugin': { types: './types.d.ts', import: './plugin.js' }, './vite-security-plugin': { import: './security.js' },
       './vite-ssg-plugin': { import: './ssg.js' }, './package-mounts': { import: './mounts.js' }, './markdown-processor': { import: './markdown.js' } } },
-    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
+    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackHotUpdates', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
       .map(name => `export const ${name} = ${recorded(name)};`).join('\n'),
     'security.js': `export const cossackSecurityPlugin = ${recorded('cossackSecurityPlugin')};`,
     'ssg.js': `export const cossackSsg = ${recorded('cossackSsg')};`,
@@ -52,7 +52,7 @@ describe('cossack/vite preset', () => {
   it('composes the Cloudflare runtime', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const config = await configOf(root, { cloudflare: { persistState: false } });
-    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackSsg', 'cossack-dev-log']);
+    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackHotUpdates', 'cossackSsg', 'cossack-dev-log']);
     expect(plugin(config, 'cloudflare').options).toEqual({ persistState: false, config: expect.any(Function) });
     expect(plugin(config, 'cossackPages').options.capabilities).toEqual({ runtime: 'cloudflare', requirements: [] });
     expect(config.resolve.alias).toEqual({ '@': path.join(root, 'src') });

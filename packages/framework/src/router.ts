@@ -278,6 +278,11 @@ const HTTP_HANDLER_EXPORTS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] as const;
 function isHandlerFunction(value: unknown): value is Handler {
   return typeof value === 'function' && !/^class[\s{]/.test(Function.prototype.toString.call(value));
 }
+const answersWithResponse = (path: string, handler: Handler): Handler => async (c, next) => {
+  const result: unknown = await handler(c, next);
+  if (result === undefined || result === null || result instanceof Response || (typeof result === 'object' && 'headers' in result)) return result as Response;
+  throw new Error(`[Cossack] ${path} exports a function, so it is an HTTP endpoint and must return a Response. For a page, export a class that extends Cossack.`);
+};
 function isHttpHandlerExports(module: Record<string, unknown>): boolean {
   const main = getModuleDefault(module);
   if (main !== undefined) return isHandlerFunction(main);
@@ -1624,9 +1629,10 @@ Route: ${escapeHtml(context.route)}</pre>`
       if (owner) target.add(null, routeGate(path, owner));
       const step = <H extends (c: Context, next: Next) => unknown>(handler: H): H => owner ? skippable(path, handler) : handler;
       target.add(null, step(markRoute(httpRoute)));
-      if (isHandlerFunction(mainExport)) target.add('ALL', step(mainExport));
+      if (isHandlerFunction(mainExport)) target.add('ALL', step(answersWithResponse(path, mainExport)));
       for (const method of HTTP_HANDLER_EXPORTS) {
-        if (isHandlerFunction(module[method])) target.add(method, step(module[method]));
+        const handler = module[method];
+        if (isHandlerFunction(handler)) target.add(method, step(answersWithResponse(path, handler)));
       }
     } else if (import.meta.env.DEV) {
       const named = Object.entries(module ?? {}).find(([, value]) => typeof value === 'function' && value.prototype instanceof Cossack);

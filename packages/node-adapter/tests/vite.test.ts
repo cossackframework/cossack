@@ -59,6 +59,18 @@ it('reloads the entry and disposes each replaced runtime and the final runtime',
         expect((globalThis as any)[key]).toEqual(['first', 'second']);
     } finally { delete (globalThis as any)[key]; }
 });
+it('compiles only the changed module and its importers again', async () => {
+    const { root, server, origin } = await fixture(`import { text } from './text'; import { same } from './same'; export const app = { fetch() { return new Response(text + same); } };`);
+    await writeFile(join(root, 'src/text.ts'), `export const text = 'one';`);
+    await writeFile(join(root, 'src/same.ts'), `export const same = '!';`);
+    expect(await (await fetch(origin)).text()).toBe('one!');
+    const compiled = () => [...server.environments.ssr!.moduleGraph.getModulesByFile(join(root, 'src/same.ts').replaceAll('\\', '/'))!][0]!.transformResult;
+    const before = compiled();
+    expect(before).toBeTruthy();
+    await writeFile(join(root, 'src/text.ts'), `export const text = 'two';`);
+    await expect.poll(async () => (await fetch(origin)).text()).toBe('two!');
+    expect(compiled()).toBe(before);
+});
 it('reloads the entry when a source file is added to or removed from a linked package outside the project', async () => {
     const key = 'cossack-linked-' + crypto.randomUUID();
     (globalThis as any)[key] = 0;

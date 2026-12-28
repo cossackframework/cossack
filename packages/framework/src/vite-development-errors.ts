@@ -15,6 +15,12 @@ if (frame && text) {
   }
   frame.hidden = false;
 }
+// The file changed a moment ago, so the server can still have the old module.
+if (response.headers.has('x-changed')) for (let attempt = 0; attempt < 8; attempt++) {
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const page = await fetch(location.href, { headers: { accept: 'text/html' } }).catch(() => null);
+  if (page && page.status < 500) { location.reload(); break; }
+}
 `;
 
 export function codeFrame(source: string, line: number): string {
@@ -38,8 +44,10 @@ export function cossackDevelopmentErrors(): Plugin {
     configureServer(server) {
       const { root, base } = server.config;
       let shown = false;
+      let changedAt = 0;
       let reload: ReturnType<typeof setTimeout> | undefined;
       server.watcher.on('all', () => {
+        changedAt = Date.now();
         if (!shown) return;
         clearTimeout(reload);
         // Vite invalidates the changed server modules first.
@@ -55,6 +63,7 @@ export function cossackDevelopmentErrors(): Plugin {
         }
         if (path !== DEVELOPMENT_ERROR_FRAME) return next();
         shown = true;
+        if (Date.now() - changedAt < 3000) response.setHeader('X-Changed', '1');
         const file = resolve(root, url.searchParams.get('file') ?? '').replace(/\\/g, '/');
         const inside = file.startsWith(root.replace(/\/+$/, '') + '/') && !file.includes('/node_modules/');
         response.setHeader('Content-Type', 'text/plain; charset=utf-8');

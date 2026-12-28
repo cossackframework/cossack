@@ -1,9 +1,17 @@
 ---
 title: "DevTools"
-description: "Open a component in your editor and inspect its state during development."
+description: "See your changes without a reload, open a component in your editor, and inspect its state."
 ---
 
 # DevTools
+
+## Edit while a page is open
+
+When you save a component, the open page changes and keeps its state, such as the text in a form field with `@State()`. This works for changes in `render()`, in browser methods, and in imports.
+
+The page reloads for every other change: fields, server methods, `init()`, `head()`, `onMount()`, code outside the class, and files that export something else than components.
+
+## Find a component
 
 The DevTools show which component drew a part of the page, open its file in your editor, and log its state. They run only in the development server. Turn them on in `vite.config.ts`:
 

@@ -58,6 +58,7 @@ The exception answers with its own response, which is the message as text, in th
 
 When a page fails, `cossack dev` shows the error in the browser instead of your `error` page: the message, the file and line, the code around it, and the stack. The page reloads when you save a file.
 
+- An error in a [template](./template.md#template-checks), such as `onClick=${...}`, shows over the page until you fix it.
 - To see your own `error` page, add `?cossack-error-page` to the address.
 - Requests that do not ask for HTML get the same answer as in production.
 - The production build does not contain this page.

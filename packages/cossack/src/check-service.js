@@ -3,6 +3,7 @@ import path from 'node:path';
 import { findBrowserCodeProblems } from '@cossackframework/framework/security-check';
 import { compileTypes, prepareTypes } from './commands/typecheck.js';
 import { inspectProject } from './inspection-service.js';
+import { checkLinks } from './link-check.js';
 import { diagnosticCode, diagnosticMessage } from './output.js';
 import { checkProjectTemplates } from './template-check.js';
 
@@ -23,7 +24,7 @@ export async function checkProject(root, { mode, hints = false } = {}) {
     types: async () => ({ diagnostics: await compileTypes(root) }),
     templates: async () => ({ diagnostics: checkProjectTemplates(root, { hints }).diagnostics.map(item => item.severity === 'hint' ? { ...item, severity: 'info' } : item) }),
     'browser-code': () => findBrowserCodeProblems(root),
-    routes: inspect('routes'),
+    routes: async () => ({ diagnostics: [...(await inspect('routes')()).diagnostics, ...await checkLinks(root)] }),
     providers: inspect('providers'),
     ...(await exists(path.join(root, 'src/lang')) ? { localization: inspect('localization') } : {}),
     ...(await exists(path.join(root, 'src/schedules.json')) ? { schedules: inspect('schedules') } : {}),

@@ -40,7 +40,7 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
     const timeout = options.shutdownTimeoutMs ?? 5000;
     if (!Number.isFinite(timeout) || timeout <= 0) throw new TypeError('shutdownTimeoutMs must be positive and finite');
     let close: (() => Promise<void>) | undefined;
-    let refresh: (() => Promise<unknown>) | undefined;
+    let refresh: ((everything: boolean) => Promise<unknown>) | undefined;
     return {
         name: 'cossack-node-development',
         apply: 'serve',
@@ -59,7 +59,7 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
             let current: LoadedEntry | undefined;
             let stopped = false;
             let revision = 0;
-            let dirty = false;
+            let dirty: false | 'changed' | 'all' = false;
             let loading: Promise<LoadedEntry> | undefined;
             const waitingSockets = new Set<Duplex>();
             const cleanups = new Set<Promise<void>>();
@@ -85,7 +85,8 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                     while (!stopped) {
                         const expected = revision;
                         if (dirty) {
-                            environment.moduleGraph.invalidateAll();
+                            // Vite already invalidated a changed module and what imports it.
+                            if (dirty === 'all') environment.moduleGraph.invalidateAll();
                             environment.runner.clearCache();
                             dirty = false;
                         }
@@ -105,13 +106,13 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                     throw new Error('Cossack Node development server is closing');
                 })().catch(error => {
                     // The entry can be disposed already, so load a new one next time.
-                    dirty = true;
+                    dirty = 'all';
                     throw error;
                 }).finally(() => { loading = undefined; });
             };
-            refresh = () => {
+            refresh = everything => {
                 revision++;
-                dirty = true;
+                if (dirty !== 'all') dirty = everything ? 'all' : 'changed';
                 release();
                 return load();
             };
@@ -168,8 +169,7 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                 const linkedTree = source.startsWith('../') && type !== 'update';
                 if (!modules.length && !(serverSource && (linkedTree || (source.startsWith('src/') && !source.startsWith('src/client/'))))) return;
                 if (type !== 'delete') await read();
-                try { await refresh(); }
-                catch (error) { server.config.logger.error(`[cossack node] reload failed: ${error}`); }
+                void refresh(type !== 'update' || !modules.length).catch(error => server.config.logger.error(`[cossack node] reload failed: ${error}`));
                 return [];
             },
         },

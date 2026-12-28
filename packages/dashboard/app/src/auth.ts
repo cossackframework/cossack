@@ -411,6 +411,16 @@ export async function setupRequired(): Promise<boolean> {
   });
 }
 
+/** What to do when no account is an administrator. Only for development. */
+export async function administratorHint(): Promise<string | null> {
+  if (!import.meta.env.DEV || currentTenant()) return null;
+  const missing = await accounts(async () => !(await User.exists({ networkAdmin: true })) && !(await UserRole.exists({ roleId: 'admin' }))).catch(() => false);
+  if (!missing) return null;
+  return env(authOptions.setupCodeVariable, '')
+    ? `No account is an administrator yet. Sign out, open /auth/setup and enter the value of ${authOptions.setupCodeVariable}.`
+    : `No account is an administrator yet. Add ${authOptions.setupCodeVariable}=<a code> to your environment file, restart, sign out and open /auth/setup.`;
+}
+
 async function sameSecret(candidate: string, expected: string): Promise<boolean> {
   const digest = async (value: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
   const [a, b] = await Promise.all([digest(candidate), digest(expected)]);

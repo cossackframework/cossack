@@ -79,3 +79,44 @@ it('reports the method next to an undecorated handler', async () => {
     .replace(`return '';`, `return core.html\`<button @click=\${() => this.save()}>x</button>\`;`));
   expect((await findBrowserCodeProblems(root)).diagnostics.map(item => item.code)).toEqual(['COSSACK_HANDLER_UNDECORATED', 'COSSACK_SERVER_INPUT_MISSING']);
 });
+
+const mistakes = async () => (await findBrowserCodeProblems(root)).diagnostics.filter(item => item.code !== 'COSSACK_SERVER_INPUT_MISSING').map(({ code, severity, line }) => [code, severity, line]);
+const shown = (members: string, body = "return `${this.count}`;") => page(members).replace("render() { return ''; }", `render() { ${body} }`);
+
+it.each([
+  ['an environment variable in render()', shown('', 'return process.env.APP_SECRET;'), 'COSSACK_ENV_IN_BROWSER_CODE', 10],
+  ['an environment variable in a browser method', shown('  @Client() log() { console.log(process.env["TOKEN"]); }'), 'COSSACK_ENV_IN_BROWSER_CODE', 9],
+  ['window in a field', shown('  width = window.innerWidth;'), 'COSSACK_BROWSER_GLOBAL_ON_SERVER', 9],
+  ['localStorage in render()', shown('', "return localStorage.getItem('name');"), 'COSSACK_BROWSER_GLOBAL_ON_SERVER', 10],
+  ['a changed field that is not state', shown('  count = 0;\n  @Client() add() { this.count++; }'), 'COSSACK_FIELD_NOT_STATE', 10],
+])('warns about %s', async (_name, source, code, line) => {
+  file('src/pages/index.ts', source);
+  expect(await mistakes()).toEqual([[code, 'warning', line]]);
+});
+
+it.each([
+  ['NODE_ENV', shown('', "return process.env.NODE_ENV;")],
+  ['an environment variable in server code', shown('  async init() { process.env.APP_SECRET; }\n  @Server() async send() { process.env.APP_SECRET; }')],
+  ['a guarded global', shown("  width = typeof window === 'undefined' ? 0 : window.innerWidth;")],
+  ['a global in a handler of the template', shown('', 'return () => window.scrollTo(0, 0);')],
+  ['a global in onMount()', shown('  onMount() { window.scrollTo(0, 0); }')],
+  ['a local name', shown('', 'const document = { title: 1 }; return document.title;')],
+  ['a field that render() does not read', shown('  timer = 0;\n  @Client() start() { this.timer = 1; }', "return '';")],
+  ['a field that only an event handler of the template reads', shown('  drag = false;\n  @Client() start() { this.drag = true; }', 'return html`<b @click=${() => this.drag}></b>`;')],
+  ['a field with requestUpdate()', shown('  count = 0;\n  @Client() add() { this.count++; this.requestUpdate(); }')],
+  ['a field that changes together with state', shown("  count = 0;\n  @core.State() open = false;\n  @Client() add() { this.count++; this.open = true; }")],
+])('says nothing about %s', async (_name, source) => {
+  file('src/pages/index.ts', source);
+  expect(await mistakes()).toEqual([]);
+});
+
+it.each(['export default function Home() { return html`<h1>Hi</h1>`; }', 'export default () => html`<h1>Hi</h1>`;'])('refuses a page file that exports a function: %s', async source => {
+  file('src/pages/index.ts', `import { html } from '@cossackframework/renderer';\n${source}`);
+  expect(await mistakes()).toEqual([['COSSACK_PAGE_NOT_A_CLASS', 'error', 2]]);
+});
+
+it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async name => {
+  file('src/pages/index.ts', page(`  @Server() ${name}() {}`));
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
+});

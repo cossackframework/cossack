@@ -146,7 +146,7 @@ export class IconPicker extends Cossack<IconPickerProps> {
         return component(Popover, {
             id: `${id}-picker`, side: "bottom", align: "start", "?disabled": Boolean(this.props.disabled),
             class: "cs-icon-picker inline-flex h-9 min-w-9 items-center gap-2 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs hover:bg-muted",
-            "aria-label": label, title: value || label,
+            "aria-label": `${label}: ${value || "None"}`, title: value || label,
             trigger: html`<span class="inline-flex [&_svg]:size-4" aria-hidden="true">${current ? component(Icon, { entry: current, size: 16, variant: style }) : html`<span class="text-muted-foreground">—</span>`}</span><span class="max-w-40 truncate">${value || "None"}</span>`,
             contentProps: { role: "dialog", "aria-label": label, class: `${catalog ? "w-96" : "w-80"} max-w-[calc(100vw-2rem)] space-y-2`, "@toggle": (event: Event) => { if ((event as ToggleEvent).newState === "open") void this.load(); } },
         }, html`
