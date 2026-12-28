@@ -61,7 +61,7 @@ Import these models from `@/models` or from the package, not from `@/models/User
 Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read `wrangler.jsonc` any more, and commands then stop with `COSSACK_WRANGLER_CONFIG_UNSUPPORTED`. The new CLI converts the project:
 
 ```bash
-pnpm dlx cossack@1.0.0-rc.5 upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.6 upgrade --tag next
 ```
 
 Use this command and the exact version. For a day after a release, pnpm can run an older version for `cossack@next`. In a project of 1.0.0-rc.2 or older, `pnpm cossack upgrade` installs the packages but leaves `wrangler.jsonc` and your code as they are.
@@ -136,6 +136,7 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | --- | --- |
 | A `Date` in state, arguments, results and `server$` data arrived as a string | It arrives as a `Date`. `Map`, `Set` and `bigint` also work. Remove `new Date(value)` around strings that are now dates, and change types from `string` to `Date`. API routes (`c.json()`) still send strings. |
 | A state field that a method set to `undefined` kept its old value in the browser | It is cleared. |
+| An `undefined` argument arrived as `null` | It arrives as `undefined`, so `.optional()` accepts it. If a method compares an argument with `null`, use `== null`. |
 | The reply of a call had all public state | It has only the fields that changed. This matters only to code that reads `/crpc` replies itself. |
 | An object could have a field named `$cossack` | The name is reserved, and the call fails. |
 | A redirect in a server method loaded the new page from the start | The page changes without a reload, as with a link. Layouts stay, and so does code that runs once per load. To load it from the start, set `window.location.href` in a client method. |
