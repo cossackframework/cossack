@@ -546,11 +546,7 @@ export function createApp(options: CreateAppOptions = {}) {
   // Before the project's middleware, so a preflight skips sign-in and database work.
   app.use('*', createCorsMiddleware());
 
-  setPluginActivity(options.isPluginActive);
-  for (const middleware of gatePluginMiddlewares(configuredMiddlewares, () => options.isPluginActive)) {
-    app.use('*', middleware as any);
-  }
-
+  // Before the project's middleware, so it can call setRequestLocale().
   const contentLocales = new Map<string, string>();
   for (const source of resolvePageRouteFiles(Object.keys(pages))) {
     if (!/\.mdx?$/.test(source)) continue;
@@ -561,6 +557,11 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('*', createLocaleMiddleware({ autoDetectBrowser: options.i18n?.autoDetectBrowser,
     resolveLocale: context => contentLocales.get(context.req.path.replace(/\/$/, '') || '/'),
   }));
+
+  setPluginActivity(options.isPluginActive);
+  for (const middleware of gatePluginMiddlewares(configuredMiddlewares, () => options.isPluginActive)) {
+    app.use('*', middleware as any);
+  }
 
   app.use('*', createFlashMiddleware());
   app.use('*', createAssetsMiddleware(routerContext, { immutable: !options.runtimeAdapter && !import.meta.env?.DEV }));

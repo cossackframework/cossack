@@ -22,6 +22,16 @@ export async function pluginRouteActive(plugin: string, c: Context): Promise<boo
 
 const lastMaintenance = new Map<string, number>();
 
+/** A visitor without a language cookie gets the site's default language, when the project has a catalog for it. */
+export async function useSiteLanguage(c: Context, cms: { languages: { get(): Promise<{ default: string }> } }): Promise<void> {
+    if (getCookie(c, LOCALE_COOKIE_NAME) || c.get('cossack.contentLocale')) return;
+    const supported = getSupportedLocales();
+    if (supported.length < 2) return;
+    const main = (await cms.languages.get().catch(() => undefined))?.default?.toLowerCase();
+    const match = main && (supported.find(code => code.toLowerCase() === main) ?? supported.find(code => code.toLowerCase() === main.split('-')[0]));
+    if (match) setRequestLocale(match);
+}
+
 export const cmsMiddleware: MiddlewareHandler = (c, next) => withRequestCalls(c, () => serveSite(c, next));
 
 async function serveSite(c: Context, next: Next): Promise<Response | void> {
@@ -66,11 +76,7 @@ async function serveSite(c: Context, next: Next): Promise<Response | void> {
     c.set('cms.iconStyle', isIconStyle(style) ? style : DEFAULT_ICON_STYLE);
     c.set('cms.palette', dashboardPalette(settings?.['interface.palette'], settings?.['interface.accent']));
     c.set('cms.settings', settings ?? {});
-    const supported = getSupportedLocales();
-    if (supported.length > 1 && !getCookie(c, LOCALE_COOKIE_NAME)) {
-        const main = (await cms.languages.get()).default;
-        if (supported.some(code => code.toLowerCase() === main.toLowerCase())) setRequestLocale(main);
-    }
+    await useSiteLanguage(c, cms);
     const writes = cms.outbox.writes;
     await next();
     // Database calls after this point outlive the response.
