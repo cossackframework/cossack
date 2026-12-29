@@ -20,6 +20,7 @@ function columnDefault(column: ColumnSchema, type: string, dialect: Dialect): st
   return literal(column.default);
 }
 
+/** @internal */
 export function columnDDL(column: ColumnSchema, dialect: Dialect): string {
   const options: Record<string, unknown> = {};
   if (column.length !== undefined) options.length = column.length;
@@ -73,6 +74,7 @@ function createIndexDDL(tableName: string, index: IndexSchema, document: boolean
     `ON ${dialect.quoteIdentifier(tableName)} (${index.columns.map((column) => indexColumn(column, document, dialect)).join(", ")})`;
 }
 
+/** @internal */
 export function createTableDDL(entity: EntitySchema, dialect: Dialect): string[] {
   const document = entity.model === "document";
   const columns = entity.columns.map((column) => columnDDL(column, dialect));
@@ -99,6 +101,7 @@ export function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
   return statements;
 }
 
+/** @internal */
 export function renderOperation(operation: SchemaOperation, dialect: Dialect): readonly string[] {
   const q = dialect.quoteIdentifier.bind(dialect);
   switch (operation.kind) {

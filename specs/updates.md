@@ -33,7 +33,7 @@ How a project moves from one release to the next without work, and what each rel
 `api/` holds one report for each package: every export of the imports in [versioning](../docs/versioning.md), with its types, and the types that the exports use. `pnpm api:check` (`scripts/public-api.mjs`) compares it with the build in CI. `pnpm api:update` writes it.
 
 - A removed or changed line breaks projects. After 1.0.0 it needs a major release.
-- Private members and names that start with `_` are not in the reports.
+- Private members, names that start with `_` and exports marked `@internal` are not in the reports.
 - A new optional parameter also changes a line. The reviewer decides if the change is compatible.
 
 ## Open tabs move to the new client

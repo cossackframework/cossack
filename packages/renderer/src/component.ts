@@ -9,6 +9,7 @@ export interface ComponentResult {
     serviceScope?: unknown;
 }
 
+/** @internal */
 export const isComponentResult = (value: unknown): value is ComponentResult => {
     return typeof value === 'object' && value !== null && (value as any)._type === 'COMPONENT';
 };

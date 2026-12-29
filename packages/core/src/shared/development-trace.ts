@@ -142,6 +142,7 @@ export interface DevelopmentNavigationTrace {
     record(event: DevelopmentNavigationDiagnostic): void;
     component(component: object, role: DevelopmentComponentRole): void;
 }
+/** @internal */
 export function createDevelopmentNavigationTrace(navigationId: number | null): DevelopmentNavigationTrace | undefined {
     if (!import.meta.env?.DEV || !active || (navigationId !== null && (!Number.isSafeInteger(navigationId) || navigationId < 0))) return;
     const collector = active;
@@ -183,6 +184,7 @@ function navigationDiagnostic(event: DevelopmentNavigationDiagnostic): Developme
     }
 }
 
+/** @internal */
 export function recordDevelopmentNativeEvidence(json: unknown): void {
     if (!import.meta.env?.DEV || !active?.collecting) return;
     const evidence = parseDevelopmentNativeEvidence(json);

@@ -68,15 +68,10 @@ function accounts<T>(work: () => Promise<T>): Promise<T>
 function asMainAccount<T>(work: () => Promise<T>): Promise<T>
 function asTenantAccount<T>(work: () => Promise<T>): Promise<T>
 function currentTenant(c?: Context | undefined): TenantInfo | null
-function forgetTenantHosts(): void
 function hostName(url: string): string
 function inTenant<T>(work: () => Promise<T>): Promise<T>
 function inTenantStorage(key: string): boolean
 function mainHost(): string
-function markTenantAccountRequest(c: Context): void
-function markTenantRequest(c: Context, tenant: TenantInfo, main: ORM, orm: ORM): void
-function setTenantRegistrationOn(on: boolean): Promise<void>
-function setTenantsRunning(on: boolean): Promise<void>
 const sharedSignIn: boolean
 function tenantAccountHome(): boolean
 function tenantClaimingHost(host: string): Promise<string | null>

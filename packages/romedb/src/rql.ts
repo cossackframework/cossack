@@ -71,6 +71,7 @@ export function rqlStatement(statement: { readonly sql: string; readonly params:
     return statement.params.length ? { rql, params } : { rql };
 }
 
+/** @internal */
 export function numberPlaceholders(sql: string): string {
     let out = '';
     let index = 0;

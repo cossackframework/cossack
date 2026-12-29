@@ -356,6 +356,7 @@ export class ManifestError extends Error {
     }
 }
 
+/** @internal */
 export function validateManifest(manifest: unknown): CmsPluginManifest {
     const problems = manifestProblems(manifest);
     if (problems.length) throw new ManifestError(problems);

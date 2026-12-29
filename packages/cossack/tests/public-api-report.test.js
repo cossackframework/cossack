@@ -54,3 +54,8 @@ it('ignores a change of private and internal parts', () => {
   const next = BASE.replace('secret = 1', "secret = 'x'").replace('_internal = 1', '_internal = 2').replace('return Promise.resolve();', 'return Promise.resolve(undefined);');
   expect(compareReports(report(BASE), report(next))).toEqual({ removed: [], added: [] });
 });
+
+it('leaves out an export that its comment marks @internal', () => {
+  const marked = `${BASE}/** For the framework. @internal */\nexport function wire(): Mode { return 'fast'; }\n/** @internal */\nexport const LIMIT = 3;\n`;
+  expect(report(marked)).toBe(report(BASE));
+});

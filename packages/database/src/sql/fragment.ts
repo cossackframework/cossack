@@ -44,6 +44,7 @@ export function isSQLFragment(value: unknown): value is SQLFragment {
   return typeof value === "object" && value !== null && SQL_FRAGMENT in value;
 }
 
+/** @internal */
 export function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQuery {
   const parameters: DatabaseValue[] = [];
   let text = "";

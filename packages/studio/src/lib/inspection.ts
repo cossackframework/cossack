@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import type { ORMConfig, ORMToolingContext } from '@cossackframework/database';
 import { inspectConfiguredDatabase, type DatabaseInspection } from '@cossackframework/database/tooling';
 
+/** @internal */
 export function inspectStudioDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection> {
   return inspectConfiguredDatabase(config, context);
 }

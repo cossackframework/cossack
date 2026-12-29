@@ -24,6 +24,7 @@ export interface DatabaseInspection {
   readonly history: readonly { name: string; checksum: string; appliedAt: string; batch: number }[];
 }
 
+/** @internal */
 export async function createORMFromConfig(config: ORMConfig, context?: ORMToolingContext): Promise<ORM> {
   const selected = context ?? { cwd: process.cwd(), configPath: resolve('orm.config.ts'), target: 'local', readOnly: false };
   if (selected.target === 'remote' && typeof config.adapter !== 'function') {

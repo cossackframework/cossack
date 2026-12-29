@@ -126,7 +126,6 @@ interface RqlStatement
 interface Statement
   params?: { [key: string]: Value }
   rql: string
-const TRANSPORT_VERSION: 1
 type TransportValue = null | boolean | string | number | TransportValue[] | { [key: string]: TransportValue }
 class UncertainWriteError extends Error
   constructor(request: PreparedWrite, cause: unknown)
@@ -147,25 +146,17 @@ function affected(batch: BatchResult, statement: number): number
 function compareVersions(a: string, b: string): number
 from @romedb/client: connect
 function createRomeDB(options: RomeDBOptions): RomeDB
-function decodePendingWrite(stored: string): PendingWrite
 from @romedb/client: decodeValue
-function encodePendingWrite(write: PendingWrite): string
 from @romedb/client: encodeValue
 function first<T extends Row = Row>(result: QueryResult): T | undefined
 function fromTransport(value: unknown, depth?: number): Value
 function isClientFull(error: unknown): boolean
 from @romedb/client: normalizeUrl
-function numberPlaceholders(sql: string): string
 function objects<T extends Row = Row>(result: QueryResult): T[]
 function one<T extends Row = Row>(result: QueryResult): T
 function organizationDatabases(options: { url: string; token: string; fetch?: typeof globalThis.fetch }): DatabaseDirectory
-function pagePendingWrites(writes: readonly PendingWrite[], options?: PendingListOptions): PendingWrite[]
-function pendingCursor(write: PendingWrite): PendingCursor
-function preparedRequestId(request: PreparedWrite): string
 function rqlDatabase(db: RomeDB, options?: RqlDatabaseOptions): RqlDatabase
 function rqlStatement(statement: { readonly sql: string; readonly params: readonly Bindable[] }): Statement
-function scalar(result: QueryResult): Value
-function statementBytes(statements: readonly Statement[]): number
 function toTransport(value: Value): TransportValue
 from @romedb/client: validatePrepared
 

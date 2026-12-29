@@ -76,7 +76,6 @@ interface VariableRequirement extends RequirementBase
   secret?: boolean
   type: VariableType
 function binding<T = unknown>(key: string): T | undefined
-function buildConfig(factories: Record<string, unknown>, envFn: EnvFunction): Record<string, unknown>
 function config<Path extends DottedPaths<ConfigTree>>(key: Path, defaultValue?: GetByPath<ConfigTree, Path>): GetByPath<ConfigTree, Path>
 function config<T = unknown>(key: UntypedConfigKey, defaultValue?: T): T
 function configVariable<T extends VariableType>(name: string, type: T): VariableValue<T> | undefined
@@ -237,16 +236,10 @@ from @cossackframework/framework: filePathToRoutePath
 
 # @cossackframework/framework/root
 
-const STATE_ELEMENT_ID: "cossack-state"
 interface TemplateHelpers
   cossackBody: () => string
   cossackNonce: string
   cossackScripts: () => string
-function clientBuild(manifest: Record<string, any> | undefined): string | undefined
-const escapeRawScript: (text: string) => string
-const escapeRawStyle: (text: string) => string
-const renderRoot: (props: RenderRootProps) => string
-const serializeInitialState: (state: unknown) => string
 
 # @cossackframework/framework/cors
 
@@ -260,9 +253,6 @@ interface CorsConfig
   origins: string[]
   paths?: string[]
 function createCorsMiddleware(getConfig?: () => Partial<CorsConfig> | undefined): MiddlewareHandler
-function createOriginResolver(origins: string[]): (origin: string) => string | null
-const defaultCorsConfig: CorsConfig
-function isCorsPath(path: string, extra?: readonly string[]): boolean
 
 # @cossackframework/framework/sitemap-generator
 
@@ -364,9 +354,6 @@ interface JsonSchemaProperty
   readonly properties?: { readonly [name: string]: JsonSchemaProperty }
   readonly type?: JsonSchemaType | readonly JsonSchemaType[]
 type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array'
-const MCP_MAX_BATCH: 20
-const MCP_MAX_BYTES: number
-const MCP_PROTOCOL_VERSIONS: readonly string[]
 interface McpDefinition
   authorize: true | ((context: { c: Context }) => boolean | Promise<boolean>)
   instructions?: string
@@ -418,9 +405,7 @@ type Tools = Record<string, ToolDefinition>
 function bearerToken(token: string | undefined | (() => string | undefined)): (context: { c: Context }) => Promise<boolean>
 function defineMcp(definition: McpDefinition): (c: Context) => Promise<Response>
 function defineTool<S extends Schema<any, any> = Schema<{}, {}>>(definition: ToolDefinition<S>): ToolDefinition<S>
-function handleMcp<C>(request: Request, options: McpServerOptions<C>): Promise<Response>
 function modelTools(c: Context, tools: Tools): Promise<ModelTool[]>
-function validateInput(schema: JsonSchemaProperty, input: unknown, path?: string): string | null
 
 # @cossackframework/framework/plugins
 
@@ -439,14 +424,6 @@ interface PluginRegistration
   readonly version: string
 function getPlugin(name: string): PluginRegistration | undefined
 const plugins: readonly import('./plugin-registry').PluginRegistration[]
-
-# @cossackframework/framework/locale
-
-interface LocaleMiddlewareOptions
-  autoDetectBrowser?: boolean
-  resolveLocale?: (context: Context) => string | undefined
-function createLocaleMiddleware(options?: LocaleMiddlewareOptions): MiddlewareHandler
-const localeMiddleware: MiddlewareHandler
 
 # @cossackframework/framework/markdown-processor
 
@@ -548,15 +525,7 @@ interface R2StorageMultipart
   abort(): Promise<void>
   complete(parts: { partNumber: number; etag: string }[]): Promise<R2StorageMetadata>
   uploadPart(partNumber: number, value: Uint8Array): Promise<{ partNumber: number; etag: string }>
-const STORAGE_SINGLE_PUT_MAX_BYTES: number
-function checkStorageSignal(signal?: AbortSignal): void
 function createR2StorageProvider(bucket: R2StorageBucket): StorageProvider
-function storageCleanup(operation: (signal: AbortSignal) => Promise<unknown>): Promise<void>
-function storageParts(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): AsyncGenerator<Uint8Array>
-function storageProviderFailure(code?: string): StorageError
-function storageReadBody(body: ReadableStream<Uint8Array>, signal?: AbortSignal): ReadableStream<Uint8Array>
-function storageSingleBody(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): Promise<Uint8Array>
-function storageSinglePut(size: number): boolean
 
 # @cossackframework/framework/storage/s3
 
@@ -613,7 +582,6 @@ interface PluginRegistration
   readonly ui: Record<string, unknown> | null
   readonly version: string
 type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? RawInputOf<NonNullable<S[K]>> : never }
-type RenderRootProps = { body: string; initialState?: Record<string, any>; hydrate?: boolean; manifest: Record<string, any>; headTags?: HeadTag[]; componentStyles?: readonly ComponentStyle[]; inlineCss?: string; modulePreloads?: string[]; htmlTemplate?: string | ((helpers: TemplateHelpers) => string); lang?: string; localePreloadHref?: string; nonce?: string }
 interface RequirementBase
   required?: boolean
   runtimes?: readonly ConfigRuntime[]

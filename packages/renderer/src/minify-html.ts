@@ -109,7 +109,7 @@ const minifySimplePart = (html: string, start: number): typeof simplePart => {
 
 const enum Phase { BeforeHtml, BeforeHead, InHead, AfterHead, Body }
 
-/** Keeps spaces in `<pre>`, inline styles and Tailwind classes. It cannot see stylesheets. */
+/** Keeps spaces in `<pre>`, inline styles and Tailwind classes. It cannot see stylesheets. @internal */
 export function minifyHtml(html: string): string {
     let out = '';
     // The part of `html` that goes to the output as it is, and is not in `out` yet.

@@ -40,6 +40,7 @@ export function one<T extends Row = Row>(result: QueryResult): T {
     return objects<T>(result)[0]!;
 }
 
+/** @internal */
 export function scalar(result: QueryResult): Value {
     if (result.rows.length !== 1 || result.columns.length !== 1) throw new CardinalityError('exactly one single-column', result.rows.length);
     return result.rows[0]![0]!;

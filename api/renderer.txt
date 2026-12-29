@@ -4,7 +4,6 @@ class BindResult
   constructor(component: unknown, fieldName: string)
   readonly component: unknown
   readonly fieldName: string
-const COMPONENT_RANGE: unique symbol
 class CSSResult
   constructor(cssText: string, token: symbol)
   readonly cssText: string
@@ -77,12 +76,6 @@ class KeyResult
 class LiveResult
   constructor(value: unknown)
   readonly value: unknown
-class LiveSlot
-  constructor(value?: unknown)
-  readonly parts: Set<{ update(value: unknown): void; readonly startNode: Node }>
-  toString(): string
-  update(value: unknown): boolean
-  value: unknown
 class PreventDefaultResult
   constructor(handler: EventListener, novalidate: boolean)
   readonly handler: EventListener
@@ -133,7 +126,6 @@ class UnsafeHTMLResult
   readonly value: string
 const bind: (component: unknown, fieldName: string) => BindResult
 const cache: (value: unknown) => CacheResult
-const captureRenderDrafts: (container: Node) => { restore(current: () => boolean, owners?: Iterable<readonly [ CossackElement, CossackElement ]>): void; discard(): void }
 const choose: <T>(value: T, cases: Array<[ T, (v: T, i: number) => unknown ]>, defaultCase?: () => unknown) => unknown
 const classMap: (classInfo: Record<string, string | boolean | number>) => string
 const collectComponentStyles: <T>(render: () => T) => { result: T; styles: ComponentStyle[] }
@@ -142,32 +134,23 @@ function component<T extends CossackElement>(clazz: new () => T, props?: T['prop
 function createContext<T>(defaultValue?: T): Context<T>
 const css: (strings: TemplateStringsArray, ...values: unknown[]) => CSSResult
 const escapeHtml: (unsafe: unknown) => string
-const getComponentRange: (instance: object) => ComponentRange | undefined
 const guard: (deps: unknown, factory: () => unknown) => GuardResult
 const html: (strings: TemplateStringsArray, ...values: unknown[]) => TemplateResult<1>
 const hydrate: (result: TemplateResult, container: Node, metadata?: HydrationDiagnosticMetadata) => void
 const ifDefined: (value: unknown) => IfDefinedResult
-const instanceStack: CossackElement[]
-const isComponentResult: (value: unknown) => value is ComponentResult
 const isTemplateResult: (value: unknown) => value is TemplateResult
-const isUnsafeHTML: (value: unknown) => value is UnsafeHTMLResult
 const join: <T>(iterable: Iterable<T> | ArrayLike<T>, valueFn: (item: T, index: number) => unknown, joiner: unknown | ((index: number) => unknown)) => unknown[]
 const key: (value: unknown, template: unknown) => KeyResult
 const live: (value: unknown) => LiveResult
 const map: <T>(iterable: Iterable<T> | ArrayLike<T>, identityFn: (item: T, index: number) => unknown) => unknown[]
 const nothing: unique symbol
-const popCurrentInstance: () => CossackElement<Record<string, any>> | undefined
 const preventDefault: (handler: EventListener, options?: { novalidate?: boolean }) => PreventDefaultResult
-const pushCurrentInstance: (instance: CossackElement) => number
 const range: (startOrEnd: number, end?: number, step?: number) => number[]
 const render: (result: TemplateResult, container: Node) => void
 const renderComponentStyles: (styles: readonly ComponentStyle[]) => string
 const renderToString: (result: TemplateResult, opts?: { hydrate?: boolean }) => string
 function repeat<T>(items: readonly T[], template: (item: T, index: number) => unknown): RepeatResult<T>
 function repeat<T>(items: readonly T[], keyFn: (item: T, index: number) => unknown, template: (item: T, index: number) => unknown): RepeatResult<T>
-function resolveField(component: unknown, path: string): unknown
-const setComponentRange: (instance: object, range: ComponentRange | undefined) => void
-function setField(component: unknown, path: string, value: unknown): void
 const styleMap: (styleInfo: Record<string, string | undefined | null>) => string
 const svg: (strings: TemplateStringsArray, ...values: unknown[]) => SVGTemplateResult
 const unsafeCSS: (value: unknown) => CSSResult
@@ -185,7 +168,6 @@ from @cossackframework/renderer: collectComponentStyles
 from @cossackframework/renderer: css
 from @cossackframework/renderer: escapeHtml
 from @cossackframework/renderer: html
-function minifyHtml(html: string): string
 from @cossackframework/renderer: nothing
 from @cossackframework/renderer: renderComponentStyles
 from @cossackframework/renderer: renderToString

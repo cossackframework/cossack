@@ -41,6 +41,7 @@ const RECENT_KEY = "cs-icon-picker-recent";
 const RECENT_LIMIT = 24;
 const RECENT = "recent";
 
+/** @internal */
 export function isIconPickerCatalog(source: IconPickerSource): source is IconPickerCatalog {
     return typeof source === "object" && source !== null && "categories" in source && typeof (source as IconPickerCatalog).entry === "function";
 }

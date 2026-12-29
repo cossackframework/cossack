@@ -89,6 +89,7 @@ export function tenantAccountHome(): boolean {
   return currentTenant() !== null && (accountHome.getStore() ?? marks().home) === 'tenant';
 }
 
+/** @internal */
 export function markTenantAccountRequest(c: Context): void {
   c.set(ACCOUNT_HOME as never, 'tenant' as never);
 }
@@ -135,6 +136,7 @@ export async function tenantsRunning(): Promise<boolean> {
   return running.value;
 }
 
+/** @internal */
 export async function setTenantsRunning(on: boolean): Promise<void> {
   await TenantNetwork.upsert({ key: 'enabled', value: on ? 'true' : 'false', updatedAt: new Date() }, ['key']);
   running = undefined;
@@ -145,6 +147,7 @@ export async function tenantRegistrationOn(): Promise<boolean> {
   return (await TenantNetwork.findOne({ where: { key: 'registration' } }))?.value === 'on';
 }
 
+/** @internal */
 export async function setTenantRegistrationOn(on: boolean): Promise<void> {
   await TenantNetwork.upsert({ key: 'registration', value: on ? 'on' : 'off', updatedAt: new Date() }, ['key']);
 }
@@ -156,7 +159,7 @@ export async function tenantClaimingHost(host: string): Promise<string | null> {
 const lookups = new Map<string, { at: number; tenant: TenantInfo | null }>();
 const LOOKUP_MS = 30_000;
 
-/** Other servers use the old host for up to 30 seconds. */
+/** Other servers use the old host for up to 30 seconds. @internal */
 export function forgetTenantHosts(): void {
   lookups.clear();
 }
@@ -188,6 +191,7 @@ export function tenantOrigin(tenant: Pick<TenantInfo, 'slug' | 'primaryHost'> | 
   return url.origin;
 }
 
+/** @internal */
 export function markTenantRequest(c: Context, tenant: TenantInfo, main: ORM, orm: ORM): void {
   c.set(TENANT as never, tenant as never);
   c.set(MAIN_ORM as never, main as never);

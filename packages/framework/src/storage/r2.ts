@@ -17,13 +17,16 @@ export interface R2StorageBucket {
     delete(key: string): Promise<void>;
 }
 const PART_SIZE = 5 * 1024 * 1024;
-/** R2 needs one request here and three for a multipart upload. */
+/** R2 needs one request here and three for a multipart upload. @internal */
 export const STORAGE_SINGLE_PUT_MAX_BYTES = PART_SIZE;
+/** @internal */
 export function storageProviderFailure(code = 'COSSACK_STORAGE_PROVIDER_FAILED'): StorageError {
     return new StorageError(code, code === 'COSSACK_STORAGE_ABORTED' ? 'Storage operation cancelled.' : 'Storage provider operation failed.');
 }
+/** @internal */
 export function checkStorageSignal(signal?: AbortSignal): void { if (signal?.aborted) throw storageProviderFailure('COSSACK_STORAGE_ABORTED'); }
 
+/** @internal */
 export async function storageCleanup(operation: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -33,6 +36,7 @@ export async function storageCleanup(operation: (signal: AbortSignal) => Promise
         ]);
     } finally { if (timer !== undefined) clearTimeout(timer); }
 }
+/** @internal */
 export function storageSinglePut(size: number): boolean {
     checkStorageSize(size);
     return size <= STORAGE_SINGLE_PUT_MAX_BYTES;
@@ -40,11 +44,13 @@ export function storageSinglePut(size: number): boolean {
 function checkStorageSize(size: number): void {
     if (!Number.isSafeInteger(size) || size < 0 || size > PART_SIZE * 10000) throw storageProviderFailure('COSSACK_STORAGE_SIZE_MISMATCH');
 }
+/** @internal */
 export async function storageSingleBody(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): Promise<Uint8Array> {
     let value: Uint8Array = new Uint8Array();
     for await (const part of storageParts(body, size, signal)) value = part;
     return value;
 }
+/** @internal */
 export async function* storageParts(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
     checkStorageSize(size);
     checkStorageSignal(signal);
@@ -74,6 +80,7 @@ export async function* storageParts(body: ReadableStream<Uint8Array>, size: numb
         void reader.cancel().catch(() => {}); reader.releaseLock();
     }
 }
+/** @internal */
 export function storageReadBody(body: ReadableStream<Uint8Array>, signal?: AbortSignal): ReadableStream<Uint8Array> {
     checkStorageSignal(signal);
     const reader = body.getReader(); let finished = false;

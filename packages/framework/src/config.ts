@@ -43,6 +43,7 @@ export interface ConfigStore {
     requirementContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>;
 }
 
+/** @internal */
 export function buildConfig(
     factories: Record<string, unknown>,
     envFn: EnvFunction,

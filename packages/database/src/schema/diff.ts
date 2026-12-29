@@ -218,6 +218,7 @@ export function describeOperation(operation: SchemaOperation): string {
   }
 }
 
+/** @internal */
 export function reverseSchemaOperations(
   operations: readonly SchemaOperation[],
   previous: OrmSchema,

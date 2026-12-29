@@ -32,6 +32,7 @@ interface JoinClause {
   readonly on: SQLFragment;
 }
 
+/** @internal */
 export function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnMetadata[] {
   const required = new Set<string>();
   for (const relation of metadata.relations) {

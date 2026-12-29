@@ -45,6 +45,7 @@ function environmentProvider(environment: NodeJS.ProcessEnv): StudioProvider | u
   return undefined;
 }
 
+/** @internal */
 export async function detectStudioProvider(
   orm: ORM,
   environment: NodeJS.ProcessEnv = process.env,

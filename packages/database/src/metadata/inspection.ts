@@ -1,5 +1,6 @@
 import type { EntityMetadata } from './types.js';
 
+/** @internal */
 export function inspectFinalizedMetadata(metadata: readonly EntityMetadata[]) {
   return Object.freeze(metadata.map(entity => Object.freeze({
     modelName: entity.modelName, tableName: entity.tableName, virtual: entity.virtual,

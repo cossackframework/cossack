@@ -73,6 +73,7 @@ function parse(argv: readonly string[]): Arguments {
 }
 function enabled(args: Arguments, flag: string): boolean { return args.flags.get(flag) === true; }
 
+/** @internal */
 export async function loadORMConfig(configPath: string): Promise<ORMConfig> {
   const absolute = resolve(configPath);
   // A static import of tsx starts its IPC server.
@@ -95,6 +96,7 @@ export async function loadORMConfig(configPath: string): Promise<ORMConfig> {
 }
 
 
+/** @internal */
 export async function runORMCommand(
   argv: readonly string[], options: ORMCommandOptions = {},
 ): Promise<number> {
@@ -112,6 +114,7 @@ function requestsJSON(argv: readonly string[]): boolean {
   return requested;
 }
 
+/** @internal */
 export async function runORMCommandInProcess(
   argv: readonly string[], options: ORMCommandOptions = {},
 ): Promise<number> {

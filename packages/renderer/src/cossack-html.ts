@@ -141,6 +141,7 @@ export class UnsafeHTMLResult {
 
 export const unsafeHTML = (value: string) => new UnsafeHTMLResult(value);
 
+/** @internal */
 export const isUnsafeHTML = (value: unknown): value is UnsafeHTMLResult => {
   return typeof value === 'object' && value !== null &&
     (value as Record<PropertyKey, unknown>)[UNSAFE_HTML_BRAND] === true;
@@ -720,6 +721,7 @@ const applyDrafts = (parts: Part[], branch: DraftBranch | undefined, identity: o
   });
 };
 
+/** @internal */
 export const captureRenderDrafts = (container: Node) => {
   const cached = containerCache.get(container);
   let tree = cached ? { identity: cached.identity, parts: captureParts(cached.parts) } : undefined;

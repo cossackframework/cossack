@@ -3,6 +3,7 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { IconStyle, IconEntry } from '@cossackframework/solar-icons/types';
 import type { SvgAttributes } from '../native-attributes';
 
+/** @internal */
 export function normalizeStyle(style: string): IconStyle {
     if (typeof style !== 'string') throw new Error('Icon style must be a string.');
     switch (style.trim().toLowerCase()) {
@@ -21,6 +22,7 @@ export interface SpriteIconEntry extends IconEntry {
     readonly href: string;
 }
 
+/** @internal */
 export function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEntry {
     return typeof (entry as SpriteIconEntry).href === 'string';
 }

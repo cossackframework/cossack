@@ -1,3 +1,4 @@
+/** @internal */
 export const ORM_SCHEMA_VERSION = 1 as const;
 
 export type LogicalType =
