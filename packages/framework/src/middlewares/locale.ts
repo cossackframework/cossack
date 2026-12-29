@@ -74,6 +74,7 @@ export function createLocaleMiddleware(
         if (explicitLocale) {
             locale = supportedLocales.find(value => value.toLowerCase() === explicitLocale.toLowerCase());
             if (!locale) throw Object.assign(new Error('Content locale has no application catalog.'), { code: 'COSSACK_MARKDOWN_LOCALE_UNAVAILABLE' });
+            c.set('cossack.contentLocale', locale);
         }
 
         const cookieLocale = readCookie(c, LOCALE_COOKIE_NAME);
