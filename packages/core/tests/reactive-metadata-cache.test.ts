@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Context } from 'hono';
 import { html } from '@cossackframework/renderer';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientTask, Server, ServerTask, State, Store, Task } from '../src/shared/decorators';
+import { ClientState, ClientTask, Server, ServerTask, State, Task } from '../src/shared/decorators';
 import { collectReactiveMetadata, collectTaskRegistrations } from '../src/shared/reactive-metadata';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -31,7 +31,7 @@ describe('per-class reactive and task metadata', () => {
         class Widget extends Cossack {
             protected override isServer = false;
             @State() count = 0;
-            @Store() list = { items: [1] };
+            @State() list = { items: [1] };
             @ClientState() open = false;
             @Server() async save() {}
             @Task() everywhere() { runs.push('task'); }
@@ -54,7 +54,7 @@ describe('per-class reactive and task metadata', () => {
         }
         await settle();
 
-        for (const key of ['cossack:state', 'cossack:store', 'cossack:client-state', 'cossack:client-store']) {
+        for (const key of ['cossack:state', 'cossack:client-state']) {
             expect(reads(key, Widget), key).toBe(1);
         }
         for (const key of ['cossack:tasks', 'cossack:server-tasks', 'cossack:client-tasks']) {
@@ -117,7 +117,7 @@ describe('per-class reactive and task metadata', () => {
         expect(taskKeys(Parent, false)).toEqual(['parentTask']);
 
         class Base extends Cossack { @State() base = 0; @Task() baseTask() {} }
-        class Leaf extends Base { @Store() extra = {}; @ClientTask() leaf() {} }
+        class Leaf extends Base { @State() extra = {}; @ClientTask() leaf() {} }
         expect(ownKeys(Leaf)).toEqual(['base', 'extra']);
         expect(taskKeys(Leaf, false)).toEqual(['baseTask', 'leaf']);
         expect(ownKeys(Base)).toEqual(['base']);

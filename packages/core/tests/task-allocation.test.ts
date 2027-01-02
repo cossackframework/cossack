@@ -18,36 +18,27 @@ describe('task allocation across renders', () => {
     beforeEach(() => { vi.stubGlobal('AbortController', CountingAbortController); });
     afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-    it('keeps tasks that do not run free of controllers, contexts and path splitting', async () => {
+    it('keeps tasks that do not run free of controllers and contexts', async () => {
         const runs = vi.fn();
         class Search extends Cossack {
             @State() query = '';
             @State() other = 0;
             @Task({ track: ['query'] }) search() { runs('search'); }
-            @Task({ track: ['form.filters.status'] }) filter() { runs('filter'); }
+            @Task({ track: ['filters'] }) filter() { runs('filter'); }
         }
         const page = new Search();
         await page.bootstrap({ skipInit: true });
         expect(runs).toHaveBeenCalledTimes(2);
         constructed = 0;
         const contexts = contextSpy();
-        const split = vi.spyOn(String.prototype, 'split');
-        let splits: number;
-        try {
-            for (let index = 0; index < 5; index++) {
-                await render(page, ['other']);
-                await render(page, ['form.filtersX']);
-                await render(page, []);
-            }
-        } finally {
-            splits = split.mock.calls.length;
-            split.mockRestore();
+        for (let index = 0; index < 5; index++) {
+            await render(page, ['other']);
+            await render(page, []);
         }
-        expect(splits).toBe(0);
         expect(constructed).toBe(0);
         expect(contexts).not.toHaveBeenCalled();
         expect(runs).toHaveBeenCalledTimes(2);
-        await render(page, ['form.filters']);
+        await render(page, ['filters']);
         expect(runs).toHaveBeenLastCalledWith('filter');
         expect(constructed).toBe(1);
         expect(contexts).toHaveBeenCalledOnce();

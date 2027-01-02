@@ -211,7 +211,7 @@ If you `await` the call instead, you get the generator's return value. For typed
 
 ## Optimistic confirmation and snapshot order
 
-Every update has an increasing ID. An update from the server confirms the matching [optimistic change](./optimistic.md) once, and an older reply cannot replace newer state. `@ClientState` and `@ClientStore` fields are not affected.
+Every update has an increasing ID. An update from the server confirms the matching [optimistic change](./optimistic.md) once, and an older reply cannot replace newer state. `@ClientState` fields are not affected.
 
 ## Connection status and recovery
 

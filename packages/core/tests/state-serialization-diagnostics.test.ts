@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientStore, State } from '../src/shared/decorators';
+import { ClientState, State } from '../src/shared/decorators';
 import { describeUnsupportedStateValue, snapshotRpcValue } from '../src/shared/rpc-stream';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -74,11 +74,13 @@ describe('public state diagnostics', () => {
         class Valid extends Cossack {
             @State() data = { when, model: new Model(), optional: undefined, rows: [undefined, null] };
             @ClientState() callback = () => {};
-            @ClientStore() local = { invalid: new Map(), cyclic: undefined as any };
+            @ClientState() local: Record<string, unknown> = { invalid: new Map() };
         }
         const page = new Valid();
         page.connectedCallback();
-        page.local.cyclic = page.local;
+        const cyclic: Record<string, unknown> = {};
+        cyclic.self = cyclic;
+        page.local = cyclic;
         expect(Object.keys(page.getPublicState())).toEqual(['data']);
         expect(Object.keys(page.getInitialState().public)).toEqual(['data']);
         expect(warn).not.toHaveBeenCalled();
