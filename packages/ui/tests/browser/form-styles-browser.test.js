@@ -37,6 +37,7 @@ render(html\`
   \${c(UI.Calendar, { id: 'calendar', value: '2026-03-10', today: '2026-03-12' })}
   \${c(UI.ColorPicker, { id: 'color', value: '#ff8800', label: 'Color' })}
   \${c(UI.ColorPicker, { id: 'color-wide', value: '#ff8800', label: 'Color', class: 'w-20' })}
+  \${c(UI.ButtonGroup, { label: 'Actions' }, html\`\${c(UI.Button, { type: 'button' }, 'One')}<a id="joined" href="#one" class="rounded-md">Two</a>\`)}
   \${c(UI.CodeEditor, { id: 'code', value: 'a' })}
   \${c(UI.CodeEditor, { id: 'code-plain', value: 'a', class: 'mine' })}
 \`, document.querySelector('#app'));`);
@@ -110,4 +111,6 @@ it('lets a Tailwind class from the application win over a form control', async (
   expect(await style(page, '#text', 'width')).toBe('160px');
   expect(await style(page, '.cs-color-picker:has(#color-wide)', 'width')).toBe('80px');
   expect(await style(page, '.cs-color-picker:has(#color-wide)', 'height')).toBe('32px');
+  expect(await style(page, '#joined', 'borderTopLeftRadius')).toBe('0px');
+  expect(await style(page, '#joined', 'borderTopRightRadius')).toBe('8px');
 });
