@@ -999,12 +999,15 @@
  },
  "COSSACK_BINDING_MISSING": {
   "packages": [
+   "core",
    "framework"
   ],
   "messages": [],
-  "help": "The code reads a binding that the runtime does not have. Add it to cloudflare.config.ts, or set it in the environment of a Node.js server.",
+  "help": "binding('DB') reads a binding that the runtime does not have. Add it to cloudflare.config.ts for each mode, or pass it to the Node.js server. If the code works without it, write binding('DB', null), which returns null.",
   "docs": [
-   "config.md#api-reference"
+   "config.md#api-reference",
+   "environment.md",
+   "server-logging.md"
   ]
  },
  "COSSACK_BINDING_PLACEHOLDER": {
@@ -1758,8 +1761,7 @@
    "framework"
   ],
   "messages": [
-   "is required but absent",
-   "Configuration variable \"…\" is required but absent."
+   "is required but absent"
   ]
  },
  "COSSACK_CONFIG_REQUIREMENTS_INVALID": {
@@ -1788,14 +1790,6 @@
    "has incompatible declarations"
   ]
  },
- "COSSACK_CONFIG_REQUIREMENT_UNDECLARED": {
-  "packages": [
-   "framework"
-  ],
-  "messages": [
-   "Configuration variable \"…\" …."
-  ]
- },
  "COSSACK_CONFIG_RUNTIME_UNSUPPORTED": {
   "packages": [
    "framework"
@@ -1818,14 +1812,6 @@
   ],
   "messages": [
    "must be a ……"
-  ]
- },
- "COSSACK_CONFIG_VARIABLE_TYPE_MISMATCH": {
-  "packages": [
-   "framework"
-  ],
-  "messages": [
-   "Configuration variable \"…\" …."
   ]
  },
  "COSSACK_CREATE_FAILED": {
@@ -2153,14 +2139,27 @@
    "cossack-cli.md#cossack-check"
   ]
  },
+ "COSSACK_ENV_MISSING": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [],
+  "help": "env('NAME') reads a variable that is missing or empty. Set it in cloudflare.config.ts with bindings.text() or bindings.secret(), or in .env on Node.js. If the variable is optional, give a default: env('NAME', ''). Static generation supplies only APP_URL.",
+  "docs": [
+   "config.md#environment-variables",
+   "config.md#api-reference",
+   "server-logging.md"
+  ]
+ },
  "COSSACK_EXPORT_REMOVED": {
   "packages": [
    "framework"
   ],
   "messages": [
-   "an import does not exist any more. …"
+   "the code uses a name that does not exist any more. …"
   ],
-  "help": "The code imports a name that the package does not have any more. The message shows the file, the line and what to write now.",
+  "help": "The code imports a name that the package does not have any more, or reads this.env. The message shows the file, the line and what to write now.",
   "docs": [
    "cossack-cli.md#cossack-check"
   ]

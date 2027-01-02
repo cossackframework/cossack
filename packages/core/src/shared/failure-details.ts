@@ -2,6 +2,8 @@ export interface FailureError {
   /** The class of the error, or the type of another thrown value. */
   name: string;
   code?: string;
+  /** The name of the missing variable or binding. */
+  setting?: string;
   /** Lines that start with `at`, without the message and without query strings. */
   stack?: string;
 }
@@ -50,10 +52,12 @@ function frames(value: unknown): string | undefined {
 function describe(value: unknown): FailureError {
   const object = value !== null && typeof value === 'object';
   const code = object ? read(value, 'code') : undefined;
+  const setting = code === 'COSSACK_ENV_MISSING' ? read(value, 'variableName') : code === 'COSSACK_BINDING_MISSING' ? read(value, 'bindingName') : undefined;
   const stack = object ? frames(value) : undefined;
   return {
     name: className(value),
     ...(typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? { code } : {}),
+    ...(typeof setting === 'string' && /^\w{1,128}$/.test(setting) ? { setting } : {}),
     ...(stack ? { stack } : {}),
   };
 }

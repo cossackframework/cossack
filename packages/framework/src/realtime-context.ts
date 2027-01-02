@@ -22,6 +22,18 @@ function contextFromSnapshot(snapshot: RealtimeRequestSnapshot): Context {
     return c;
 }
 
+function settingsOf(env: Record<string, unknown>, context = defaultConfigContext()) {
+    return prepareConfigStore(configFactories as Record<string, unknown>, env, { requirements: configRequirements, context });
+}
+
+const defaultConfigContext = (): NonNullable<RealtimeRequestSnapshot['configContext']> =>
+    ({ runtime: 'cloudflare', ...(configEnvironment ? { environment: configEnvironment } : {}) });
+
+/** Runs Durable Object code that belongs to no request with the settings of the application. */
+export async function withDurableObjectSettings<T>(env: Record<string, unknown>, operation: () => Promise<T>): Promise<T> {
+    return runWithConfig(settingsOf(env), operation);
+}
+
 export async function revalidateRealtimeIdentity(
     original: Context | RealtimeRequestSnapshot,
     params: Record<string, string>,
@@ -81,9 +93,8 @@ export async function withRealtimeAuthorization<T>(
         if (response && !operationStarted) outcome = null;
     };
     try {
-        const env = original.env as Record<string, unknown>;
-        const configContext = original.configContext ?? { runtime: 'cloudflare' as const, ...(configEnvironment ? { environment: configEnvironment } : {}) };
-        const store = prepareConfigStore(configFactories as Record<string, unknown>, env, { requirements: configRequirements, context: configContext });
+        const configContext = original.configContext ?? defaultConfigContext();
+        const store = settingsOf(original.env as Record<string, unknown>, configContext);
         c.set('cossack.configContext', configContext);
         ensureLocaleAlsWired();
         await runWithContext(c, () => runWithConfig(store, () =>

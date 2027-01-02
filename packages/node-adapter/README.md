@@ -40,7 +40,7 @@ starts the server on `PORT` (default 3000).
 
 ## Email
 
-`await this.env.EMAIL.send({ to, from, subject, html, text })` works on both
+`await binding('EMAIL').send({ to, from, subject, html, text })` works on both
 runtimes. On Cloudflare, declare the binding in `cloudflare.config.ts`:
 
 ```ts

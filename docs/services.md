@@ -129,13 +129,12 @@ export default class AdminLayout extends Cossack {}
 
 ## Request-Aware Services
 
-`CossackService` gives server methods:
+`CossackService` gives server methods the members below. [`config()`](./config.md) and [`binding()`](./environment.md) also work in a service.
 
 | Member | Purpose |
 | :--- | :--- |
 | `this.c` | The Hono request context with the Cossack helpers. |
 | `this.user` | The signed-in `User`, or `undefined`. |
-| `this.env` | The runtime bindings. See [Environment Bindings](./environment.md#types). |
 | `this.redirect(url, status?)` | Returns a redirect response. |
 
 Do not keep these values in a module-level variable or a singleton, because they belong to one request.

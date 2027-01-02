@@ -111,10 +111,19 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 |---|---|
 | `this.c` | Hono request context. Server only |
 | `this.user` | The signed-in user. The browser gets only `id`, unless `createApp({ publicUser })` adds fields |
-| `this.env` | Environment bindings, typed in `src/env.d.ts`. Server only |
 | `this.isServer` | Whether the code runs on the server |
 | `this.loading` | Number of running calls by method name |
 | `this.props`, `this.children` | Values and content from the parent. `extends Cossack<Props>` types the props |
+
+## Settings and bindings
+
+These are global functions on the server. Do not import them.
+
+| To read | Write |
+|---|---|
+| A setting | `config('app.url')`, from the files in `src/config/` |
+| A variable or a secret | `env('SEARCH_URL')`, only in a file in `src/config/`. It throws when the variable is missing. Optional: `env('SEARCH_URL', '')` |
+| A Cloudflare binding | `binding('DB')`, typed in `src/env.d.ts`. It throws when the binding is missing. Optional: `binding('DB', null)` |
 
 ## Routes in `src/pages/`
 

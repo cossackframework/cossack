@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { input } from '@cossackframework/core/input';
-import { config, defineConfig, env, runWithConfig, buildConfig, requireBinding, requireEnv, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
+import { config, defineConfig, env, runWithConfig, buildConfig, binding, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
 
 const sampleStore: ConfigStore = {
     env: { DB_HOST: 'db.example.com', DB_PORT: 5432, EMPTY: '' },
@@ -84,8 +84,9 @@ describe('config()', () => {
 });
 
 describe('env()', () => {
-    it('returns empty string (no default) when no store is active', () => {
-        expect(env('DB_HOST')).toBe('');
+    it('throws without a default when no store is active', () => {
+        expect(() => env('DB_HOST')).toThrow(/^\[Cossack\] env\('DB_HOST'\) has no value\. No request is running\./);
+        expect(env('DB_HOST', '')).toBe('');
     });
 
     it('returns the default when no store is active', () => {
@@ -105,9 +106,11 @@ describe('env()', () => {
         });
     });
 
-    it('returns empty string when binding is unset and no default given', () => {
+    it.each(['UNSET_KEY', 'EMPTY'])('throws when %s has no value and no default is given', name => {
         runWithConfig(sampleStore, () => {
-            expect(env('UNSET_KEY')).toBe('');
+            expect(() => env(name)).toThrow(expect.objectContaining({ name: 'ConfigVariableError', code: 'COSSACK_ENV_MISSING', variableName: name }));
+            expect(() => env(name)).toThrow(`If it is optional, give a default: env('${name}', '').`);
+            expect(env(name, '')).toBe('');
         });
     });
 
@@ -188,39 +191,33 @@ describe('buildConfig()', () => {
     });
 });
 
-describe('required bindings and variables (RT-24)', () => {
+describe('binding()', () => {
     const store: ConfigStore = {
-        env: { DB: { prepare: () => {} }, APP_URL: 'https://example.test', APP_SECRET: 'super-secret-value' },
+        env: { DB: { prepare: () => {} }, CACHE: null, APP_URL: 'https://example.test', APP_SECRET: 'super-secret-value' },
         config: {},
     };
 
-    it('returns present bindings and variables', () => {
+    it('returns the value as it is', () => {
         runWithConfig(store, () => {
-            expect(requireBinding('DB')).toBe(store.env.DB);
-            expect(requireEnv('APP_URL')).toBe('https://example.test');
+            expect(binding('DB')).toBe(store.env.DB);
+            expect(binding('DB', null)).toBe(store.env.DB);
+            expect(binding('APP_URL')).toBe('https://example.test');
         });
     });
 
-    it('fails with a coded diagnostic naming the missing binding', () => {
+    it.each(['CACHE', 'CACHE_KV'])('throws an error that names %s and the bindings, without values', name => {
         runWithConfig(store, () => {
-            expect(() => requireBinding('CACHE_KV')).toThrow(ConfigBindingError);
-            try {
-                requireBinding('CACHE_KV');
-            } catch (caught) {
-                const error = caught as ConfigBindingError;
-                expect(error).toMatchObject({ code: 'COSSACK_BINDING_MISSING', bindingName: 'CACHE_KV' });
-                expect(error.message).toContain('CACHE_KV');
-                expect(error.message).toContain('APP_URL');
-                expect(error.message).not.toContain('super-secret-value');
-                expect(error.message).toContain('cloudflare.config.ts');
-            }
-            expect(() => requireEnv('MISSING_VAR')).toThrow(/MISSING_VAR/);
+            expect(() => binding(name)).toThrow(ConfigBindingError);
+            expect(() => binding(name)).toThrow(expect.objectContaining({ code: 'COSSACK_BINDING_MISSING', bindingName: name }));
+            expect(() => binding(name)).toThrow(new ConfigBindingError(name, `[Cossack] binding('${name}') has no value. Add it to cloudflare.config.ts, for each mode that needs it. `
+                + `The bindings are: DB. If it is optional, write binding('${name}', null).`));
+            expect(binding(name, null)).toBeNull();
         });
     });
 
-    it('fails outside a request scope with the binding name', () => {
-        expect(() => requireBinding('DB')).toThrow(/"DB"/);
-        expect(() => requireEnv('APP_URL')).toThrow(/"APP_URL"/);
+    it('throws outside a request', () => {
+        expect(() => binding('DB')).toThrow('No request is running.');
+        expect(binding('DB', null)).toBeNull();
     });
 });
 

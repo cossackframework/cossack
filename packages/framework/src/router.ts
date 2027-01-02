@@ -1048,6 +1048,8 @@ Route: ${escapeHtml(context.route)}</pre>`
         operation,
       )) !== null;
       const runtimeInfo = await resolveRuntimeInfo();
+      // The adapter creates the component after the response, outside the settings and the locale of this request.
+      const inRequest = AsyncLocalStorage.snapshot();
       return options.runtimeAdapter!.handleWebSocketUpgrade!(c, {
         target: expectedTarget,
         componentId: owner.id,
@@ -1057,7 +1059,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         authorize,
         rejectAuthorization,
         env: c.env as unknown as Record<string, unknown>,
-        createComponent: async () => {
+        createComponent: () => inRequest(async () => {
           const instance = await createChainedComponent({
             component: ComponentClass, componentPath: owner.id,
             layouts: owner.kind === 'component' ? {} : layouts, owners, routePathToIdMap, scopeKey,
@@ -1067,7 +1069,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           try { instance._render(); }
           catch (error) { await instance.destroyAsync(); throw error; }
           return instance;
-        },
+        }),
       });
     });
   } else {

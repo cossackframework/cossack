@@ -9,7 +9,6 @@ import { it } from 'vitest';
 it.each([
     ['resource names and status values', 'server-resource-types'],
     ['the props type', 'component-types'],
-    ['the registered environment', 'registered-env'],
 ])('checks %s through published exports', async (_, fixture) => {
     const require = createRequire(import.meta.url);
     const tsc = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');

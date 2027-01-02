@@ -33,7 +33,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     export class RenderCounter extends CossackService {
       @State() count = 0;
       @State() target = '';
-      record() { this.count++; this.target = this.env.APP_URL + this.c.req.path; }
+      record() { this.count++; this.target = env('APP_URL') + this.c.req.path; }
     }
   `);
   await fs.writeFile(path.join(projectDir, 'src/pages/layout.ts'), `

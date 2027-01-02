@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConfigRequirementError, prepareConfigStore, requireConfigVariable, type ConfigRequirements } from '../src/config';
+import { ConfigRequirementError, env, prepareConfigStore, type ConfigRequirements } from '../src/config';
 
 function counted<T extends object>(value: T, reads: { count: number }): T {
     return new Proxy(value, { ownKeys(target) { reads.count++; return Reflect.ownKeys(target); } });
@@ -14,7 +14,7 @@ describe('config requirement normalization across requests', () => {
             app: counted({ variables: { PORT: { type: 'number', coerce: true }, NAME: { type: 'string', required: false } } }, reads),
             database: counted({ bindings: { DB: { kind: 'd1' } } }, reads),
         };
-        const factory = vi.fn(() => ({ port: requireConfigVariable('PORT', 'number') }));
+        const factory = vi.fn(() => ({ port: Number(env('PORT')) }));
         const db = { prepare() {}, batch() {} };
         const first = prepareConfigStore({ app: factory }, { PORT: '81', DB: db }, { requirements, context });
         const afterFirst = reads.count;
@@ -25,8 +25,6 @@ describe('config requirement normalization across requests', () => {
         expect(() => prepareConfigStore({ app: factory }, { PORT: '83' }, { requirements, context }))
             .toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_REQUIRED_MISSING', requirementName: 'DB' }));
         expect(reads.count).toBe(afterFirst);
-        expect(first.variables).toEqual({ PORT: 81 });
-        expect(second.variables).toEqual({ PORT: 82 });
         expect(first.config.app).toEqual({ port: 81 });
         expect(second.config.app).toEqual({ port: 82 });
         expect(second.env.DB).toBe(db);
@@ -36,7 +34,7 @@ describe('config requirement normalization across requests', () => {
     it('plans each runtime separately', () => {
         const requirements = { cache: { bindings: { CACHE: { kind: 'kv', runtimes: ['cloudflare'] } } } } as const;
         expect(() => prepareConfigStore({}, {}, { requirements, context })).toThrow(ConfigRequirementError);
-        expect(prepareConfigStore({}, {}, { requirements, context: { runtime: 'node' } }).variables).toEqual({});
+        expect(prepareConfigStore({}, {}, { requirements, context: { runtime: 'node' } }).config).toEqual({});
         expect(() => prepareConfigStore({}, {}, { requirements, context })).toThrow(ConfigRequirementError);
     });
 
@@ -44,11 +42,11 @@ describe('config requirement normalization across requests', () => {
         const requirements: Record<string, ConfigRequirements> = { app: { variables: { PORT: { type: 'number' } } } };
         expect(() => prepareConfigStore({}, {}, { requirements, context })).toThrow(ConfigRequirementError);
         requirements.app = { variables: { PORT: { type: 'number', required: false } } };
-        expect(prepareConfigStore({}, {}, { requirements, context }).variables).toEqual({});
+        expect(prepareConfigStore({}, {}, { requirements, context }).config).toEqual({});
         requirements.mail = { variables: { MAIL_FROM: { type: 'string' } } };
         expect(() => prepareConfigStore({}, {}, { requirements, context })).toThrow(expect.objectContaining({ requirementName: 'MAIL_FROM' }));
         delete requirements.mail;
-        expect(prepareConfigStore({}, {}, { requirements, context }).variables).toEqual({});
+        expect(prepareConfigStore({}, {}, { requirements, context }).config).toEqual({});
     });
 
     it('still reports invalid metadata on every request without running its accessors', () => {

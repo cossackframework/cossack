@@ -1,5 +1,5 @@
-import { expect, expectTypeOf, it, vi } from 'vitest';
-import { configVariable, requireConfigVariable, prepareConfigStore, runWithConfig, env } from '../src/config';
+import { expect, it, vi } from 'vitest';
+import { prepareConfigStore } from '../src/config';
 import type { ConfigRequirements } from '../src/config-requirements';
 const requirements: ConfigRequirements = { variables: {
   PORT: { type: 'number', coerce: true }, ENABLED: { type: 'boolean', coerce: true },
@@ -11,25 +11,10 @@ it('validates every declaration before entering the first factory', () => {
     .toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_REQUIRED_MISSING', requirementName: 'TOKEN', runtime: 'node', environment: 'staging' }));
   expect(factory).not.toHaveBeenCalled();
 });
-it('provides typed, coerced values inside factories and downstream scopes', async () => {
-  const store = prepareConfigStore({ app: () => {
-    const port = requireConfigVariable('PORT', 'number');
-    expectTypeOf(port).toEqualTypeOf<number>();
-    expectTypeOf(configVariable('OPTIONAL', 'string')).toEqualTypeOf<string | undefined>();
-    return { port, enabled: requireConfigVariable('ENABLED', 'boolean') };
-  } }, { PORT: '81', ENABLED: '1', TOKEN: 'PRIVATE_SENTINEL' }, { requirements: { app: requirements }, context: { runtime: 'node' } });
-  expect(store.config).toEqual({ app: { port: 81, enabled: true } });
-  expect(JSON.stringify(store.config)).not.toContain('PRIVATE_SENTINEL');
-  await runWithConfig(store, async () => {
-    await Promise.resolve();
-    expect(configVariable('PORT', 'number')).toBe(81);
-    expect(env('PORT')).toBe('81');
-    expect(configVariable('OPTIONAL', 'string')).toBeUndefined();
-    expect(() => requireConfigVariable('OPTIONAL', 'string')).toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_REQUIRED_MISSING' }));
-    expect(() => configVariable('PORT', 'boolean')).toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_VARIABLE_TYPE_MISMATCH' }));
-    expect(() => configVariable('UNDECLARED', 'string')).toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_REQUIREMENT_UNDECLARED' }));
-  });
-  expect(configVariable('PORT', 'number')).toBeUndefined();
+it('accepts text for a coerced number and boolean, and runs the factory', () => {
+  const store = prepareConfigStore({ app: ({ env }: { env: (name: string) => string }) => ({ port: Number(env('PORT')) }) },
+    { PORT: '81', ENABLED: '1', TOKEN: 'PRIVATE_SENTINEL' }, { requirements: { app: requirements }, context: { runtime: 'node' } });
+  expect(store.config).toEqual({ app: { port: 81 } });
 });
 it('rejects values without echoing them and ignores inactive requirements', () => {
   const factory = vi.fn(() => ({}));

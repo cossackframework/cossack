@@ -18,7 +18,7 @@ import { COSSACK_PACKAGE, missingS3Packages, planUpgradeDependencies } from '../
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
 import { currentScript } from '../removed-names.js';
-import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
+import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SETTING_CHANGES, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
 import {
   findProjectRoot,
@@ -110,8 +110,8 @@ async function upgradeCommandInner(args, ctx) {
   for (const relative of ['package.json', 'pnpm-workspace.yaml', '.cossack/scaffold.json']) expected.set(relative, await hashFile(path.join(root, relative)));
   const wrangler = await planWranglerMigration(root);
   const installedRelease = declaredRelease(projectPkg);
-  const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) <= 0
-    ? await planSourceMigration(root, wrangler?.writes) : { writes: new Map(), notes: [] };
+  const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SETTING_CHANGES) <= 0
+    ? await planSourceMigration(root, wrangler?.writes, { settingsOnly: compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) > 0 }) : { writes: new Map(), notes: [] };
   if (installedRelease && compareVersions(installedRelease, LAST_RELEASE_WITH_COMPONENT_TAGS) <= 0) {
     const tags = await planComponentTags(root, new Map([...wrangler?.writes ?? [], ...sources.writes]));
     for (const [file, text] of tags.writes) sources.writes.set(file, text);

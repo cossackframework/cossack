@@ -98,7 +98,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 ## Digging Deeper
 
 - [Configuration](/docs/config.md)
-- [Environment Variables](/docs/environment.md)
+- [Environment Bindings](/docs/environment.md)
 - [Testing](/docs/testing.md)
 - [Stored Test Results](/docs/test-results.md)
 - [Sitemap](/docs/sitemap.md)

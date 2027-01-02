@@ -104,7 +104,7 @@ In the method, `this.props` has the props of this component. To get them, the se
 
 Check permissions in the method. A row that comes from `@State` has values from the browser.
 
-`this.user`, `this.env` and `this.c` work as in a page. See [Framework Context API](./framework-context.md).
+`this.user` and `this.c` work as in a page. See [Framework Context API](./framework-context.md).
 
 ### Where a component's server actions run
 

@@ -1,15 +1,14 @@
 ---
 title: "Framework Context API"
-description: "Access environment bindings, the authenticated user, and request context from any component."
+description: "Access the signed-in user and the request context from any component."
 ---
 
 # Framework Context API
 
-Pages, layouts and child components all read these properties. Do not pass them as props.
+Pages, layouts and child components all read these properties. Do not pass them as props. For settings and bindings, use [`config()`](./config.md) and [`binding()`](./environment.md).
 
 | Property | Server | Browser | Description |
 |----------|--------|---------|-------------|
-| `this.env` | Yes | `undefined` | Bindings, variables and secrets ([Environment](./environment.md)) |
 | `this.user` | Yes | `id` and the `publicUser` fields | The signed-in user, or `undefined` |
 | `this.c` | Yes | `req.param()`, `req.query()`, `req.path`, `req.url` | The Hono request context ([Request Context](./context.md)) |
 | `this.boundary` | Yes | Yes | On a `404` or `error` page, the status and the request ID ([Error Handling](./errors-handling.md#what-the-page-is-told)) |

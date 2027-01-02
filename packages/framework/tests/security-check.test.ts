@@ -286,3 +286,19 @@ it('names the replacement of a removed import in every file of the project', asy
   expect(diagnostics.find(item => item.line === 1)!.message)
     .toBe('@Store() is now @State(). Assign a new value to change it: this.cart = { ...this.cart, lines: [...this.cart.lines, line] }.');
 });
+
+it('names what replaces the removed functions of the settings and this.env', async () => {
+  file('src/services/mail.ts', `import { CossackService, Service } from '@cossackframework/core';
+import { requireEnv } from '@cossackframework/framework/config';
+@Service()
+export class MailService extends CossackService {
+  send() { return this.env.EMAIL.send(requireEnv('FROM')); }
+}
+export class Own extends CossackService { env = {}; read() { return this.env; } }`);
+  file('src/server/room.ts', `import { DurableObject } from 'cloudflare:workers';\nimport { __ } from '@cossackframework/core';\nexport class Room extends DurableObject { read() { return this.env.DB; } }`);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.filter(item => item.code === 'COSSACK_EXPORT_REMOVED').map(({ severity, file, line, message }) => [severity, file, line, message.split('. ')[0]])).toEqual([
+    ['error', 'src/services/mail.ts', 2, "requireEnv('NAME') is now env('NAME'), a global function that needs no import"],
+    ['error', 'src/services/mail.ts', 5, 'this.env is gone'],
+  ]);
+});

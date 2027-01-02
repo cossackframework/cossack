@@ -1,11 +1,13 @@
-import { checkConfigRequirements, planConfigRequirements, ConfigRequirementError, type ConfigRequirementCollection, type ConfigRequirementContext, type ConfigRequirementPlan, type ConfigRuntime, type VariableType, type VariableValue } from './config-requirements.js';
+import { checkConfigRequirements, planConfigRequirements, ConfigRequirementError, type ConfigRequirementCollection, type ConfigRequirementContext, type ConfigRequirementPlan, type ConfigRuntime } from './config-requirements.js';
 export { ConfigRequirementError } from './config-requirements.js';
 export type { ConfigRequirements, VariableRequirement, BindingRequirement } from './config-requirements.js';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { RegisteredEnv } from '@cossackframework/core';
 import type { InputOf, Schema } from '@cossackframework/core/input';
 
-export type EnvFunction = (key: string, defaultValue?: string) => string;
+/** Reads a variable. Without a default, a missing or empty variable throws `COSSACK_ENV_MISSING`. */
+export type EnvFunction = (name: string, defaultValue?: string) => string;
 
 /** The default export of a file in src/config. It runs for each request. */
 export type ConfigFactory = (ctx: { env: EnvFunction }) => Record<string, unknown>;
@@ -38,9 +40,6 @@ export function defineConfig<S extends Schema>(schema: S, factory: (ctx: { env: 
 export interface ConfigStore {
     env: Record<string, unknown>;
     config: Record<string, unknown>;
-    variables?: Record<string, string | number | boolean>;
-    variableTypes?: Record<string, VariableType>;
-    requirementContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>;
 }
 
 export function buildConfig(
@@ -136,14 +135,9 @@ export function prepareConfigStore(
     const requirements = options.requirements ?? NO_REQUIREMENTS;
     const checked = checkConfigRequirements(requirements, envBindings, context, requirementPlan(requirements, context.runtime));
     if (checked.diagnostics.length) throw new ConfigRequirementError(checked.diagnostics[0]);
-    const store: ConfigStore = { env: envBindings, config: {}, variables: checked.variables,
-        variableTypes: checked.variableTypes, requirementContext: context };
+    const store: ConfigStore = { env: envBindings, config: {} };
     return configAls.run(store, () => {
-        const envFn: EnvFunction = (key, fallback) => {
-            const value = envBindings[key];
-            return value !== undefined && value !== null ? String(value) : fallback ?? '';
-        };
-        store.config = buildConfig(factories, envFn);
+        store.config = buildConfig(factories, (name, defaultValue) => readVariable(envBindings, name, defaultValue));
         return store;
     });
 }
@@ -169,82 +163,52 @@ export function config(key: string, defaultValue?: unknown): unknown {
     return current === undefined ? defaultValue : current;
 }
 
-export function env(key: string, defaultValue?: string): string {
-    const store = requestStore();
-    if (!store) return defaultValue ?? '';
-    const value = store.env?.[key];
-    return value === undefined || value === null ? (defaultValue ?? '') : String(value);
-}
-
-/** Reads a binding object, such as a D1 database, without changing it to a string. */
-export function binding<T = unknown>(key: string): T | undefined {
-    const store = requestStore();
-    if (!store) return undefined;
-    const value = store.env?.[key];
-    return value === undefined || value === null ? undefined : (value as T);
+export class ConfigVariableError extends Error {
+    readonly code = 'COSSACK_ENV_MISSING';
+    constructor(readonly variableName: string, message: string) {
+        super(message);
+        this.name = 'ConfigVariableError';
+    }
 }
 
 export class ConfigBindingError extends Error {
     readonly code = 'COSSACK_BINDING_MISSING';
-    readonly bindingName: string;
-
-    constructor(bindingName: string, message: string) {
+    constructor(readonly bindingName: string, message: string) {
         super(message);
         this.name = 'ConfigBindingError';
-        this.bindingName = bindingName;
     }
 }
 
-function availableBindingNames(): string[] {
-    const store = requestStore();
-    return store ? Object.keys(store.env ?? {}).sort() : [];
+const OUTSIDE_REQUEST = 'No request is running. Call it in a config file, a middleware or a server method, not at the top of a module.';
+
+function readVariable(values: Record<string, unknown> | undefined, name: string, defaultValue?: string): string {
+    const value = values?.[name];
+    if (value !== undefined && value !== null && (defaultValue !== undefined || String(value) !== '')) return String(value);
+    if (defaultValue !== undefined) return defaultValue;
+    throw new ConfigVariableError(name, `[Cossack] env('${name}') has no value. ${values
+        ? 'Set it in cloudflare.config.ts with bindings.text() or bindings.secret(), or in .env on Node.js.' : OUTSIDE_REQUEST
+    } If it is optional, give a default: env('${name}', '').`);
 }
 
-function describeAvailable(available: string[]): string {
-    return available.length ? `Available bindings: ${available.join(', ')}.` : 'No bindings are present in this environment.';
+/** Reads a variable as text, in a config file. Without a default, a missing or empty variable throws `COSSACK_ENV_MISSING`. */
+export function env(name: string, defaultValue?: string): string {
+    return readVariable(requestStore()?.env, name, defaultValue);
 }
 
-/** Like binding(), but throws when the binding is missing. */
-export function requireBinding<T = unknown>(key: string): T {
-    const value = binding<T>(key);
-    if (value === undefined) {
-        throw new ConfigBindingError(key,
-            `[Cossack] Required binding "${key}" is not configured for this environment. ` +
-            `${describeAvailable(availableBindingNames())} ` +
-            'Add it to cloudflare.config.ts, for each mode that needs it.');
-    }
-    return value;
-}
+type BindingName = Extract<keyof RegisteredEnv, string>;
 
-export function requireEnv(key: string): string {
-    const store = requestStore();
-    const value = store?.env?.[key];
-    if (value === undefined || value === null || String(value) === '') {
-        throw new ConfigBindingError(key,
-            `[Cossack] Required environment variable "${key}" is not set for this environment. ` +
-            `${describeAvailable(availableBindingNames())}`);
-    }
-    return String(value);
-}
-
-export function configVariable<T extends VariableType>(name: string, type: T): VariableValue<T> | undefined {
-    const store = requestStore();
-    if (!store) return undefined;
-    const context = store.requirementContext ?? { runtime: 'unknown' as const };
-    const declared = store.variableTypes?.[name];
-    if (declared === undefined || declared !== type) {
-        throw new ConfigRequirementError({ code: declared === undefined ? 'COSSACK_CONFIG_REQUIREMENT_UNDECLARED' : 'COSSACK_CONFIG_VARIABLE_TYPE_MISMATCH',
-            severity: 'error', kind: 'variable', name, ...context,
-            message: `Configuration variable "${name}" ${declared === undefined ? 'has no active declaration' : 'does not match the requested type'}.` });
-    }
-    return store.variables?.[name] as VariableValue<T> | undefined;
-}
-export function requireConfigVariable<T extends VariableType>(name: string, type: T): VariableValue<T> {
-    const value = configVariable(name, type);
-    if (value === undefined) {
-        const context = requestStore()?.requirementContext ?? { runtime: 'unknown' as const };
-        throw new ConfigRequirementError({ code: 'COSSACK_CONFIG_REQUIRED_MISSING', severity: 'error', kind: 'variable', name, ...context,
-            message: `Configuration variable "${name}" is required but absent.` });
-    }
-    return value;
+/** Reads a binding, such as a D1 database. A missing one throws `COSSACK_BINDING_MISSING`, or gives `null` with `binding(name, null)`. */
+export function binding<T = never>(name: [T] extends [never] ? never : string): NoInfer<T>;
+export function binding<T = never>(name: [T] extends [never] ? never : string, defaultValue: null): NoInfer<T> | null;
+export function binding<Name extends BindingName>(name: Name, defaultValue: null): NonNullable<RegisteredEnv[Name]> | null;
+export function binding<Name extends BindingName>(name: Name): NonNullable<RegisteredEnv[Name]>;
+export function binding(name: string, defaultValue?: null): unknown {
+    const values = requestStore()?.env;
+    const value = values?.[name];
+    if (value !== undefined && value !== null) return value;
+    if (defaultValue === null) return null;
+    const names = Object.entries(values ?? {}).filter(([, item]) => item !== null && typeof item === 'object').map(([key]) => key).sort();
+    throw new ConfigBindingError(name, `[Cossack] binding('${name}') has no value. ${values
+        ? `Add it to cloudflare.config.ts, for each mode that needs it. ${names.length ? `The bindings are: ${names.join(', ')}.` : 'There are no bindings.'}` : OUTSIDE_REQUEST
+    } If it is optional, write binding('${name}', null).`);
 }

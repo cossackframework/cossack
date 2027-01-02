@@ -38,6 +38,8 @@
     "tests/**/*.ts"
   ],
   "exclude": [
-    "tests/fixtures/page-package"
+    "tests/fixtures/page-package",
+    "tests/fixtures/settings-types",
+    "tests/fixtures/settings-untyped"
   ]
 }
