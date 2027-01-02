@@ -1,4 +1,4 @@
-import { isPlainObjectOrArray } from './store';
+import { isPlainObjectOrArray } from './plain-object';
 
 export function snapshotNavigationDraft(values: Map<string, unknown>): Map<string, unknown> {
     const seen = new WeakMap<object, object>();

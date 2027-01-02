@@ -25,7 +25,7 @@ export async function writeWorkerResourceAcceptance(root) {
   `);
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/${transport}/index.ts`, `
-      import { Client, ClientState, ClientStore, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
+      import { Client, ClientState, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
       import { html } from '@cossackframework/renderer';
       import { readResource } from '../../../private-resource';
       class ResourceBase extends Cossack {
@@ -36,7 +36,7 @@ export async function writeWorkerResourceAcceptance(root) {
       export default class ResourcePage extends ResourceBase {
         @State() optimisticCount = 0;
         @ClientState() accepted = 0;
-        @ClientStore() optimisticItems: string[] = [];
+        @ClientState() optimisticItems: string[] = [];
         @Optimistic('appendOptimistic') previewAppend(value: {value:number;label:string}) {
           const edits = optimistic<ResourcePage>(this); edits.increment('accepted', 1); edits.append('optimisticItems', value.label);
         }
@@ -50,9 +50,9 @@ export async function writeWorkerResourceAcceptance(root) {
         }
         @Client() editCount(value:number) { this.optimisticCount = value; }
         @ClientState() override id = 1;
-        @ClientStore() local = {labels:['first']};
+        @ClientState() local = {labels:['first']};
         get localLabel() { return this.local.labels.join(',') + '/' + this.id; }
-        @Client() editLocal() { this.local.labels.push('next'); }
+        @Client() editLocal() { this.local = {labels:[...this.local.labels, 'next']}; }
         @Server() readLocalState() { return {ownId:this.id,labels:this.local.labels,inherited:this.inherited}; }
         record = server$(async (id:number) => readResource(id), {deps:()=>[this.id] as const, initial:{id:0,actor:''}});
         onMount() { (window as any).__resourceReady = true; (window as any).__resourcePage = this; }

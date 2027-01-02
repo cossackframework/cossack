@@ -109,7 +109,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
   const decorator = () => () => {};
   new Function('require', 'module', 'exports', code)(name => {
     if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(),
-      Page: decorator, State: decorator, ClientState: decorator, ClientStore: decorator,
+      Page: decorator, State: decorator, ClientState: decorator,
       Client: decorator, Server: decorator };
     if (name === '@cossackframework/core/input') return { input };
     if (name === '#app/auth') return { beginTwoFactor: async () => null, twoFactorAvailable: false, TWO_FACTOR_COOKIE: 'two_factor', ...api };

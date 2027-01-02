@@ -1,8 +1,8 @@
-import { Cossack, ClientState, ClientStore, Optimistic, Server, input, optimistic, type OptimisticEdits } from '@cossackframework/core';
+import { Cossack, ClientState, Optimistic, Server, input, optimistic, type OptimisticEdits } from '@cossackframework/core';
 
 export class Editor extends Cossack {
     @ClientState() accepted = 0;
-    @ClientStore() items: { id: number; label: string }[] = [];
+    @ClientState() items: { id: number; label: string }[] = [];
     @Optimistic('save') preview(value: { id: number; label: string }) {
         const edits = optimistic<Editor>(this);
         edits.increment('accepted', 1);

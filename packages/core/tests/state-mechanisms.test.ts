@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import 'reflect-metadata';
+import { bind, html } from '@cossackframework/renderer';
 import type { Context } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientStore, Service, State, Store, Task } from '../src/shared/decorators';
+import { ClientState, Service, State, Task } from '../src/shared/decorators';
 import { sanitizeClientState } from '../src/shared/method-proxy';
 import { getServiceState, hydrateServiceState } from '../src/shared/service-bootstrap';
 import { sanitizeServiceState } from '../src/shared/service-scope';
@@ -17,9 +18,9 @@ describe('component state mechanisms', () => {
             protected override isServer = server;
             @State() input = 1;
             @ClientState() count = 0;
-            @ClientStore() draft = { count: 0 };
+            @ClientState() draft = { count: 0 };
             @Task({ track: ['input'] })
-            seed() { this.count = 2; this.draft.count = 3; }
+            seed() { this.count = 2; this.draft = { count: 3 }; }
         }
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const page = new QuietState();
@@ -30,18 +31,18 @@ describe('component state mechanisms', () => {
         expect(update).not.toHaveBeenCalled();
         expect(warn).not.toHaveBeenCalled();
         page.count = 4;
-        page.draft.count = 5;
+        page.draft = { count: 5 };
         if (!server) expect(update.mock.calls.map(([key]) => key)).toEqual(['count', 'draft']);
         else expect(update).not.toHaveBeenCalled();
         await page.destroy();
     });
 
-    it('notifies for replacement/deep stores and computes fresh values without serializing derived state', () => {
+    it('notifies for each new value and computes fresh values without serializing derived state', () => {
         class Choices extends Cossack {
             @State() shallow = { count: 1, rows: [1] };
-            @Store() deep = { nested: { count: 1 }, rows: [1] };
+            @State() deep = { nested: { count: 1 }, rows: [1] };
             @ClientState() local = 1;
-            @ClientStore() draft = { rows: [1] };
+            @ClientState() draft = { rows: [1] };
             get total() { return this.shallow.count + this.deep.nested.count + this.deep.rows.length + this.local + this.draft.rows.length; }
         }
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -54,11 +55,11 @@ describe('component state mechanisms', () => {
         expect(update).not.toHaveBeenCalled();
         page.shallow = { count: 3, rows: [1, 2] };
         expect(update).toHaveBeenCalledTimes(1);
-        page.deep.nested.count = 4;
-        page.deep.rows.push(2);
+        page.deep = { ...page.deep, nested: { count: 4 } };
+        page.deep = { ...page.deep, rows: [...page.deep.rows, 2] };
         page.local = 5;
-        page.draft.rows.splice(0, 1, 2, 3);
-        expect(update.mock.calls.map(([key]) => key)).toEqual(['shallow', 'deep', 'deep', 'local', 'draft', 'draft']);
+        page.draft = { rows: [2, 3] };
+        expect(update.mock.calls.map(([key]) => key)).toEqual(['shallow', 'deep', 'deep', 'local', 'draft']);
         expect(page.total).toBe(16);
         const initial = page.getInitialState();
         expect(Object.keys(initial.public)).toEqual(['shallow', 'deep']);
@@ -68,7 +69,7 @@ describe('component state mechanisms', () => {
         expect(warn).toHaveBeenCalledOnce();
     });
 
-    it('retains inherited fields and honors child public/client and shallow/deep replacements', () => {
+    it('retains inherited fields and honors public and client replacements in a child class', () => {
         class Parent extends Cossack {
             @State() inherited = 1;
             @State() changed = { count: 1 };
@@ -77,7 +78,7 @@ describe('component state mechanisms', () => {
         }
         class Child extends Parent {
             @State() added = 2;
-            @Store() override changed = { count: 3 };
+            @State() override changed = { count: 3 };
             @ClientState() override hidden = 'child-local';
             @State() override promoted = 'child-public';
         }
@@ -86,7 +87,7 @@ describe('component state mechanisms', () => {
         const update = vi.spyOn(page, 'requestUpdate').mockImplementation(() => Promise.resolve(true));
         expect(page.getPublicState()).toEqual({ inherited: 1, changed: { count: 3 }, promoted: 'child-public', added: 2 });
         page.inherited = 4;
-        page.changed.count = 5;
+        page.changed = { count: 5 };
         expect(update.mock.calls.map(([key]) => key)).toEqual(['inherited', 'changed']);
         expect(sanitizeClientState(Child, { inherited: 6, changed: { count: 7 }, hidden: 'forged', promoted: 'public' }))
             .toEqual({ inherited: 6, changed: { count: 7 }, promoted: 'public' });
@@ -101,7 +102,7 @@ describe('component state mechanisms', () => {
         }
         @Service()
         class Child extends Parent {
-            @Store() nested = { count: 2 };
+            @State() nested = { count: 2 };
             @ClientState() override hidden = 'child';
         }
         const service = new Child();
@@ -131,12 +132,35 @@ describe('component state mechanisms', () => {
         expect(page.count).toBe(2);
         expect(Object.keys(page.getPublicState())).toEqual([]);
     });
-    it('validates channels of inherited public stores and skips client-only replacements', () => {
-        class Parent extends Cossack { @Store({ channel: 'billing' }) inherited = { count: 1 }; }
+    it('renders and notifies tasks after an edit of an input that is bound to a nested value', async () => {
+        const seen: string[] = [];
+        class Checkout extends Cossack {
+            protected override isServer = false;
+            @State() address = { city: 'Hanoi', lines: [{ text: 'a' }, { text: 'b' }] };
+            @Task({ track: ['address'] }) follow() { seen.push(this.address.lines[1].text); }
+            render() { return html`<input .value=${bind(this, 'address.lines.1.text')}><p>${this.address.city} ${this.address.lines.map(line => line.text).join()}</p>`; }
+        }
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const container = document.createElement('div');
+        const page = new Checkout();
+        await page.bootstrap({ container, initialState: { public: {}, metadata: {} } });
+        const before = page.getPublicState().address;
+        const input = container.querySelector('input')!;
+        input.value = 'typed';
+        input.dispatchEvent(new Event('input'));
+        await vi.waitFor(() => expect(container.querySelector('p')!.textContent).toBe('Hanoi a,typed'));
+        expect(before).toEqual({ city: 'Hanoi', lines: [{ text: 'a' }, { text: 'b' }] });
+        expect(seen).toEqual(['b', 'typed']);
+        expect(warn).not.toHaveBeenCalled();
+        await page.destroy();
+    });
+
+    it('validates channels of inherited public fields and skips client-only replacements', () => {
+        class Parent extends Cossack { @State({ channel: 'billing' }) inherited = { count: 1 }; }
         class Child extends Parent { @State() added = 1; }
         const child = new Child();
         expect(() => (child as any).validateChannels()).toThrow("State property 'inherited' uses channel 'billing'");
-        class Local extends Parent { @ClientStore() override inherited = { count: 2 }; }
+        class Local extends Parent { @ClientState() override inherited = { count: 2 }; }
         expect(() => (new Local() as any).validateChannels()).not.toThrow();
     });
 
