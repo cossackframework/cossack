@@ -1,5 +1,3 @@
-export const ORM_SCHEMA_VERSION = 1 as const;
-
 export type LogicalType =
   | "varchar"
   | "text"
@@ -93,7 +91,7 @@ export interface EntitySchema {
 }
 
 export interface OrmSchema {
-  readonly version: typeof ORM_SCHEMA_VERSION;
+  readonly version: 1;
   readonly dialect?: "sqlite" | "postgres" | "mysql";
   readonly entities: readonly EntitySchema[];
   readonly generatedAt?: string;

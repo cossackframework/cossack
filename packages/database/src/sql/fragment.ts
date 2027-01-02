@@ -40,10 +40,6 @@ export interface ExecutableSQL<Result = Record<string, unknown>> extends SQLFrag
   ): PromiseLike<TResult1 | TResult2>;
 }
 
-export function isSQLFragment(value: unknown): value is SQLFragment {
-  return typeof value === "object" && value !== null && SQL_FRAGMENT in value;
-}
-
 export function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQuery {
   const parameters: DatabaseValue[] = [];
   let text = "";

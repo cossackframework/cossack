@@ -33,7 +33,7 @@ async function workflowId(namespace: string, name: string, version: number, scop
     const bytes = new TextEncoder().encode(JSON.stringify([namespace, name, version, scope.tenantId ?? null, scope.actorId ?? null, key]));
     const digest = await crypto.subtle.digest('SHA-256', bytes); return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
 }
-export async function validateWorkflowIdentity(identity: WorkflowIdentity, definition: { name: string; version: number }, namespace?: string): Promise<WorkflowIdentity> {
+async function validateWorkflowIdentity(identity: WorkflowIdentity, definition: { name: string; version: number }, namespace?: string): Promise<WorkflowIdentity> {
     const safe = workflowData(identity) as WorkflowIdentity; label(safe.namespace); label(safe.name); label(safe.key);
     if (!/^[a-f0-9]{64}$/.test(safe.id) || safe.name !== definition.name || safe.version !== definition.version || namespace !== undefined && safe.namespace !== namespace) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID');
     if (!safe.scope || typeof safe.scope !== 'object' || Array.isArray(safe.scope) || Object.keys(safe).some(key => !['id', 'namespace', 'name', 'version', 'key', 'scope'].includes(key)) || Object.keys(safe.scope).some(key => !['tenantId', 'actorId'].includes(key))) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID');

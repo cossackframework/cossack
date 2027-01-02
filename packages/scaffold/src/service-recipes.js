@@ -274,10 +274,10 @@ export function jobsRecipeFiles(options = {}) {
   const files = {
     'src/jobs/index.ts': `${options.notifications ? "import { createNotifications } from '../notifications';\n" : ''}import { input } from '@cossackframework/core/input';
 import { defineJob, createJobRuntime, createCloudflareJobAdapter } from '@cossackframework/core/jobs';
-import { createD1JobStore } from '@cossackframework/framework/jobs';
+import { createSqlJobStore } from '@cossackframework/framework/jobs';
 ${ledger.import}export function createJobs(env: Env) {
   const ledger = ${ledger.database};
-  return createJobRuntime({ namespace: env.JOB_NAMESPACE, adapter: createCloudflareJobAdapter(env.JOBS), store: createD1JobStore(ledger),
+  return createJobRuntime({ namespace: env.JOB_NAMESPACE, adapter: createCloudflareJobAdapter(env.JOBS), store: createSqlJobStore(ledger),
     jobs: { ${options.notifications ? `deliverNotification: defineJob({ schema: input.object({ id: input.string({ required: true, maxLength: 512 }) }), maxAttempts: 5,
       async handle(payload) { await createNotifications(env).deliver(payload.id); } }),` : ''} record: defineJob({ schema: input.object({ value: input.string({ required: true, maxLength: 1000 }) }), maxAttempts: 3,
       async handle(payload, context) {
@@ -324,14 +324,14 @@ export function notificationsRecipeFiles(options = {}) {
     'src/jobs/migrations/0002_notifications.sql': "CREATE TABLE IF NOT EXISTS cossack_notifications (\n id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL,\n channel TEXT NOT NULL CHECK(channel IN ('email','in-app')), record_json TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('queued','provider-accepted','failed','unknown','delivered')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, attempt INTEGER NOT NULL DEFAULT 0,\n is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)), code TEXT, message_id TEXT,\n token TEXT, lease_until INTEGER NOT NULL DEFAULT 0, sending TEXT CHECK(sending IN ('none','provider'))\n);\nCREATE INDEX IF NOT EXISTS cossack_notifications_inbox ON cossack_notifications(tenant_id,user_id,channel,status,created_at,id);\nCREATE TABLE cossack_notification_preferences (tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,template TEXT NOT NULL,channel TEXT NOT NULL CHECK(channel IN ('email','in-app')),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),PRIMARY KEY(tenant_id,user_id,template,channel));\n",
     'src/notifications/index.ts': `import { input } from '@cossackframework/core/input';
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml } from '@cossackframework/core/notifications';
-import { createD1NotificationStore, createCloudflareNotificationEmailProvider } from '@cossackframework/framework/notifications';
+import { createSqlNotificationStore, createCloudflareNotificationEmailProvider } from '@cossackframework/framework/notifications';
 import { createJobs } from '../jobs';
 ${ledger.import.replace('./ledger', '../jobs/ledger')}export function createNotifications(env: Env) {
   const ledger = ${ledger.database};
   return createNotificationRuntime({ namespace: env.JOB_NAMESPACE,
     templates: { notice: defineNotificationTemplate({ schema: input.object({ title: input.string({ required: true, maxLength: 200 }), body: input.string({ required: true, maxLength: 2000 }) }),
       render(data) { return { subject: data.title, text: data.body, html: notificationHtml\`<h1>\${data.title}</h1><p>\${data.body}</p>\` }; } }) },
-    store: createD1NotificationStore(ledger),
+    store: createSqlNotificationStore(ledger),
     email: { provider: createCloudflareNotificationEmailProvider(env.EMAIL), from: env.MAIL_FROM },
     // Preferences are application-owned. This example requires explicit opt-in.
     async preferences({ recipient, template, channel }) {

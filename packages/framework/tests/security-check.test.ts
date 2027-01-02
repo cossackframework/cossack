@@ -142,6 +142,15 @@ it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async na
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
 });
 
+it('names the replacement of a removed import of a subpath and of another package', async () => {
+  file('src/jobs/index.ts', `import { createD1JobStore } from '@cossackframework/framework/jobs';\nimport { snakeCase as snake, sql } from '@cossackframework/database';\nexport { createD1JobStore, snake, sql };`);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.map(({ code, line, message }) => [code, line, message])).toEqual([
+    ['COSSACK_EXPORT_REMOVED', 1, 'createD1JobStore(db) is now createSqlJobStore(db).'],
+    ['COSSACK_EXPORT_REMOVED', 2, 'snakeCase(name) is now defaultNamingStrategy.columnName(name).'],
+  ]);
+});
+
 it('names the replacement of a removed import in every file of the project', async () => {
   file('src/pages/index.ts', `import { Cossack, Page, Store } from '@cossackframework/core';\n@Page()\nexport default class Cart extends Cossack {\n  @Store() cart = { lines: [] };\n  render() { return ''; }\n}`);
   file('src/server/draft.ts', `import {\n  ClientStore as Draft,\n  type StoreOptions,\n} from '@cossackframework/core';\nexport { Draft };`);

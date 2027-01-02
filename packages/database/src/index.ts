@@ -8,7 +8,6 @@ export { SQL, type SQLClient, type SQLOptions } from "./sql/client.js";
 export {
   SQLFragment,
   compileSQL,
-  isSQLFragment,
   type CompiledQuery,
   type ExecutableSQL,
   type SQLNode,
@@ -38,11 +37,7 @@ export {
   AfterRemove,
   AfterLoad,
 } from "./metadata/decorators.js";
-export {
-  defaultNamingStrategy,
-  snakeCase,
-  type NamingStrategy,
-} from "./metadata/naming.js";
+export { defaultNamingStrategy, type NamingStrategy } from "./metadata/naming.js";
 export type {
   ColumnOptions,
   EntityMetadata,
@@ -54,7 +49,7 @@ export type {
   RelationOptions,
   Relation,
 } from "./metadata/types.js";
-export { SelectQueryBuilder, MutationQueryBuilder, defaultSelectColumns } from "./query/builder.js";
+export { SelectQueryBuilder, MutationQueryBuilder } from "./query/builder.js";
 export {
   Equal,
   Not,
@@ -92,18 +87,17 @@ export { RecordLink, isRecordLink, type RecordKey } from "./record-link.js";
 export { defineConfig, type ORMConfig, type ORMTenantsConfig, type ORMToolingContext } from "./config.js";
 export { SchemaBuilder } from "./schema/builder.js";
 export { diffSchemas, describeOperation, reverseSchemaOperations } from "./schema/diff.js";
-export { renderOperation, createTableDDL, columnDDL } from "./schema/ddl.js";
+export { renderOperation, createTableDDL } from "./schema/ddl.js";
 export type { SchemaDiff, SchemaOperation } from "./schema/operations.js";
-export {
-  ORM_SCHEMA_VERSION,
-  type OrmSchema,
-  type EntitySchema,
-  type ColumnSchema,
-  type RelationSchema,
-  type IndexSchema,
-  type LogicalType,
-  type RelationKind,
-  type EntityModel,
+export type {
+  OrmSchema,
+  EntitySchema,
+  ColumnSchema,
+  RelationSchema,
+  IndexSchema,
+  LogicalType,
+  RelationKind,
+  EntityModel,
 } from "./schema/types.js";
 export { MigrationRunner } from "./migration/runner.js";
 export { applyPendingMigrations } from "./migration/startup.js";
@@ -155,5 +149,5 @@ export type {
   ORMLogger,
 } from "./adapter/types.js";
 
-export { inspectProviderCapabilities, type ProviderCapabilityReport } from './runtime-capabilities.js';
-export { inspectFinalizedMetadata, type EntityInspection } from './metadata/inspection.js';
+export type { ProviderCapabilityReport } from './runtime-capabilities.js';
+export type { EntityInspection } from './metadata/inspection.js';

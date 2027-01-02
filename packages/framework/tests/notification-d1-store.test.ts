@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { createD1NotificationStore, notificationStateSchema, NotificationPersistenceError, type NotificationStateDatabase } from '../src/notifications/d1-store';
+import { createSqlNotificationStore, notificationStateSchema, NotificationPersistenceError, type NotificationStateDatabase } from '../src/notifications/d1-store';
 import type { NotificationRecord } from '@cossackframework/core/notifications';
 function binding(db: DatabaseSync): NotificationStateDatabase {
   return { prepare(sql) { return { bind(...values) { const statement = db.prepare(sql); return {
@@ -18,9 +18,9 @@ function initial(id = 'notification-one', channel: NotificationRecord['channel']
     recipient: { tenantId, userId, email: 'PRIVATE_EMAIL' }, content: { subject: 'Subject', text: 'PRIVATE_BODY', html: 'PRIVATE_HTML' as NotificationRecord['content']['html'] },
     data: { value: 'PRIVATE_DATA' }, status: 'queued', createdAt: 1000, updatedAt: 1000, attempt: 0, read: false };
 }
-async function fixture(run: (store: ReturnType<typeof createD1NotificationStore>, db: DatabaseSync) => Promise<void>) {
+async function fixture(run: (store: ReturnType<typeof createSqlNotificationStore>, db: DatabaseSync) => Promise<void>) {
   const db = new DatabaseSync(':memory:'); db.exec(notificationStateSchema);
-  try { await run(createD1NotificationStore(binding(db)), db); } finally { db.close(); }
+  try { await run(createSqlNotificationStore(binding(db)), db); } finally { db.close(); }
 }
 it('deduplicates inserts, admits one concurrent claimant and fences stale ownership', async () => {
   await fixture(async store => {
@@ -41,10 +41,10 @@ it('deduplicates inserts, admits one concurrent claimant and fences stale owners
 it.each(['none','provider'] as const)('persists %s send uncertainty across real connection restart', async idempotency => {
   const directory = await mkdtemp(join(tmpdir(), 'cossack-notification-state-')); const file = join(directory, 'state.sqlite'); let db = new DatabaseSync(file);
   try {
-    db.exec(notificationStateSchema); let store = createD1NotificationStore(binding(db)); await store.insert(initial());
+    db.exec(notificationStateSchema); let store = createSqlNotificationStore(binding(db)); await store.insert(initial());
     const first = await store.claim('notification-one', { now: 1000, leaseMs: 1000 }); if (first.status !== 'acquired') throw Error('Missing claim');
     expect(await store.beginSend('notification-one', first.token, { now: 1001, idempotency })).toBe(true);
-    db.close(); db = new DatabaseSync(file); store = createD1NotificationStore(binding(db));
+    db.close(); db = new DatabaseSync(file); store = createSqlNotificationStore(binding(db));
     const reclaimed = await store.claim('notification-one', { now: 2001, leaseMs: 1000 });
     if (idempotency === 'none') {
       expect(reclaimed).toMatchObject({ status: 'terminal', record: { status: 'unknown', code: 'NOTIFICATION_DELIVERY_UNKNOWN', attempt: 1 } });
@@ -75,12 +75,12 @@ it('allows explicit rejected retry but blocks blind retry after unknown non-idem
 it('requires matching trusted provider evidence and retains terminal acceptance after restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'cossack-notification-terminal-')); const file = join(directory, 'state.sqlite'); let db = new DatabaseSync(file);
   try {
-    db.exec(notificationStateSchema); let store = createD1NotificationStore(binding(db)); await store.insert(initial());
+    db.exec(notificationStateSchema); let store = createSqlNotificationStore(binding(db)); await store.insert(initial());
     const claim = await store.claim('notification-one', { now: 1000, leaseMs: 1000 }); if (claim.status !== 'acquired') throw Error('Missing claim');
     expect(await store.finish('notification-one', claim.token, { now: 1001, status: 'delivered' })).toBe(false);
     await store.beginSend('notification-one', claim.token, { now: 1001, idempotency: 'none' });
     await store.finish('notification-one', claim.token, { now: 1002, status: 'provider-accepted', messageId: 'provider-id' });
-    db.close(); db = new DatabaseSync(file); store = createD1NotificationStore(binding(db));
+    db.close(); db = new DatabaseSync(file); store = createSqlNotificationStore(binding(db));
     expect((await store.get('notification-one'))?.status).toBe('provider-accepted');
     expect(await store.recordDelivered('notification-one', 'wrong-id', 1003)).toBe(false);
     expect(await store.recordDelivered('notification-one', 'provider-id', 1003)).toBe(true);
@@ -106,11 +106,11 @@ it('isolates delivered in-app notifications and read state by tenant and user', 
 it('never creates schema from reads and redacts persistence errors', async () => {
   const db = new DatabaseSync(':memory:');
   try {
-    const store = createD1NotificationStore(binding(db));
+    const store = createSqlNotificationStore(binding(db));
     await expect(store.list({ tenantId: 'PRIVATE_TENANT', userId: 'PRIVATE_USER' }, { limit: 10 })).rejects.toBeInstanceOf(NotificationPersistenceError);
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name='cossack_notifications'").get()).toBeUndefined();
   } finally { db.close(); }
-  const store = createD1NotificationStore({ prepare() { throw Error('PRIVATE_DRIVER_SECRET'); } });
+  const store = createSqlNotificationStore({ prepare() { throw Error('PRIVATE_DRIVER_SECRET'); } });
   const error = await store.get('id').catch(error => error);
   expect(error.message).toBe('Notification persistence failed.'); expect(JSON.stringify(error)).not.toContain('PRIVATE_');
 });

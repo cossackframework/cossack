@@ -2,7 +2,7 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { input } from '../src/input';
 import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobStore, TransientJobError } from '../src/jobs';
-import { createNotificationRuntime, defineNotificationTemplate, escapeNotificationHtml, notificationHtml, MemoryNotificationStore, NotificationDeliveryError, type EmailDeliveryProvider, type NotificationRecord, type NotificationFinish } from '../src/notifications';
+import { createNotificationRuntime, defineNotificationTemplate, notificationHtml, MemoryNotificationStore, NotificationDeliveryError, type EmailDeliveryProvider, type NotificationRecord, type NotificationFinish } from '../src/notifications';
 const recipient = { tenantId: 'tenant-a', userId: 'user-a', email: 'ada@example.com' };
 const template = defineNotificationTemplate({ schema: input.object({ name: input.string() }), render: data => ({ subject: 'Welcome', text: `Hello ${data.name}`, html: notificationHtml`<p>Hello ${data.name}</p>` }) });
 function fixture(config: { provider?: EmailDeliveryProvider; store?: MemoryNotificationStore; maxAttempts?: number } = {}) {
@@ -17,7 +17,7 @@ describe('notification rendering and preferences', () => {
     it('escapes interpolations and previews without provider, jobs, or persistence writes', async () => {
         const app = fixture(); const content = await app.runtime.preview('welcome', { name: '<img src=x onerror="alert(1)">&\'' });
         expect(content.html).toBe('<p>Hello &lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;</p>');
-        expect(escapeNotificationHtml('<>&"\'')).toBe('&lt;&gt;&amp;&quot;&#39;'); expect(app.dispatch).not.toHaveBeenCalled(); expect(app.provider.send).not.toHaveBeenCalled(); expect(app.store.snapshot()).toEqual([]);
+        expect(notificationHtml`${'<>&"\''}`).toBe('&lt;&gt;&amp;&quot;&#39;'); expect(app.dispatch).not.toHaveBeenCalled(); expect(app.provider.send).not.toHaveBeenCalled(); expect(app.store.snapshot()).toEqual([]);
     });
     it('rejects array accessors, custom map, holes and hidden keys without side effects or publication', async () => {
         const app = fixture(), getter = vi.fn(() => 'PRIVATE_GETTER_VALUE'), map = vi.fn(() => []);
