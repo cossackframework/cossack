@@ -40,7 +40,7 @@ export default class Broken extends Cossack {
 }
 `,
     'pages/support/index.ts': `import { __, Client, Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/renderer';
 import { config } from '@cossackframework/framework/config';
 import { plugins } from '@cossackframework/framework/plugins';
 import { DeskBadge } from '../../components/DeskBadge';
@@ -81,7 +81,7 @@ export default class SupportDesk extends Cossack {
       <p data-testid="greeting">\${this.greeting}</p>
       <p data-testid="registry">\${this.registry}</p>
       <p data-testid="version">v${version}</p>
-      <\${DeskBadge} label="Tickets: \${this.tickets}"></\${DeskBadge}>
+      \${component(DeskBadge, { label: \`Tickets: \${this.tickets}\` })}
       <button type="button" @click=\${() => this.open()}>Open ticket</button>
     </main>\`;
   }

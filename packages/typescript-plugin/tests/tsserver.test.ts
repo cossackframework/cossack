@@ -16,7 +16,7 @@ class Card extends CossackElement<{ padding?: 'sm' | 'lg'; title: string }> {
 
 export const view = (label: string) => html\`
   <button colour="red" @click=\${(event: KeyboardEvent) => event.key}>\${label}</button>
-  <\${Card} title="Card" padding="xl"></\${Card}>
+  <\${Card} title="Card"></\${Card}>
   <input type="text" />
   <butt
 \`;
@@ -89,12 +89,12 @@ it('reports template diagnostics as semantic diagnostics', async () => {
   expect(messages).toEqual(expect.arrayContaining([
     { line: at('colour').line, column: at('colour').offset, text: '<button> has no attribute "colour". (COSSACK_TEMPLATE_UNKNOWN_ATTRIBUTE)', category: 'error' },
     expect.objectContaining({ line: at('(event: KeyboardEvent)').line, category: 'error', text: expect.stringContaining('COSSACK_TEMPLATE_EVENT_HANDLER') }),
-    expect.objectContaining({ line: at('padding="xl"').line, category: 'error', text: expect.stringContaining('The padding prop of Card takes "sm" | "lg", not "xl".') }),
+    expect.objectContaining({ line: at('title="Card"').line, category: 'error', text: expect.stringContaining('component(Card, { ... }, children)') }),
   ]));
   expect(diagnostics.every((diagnostic: any) => diagnostic.source === 'cossack' || !diagnostic.text.includes('COSSACK'))).toBe(true);
 });
 
-it('completes tags, attributes, events and component props', async () => {
+it('completes tags, attributes and events', async () => {
   const tags = await request('completionInfo', { file, ...at('<butt', 5) });
   expect(tags.entries.map((entry: any) => entry.name)).toContain('button');
   expect(tags.entries.find((entry: any) => entry.name === 'button').replacementSpan).toEqual({ start: at('butt'), end: at('butt', 4) });
@@ -104,7 +104,4 @@ it('completes tags, attributes, events and component props', async () => {
 
   const events = await request('completionInfo', { file, ...at('@click', 3) });
   expect(events.entries.map((entry: any) => entry.name)).toEqual(expect.arrayContaining(['@click', '@change']));
-
-  const props = await request('completionInfo', { file, ...at('title="Card"') });
-  expect(props.entries.map((entry: any) => entry.name)).toEqual(expect.arrayContaining(['padding']));
 });

@@ -62,6 +62,8 @@ export const GET = defineApi({ handler: async ({ c }) => c.json(await User.find(
 
 Export `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. A plain function, a default export or a class is an error.
 
+A handler with a required `input.body` accepts only JSON, so a form on another site cannot call it. A `POST` handler without `input.body`, or with an optional one, that trusts the session cookie must check `Sec-Fetch-Site` or `Origin`.
+
 For read-only data that `render()` shows, use `server$` instead. See `references/server-client-rpc.md` and `references/server-functions.md`.
 
 ## Use the built-in feature
@@ -136,12 +138,12 @@ html`
     <input .value=${this.value} />
     ${this.show ? html`<p>Hi</p>` : ''}
     ${component(Child, { prop: 'x' }, 'content')}
-    <${Child} prop="x">content</${Child}>
 `;
 ```
 
 ## Common mistakes
 
+- A component as a tag, such as `<${Card}>`. Write `${component(Card, { ... }, children)}`.
 - `init()` with `@State` for data that `render()` only shows. Use `server$`. `init()` is for guards, redirects and state that the user edits.
 - Models or `cache` in `@Client()`, `@Shared()` or `render()`. Use them in `@Server()` methods and `server$` loaders.
 - A form without `post() { return this.form.post(); }`. It then needs JavaScript.

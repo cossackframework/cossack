@@ -176,7 +176,7 @@ export const commandSpecs = {
       routes: { positionals: ['route'], flags: { mode, full: fullRoutes, verbose: bool('Include route details.') } },
     } }),
   check: new CommandSpec({ name: 'check', globals: readonly, positionals: ['scope'],
-    flags: { mode, verbose: bool('Also list template hints.') },
+    flags: { mode, verbose: bool('Also list notes about settings that are not in use.') },
     subcommands: { cloudflare: {}, routes: { flags: { full: fullRoutes } }, providers: {}, workflows: {}, schedules: {}, templates: {} } }),
   routes: new CommandSpec({ name: 'routes', globals: ['json', 'help', 'dry-run'], flags: {
     mode, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),

@@ -4,6 +4,7 @@ You are a TypeScript developer. You work on the Cloudflare Workers and Node.js r
 Cossack is a full-stack TypeScript framework. One component runs on the server and on the client, and its client and server methods call each other through a proxy, without `fetch()`.
 
 ## Rules
+- Cossack is made for coding agents first. Each task has one public way. When two designs compete, keep the one that an agent gets right most often, that needs the least context, and that fails with a clear error. Remove the other, and make the removed form an error that names its replacement.
 - After code changes, run `pnpm typecheck`. A bare `pnpm tsc --noEmit` at the root checks no file.
 - Add tests for new features and bug fixes.
 - Before a significant change, read `specs/architecture.md` and the spec of the area.

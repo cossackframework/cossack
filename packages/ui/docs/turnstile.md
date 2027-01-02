@@ -3,13 +3,13 @@
 `Turnstile` shows the Cloudflare bot check inside your form:
 
 ```ts
-html`<${Turnstile}
-  id="contact-verification"
-  siteKey="1x00000000000000000000AA"
-  action="contact"
-  resetKey=${this.challengeVersion}
-  onTokenChange=${(token: string) => this.form.setValue('turnstile', token)}
-/>`
+component(Turnstile, {
+  id: 'contact-verification',
+  siteKey: '1x00000000000000000000AA',
+  action: 'contact',
+  resetKey: this.challengeVersion,
+  onTokenChange: token => this.form.setValue('turnstile', token),
+})
 ```
 
 The browser result proves nothing. [Verify the token on the server](../../auth/docs/turnstile.md)

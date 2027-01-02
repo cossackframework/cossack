@@ -463,7 +463,7 @@ Check the whole project. Run it after each change and in CI. It does not run you
 cossack check
 ```
 
-It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` also lists notes about settings that are not in use.
 
 It also warns about code that compiles and then fails or does nothing:
 
@@ -594,6 +594,8 @@ cossack upgrade
 | `--conflicts=markers` | Write git-style conflict markers into a file whose merge conflicts. Without it, the file stays as it is and is listed. |
 
 If the release is newer than the installed CLI, the command fetches the CLI of that release with pnpm and runs its `upgrade`. The fixes of the new release therefore also apply to the upgrade itself. A tag that points to an older release stops with `COSSACK_UPGRADE_OLDER`. To go back, name the exact version.
+
+In a project of 1.0.0-rc.7 or older, the command rewrites the component tags `<${Card} ...>` in `src` to `component(Card, { ... }, children)`. It lists each template that it cannot rewrite, and each value that you must check.
 
 Dependencies change as follows:
 

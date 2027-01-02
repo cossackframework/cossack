@@ -38,10 +38,10 @@ export class Clean extends CossackElement {
         <table><tr><th scope="col" colspan="2">A</th></tr><tr><td colspan=${2}>${this.count}</td></tr></table>
         <svg viewBox="0 0 24 24" width="24" aria-hidden="true">${icon}<circle cx="12" cy="12" r=${4} /></svg>
         ${when(this.open, () => html`<p>Open</p>`, () => nothing)}
-        <${Card} hoverable padding="sm" id="card" @click=${(event: MouseEvent) => event.button}>
-          <${Button} variant="ghost" type="button" ?disabled=${this.open}>Save</${Button}>
-          <${Counter} label="Count" count=${this.count} onChange=${(count: number) => { this.count = count; }} />
-        </${Card}>
+        ${component(Card, { hoverable: true, padding: 'sm', id: 'card', '@click': (event: MouseEvent) => event.button }, html`
+          ${component(Button, { variant: 'ghost', type: 'button', '?disabled': this.open }, 'Save')}
+          ${component(Counter, { label: 'Count', count: this.count, onChange: (count: number) => { this.count = count; } })}
+        `)}
         ${component(this.pick, {})}
       </main>`;
   }

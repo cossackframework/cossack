@@ -22,7 +22,7 @@ wrong templates, code that must not reach the browser, and problems with routes 
   check access in the loader or in a middleware.
 - An HTTP endpoint is `export const GET = defineApi({ handler })` in a file under `src/pages/api`.
 - `@State()` goes to the browser. Keep secrets out of it, and do not trust a value that comes back.
-- Write child components as tags: `<${Card} padding="sm">...</${Card}>`.
+- Render a child component with `${component(Card, { padding: 'sm' }, children)}`. A tag such as `<${Card}>` is an error.
 - Use the `--json` form of a command when you read its output with a program.
 
 `.mcp.json` starts the MCP server `cossack`, which offers the same checks and docs as tools.

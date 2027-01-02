@@ -1,7 +1,7 @@
 import type * as TS from 'typescript-api';
-import { decodeEntities } from './component-tags';
+import { componentTagProblem } from './template-analysis';
 import {
-  parseTemplate, templateContextAt, type ParsedTemplate, type TemplateAttribute, type TemplateComponent, type TemplateElement,
+  parseTemplate, templateContextAt, type ParsedTemplate, type TemplateAttribute, type TemplateElement,
   type TemplateLocation, type TemplateNode,
 } from './template-parse';
 
@@ -13,7 +13,17 @@ export type {
 
 type TypeScript = typeof TS;
 
-export type TemplateDiagnosticSeverity = 'error' | 'warning' | 'hint';
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+export const decodeEntities = (text: string): string => text.includes('&')
+  ? text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, body: string) => {
+    if (body[0] !== '#') return NAMED_ENTITIES[body.toLowerCase()] ?? match;
+    const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  })
+  : text;
+
+export type TemplateDiagnosticSeverity = 'error' | 'warning';
 
 export interface TemplateDiagnostic {
   readonly code: string;
@@ -42,8 +52,6 @@ export interface TemplateSource {
 
 export interface TemplateCheckOptions {
   readonly types?: boolean;
-  /** Default: true. */
-  readonly hints?: boolean;
   readonly isRendererFile?: (fileName: string) => boolean;
 }
 
@@ -199,7 +207,10 @@ export const checkTemplates = (ts: TypeScript, program: TS.Program, sourceFile: 
 
   for (const template of findTemplates(ts, sourceFile, checker, options)) {
     const at = (range: { start: TemplateLocation; end: TemplateLocation }) => [template.position(range.start), template.position(range.end)] as const;
-    for (const problem of template.parsed.problems) report(problem.code, problem.severity, problem.message, ...at(problem.range));
+    for (const { code, severity, message, range } of template.parsed.problems) {
+      const tag = code === 'COSSACK_TEMPLATE_COMPONENT_TAG' ? template.expressions[range.start.string]?.getText(sourceFile) : undefined;
+      report(code, severity, tag && /^[A-Z][\w$.]*(?:<.*>)?$/.test(tag) ? componentTagProblem(tag).message : message, ...at(range));
+    }
     checkExpressions(ts, template, reportNode);
     const types = checker && template.declarationFile ? templateTypes(ts, checker, template.declarationFile) : null;
     if (checker && types) new TypeRules(ts, checker, types, template, report, reportNode).nodes(template.parsed.nodes);
@@ -284,40 +295,19 @@ const untaggedMarkup = (ts: TypeScript, expression: TS.Expression, reportNode: R
   }
 };
 
-const expressionKey = (expression: TS.Expression) => expression.getText().replace(/\s+/g, '');
-
 const checkExpressions = (ts: TypeScript, template: TemplateSource, reportNode: ReportNode) => {
   template.parsed.bindings.forEach((role, index) => {
     const expression = template.expressions[index];
     if (!expression) return;
     if (role.kind === 'node') untaggedMarkup(ts, expression, reportNode);
-    else if (role.kind === 'tag' && role.closing) {
-      const open = template.expressions[role.component.binding];
-      if (open && expressionKey(open) !== expressionKey(expression)) {
-        reportNode('COSSACK_TEMPLATE_COMPONENT_CLOSE_MISMATCH', 'error',
-          `This closing tag binds ${expression.getText()}, but its opening tag binds ${open.getText()}. Close a component tag with the same class.`, expression);
-      }
-    }
   });
 };
 
 const checkComponentCalls = (ts: TypeScript, sourceFile: TS.SourceFile, checker: TS.TypeChecker | undefined, options: TemplateCheckOptions, reportNode: ReportNode) => {
   const visit = (node: TS.Node) => {
-    if (ts.isCallExpression(node) && node.arguments.length > 0) {
+    if (ts.isCallExpression(node) && node.arguments.length > 2) {
       const fn = rendererFunction(ts, node.expression, checker, options);
-      if (fn?.name === 'component') {
-        if (node.arguments[2]) untaggedMarkup(ts, node.arguments[2], reportNode);
-        const target = unwrap(ts, node.arguments[0]);
-        const reference = ts.isExpressionWithTypeArguments(target) ? target.expression : target;
-        const isClass = checker
-          ? !!(symbolOf(ts, checker, reference)?.flags ?? 0) && !!(symbolOf(ts, checker, reference)!.flags & ts.SymbolFlags.Class)
-          : ts.isIdentifier(reference) && /^[A-Z]/.test(reference.text);
-        if (options.hints !== false && isClass) {
-          const name = reference.getText(sourceFile);
-          reportNode('COSSACK_TEMPLATE_COMPONENT_CALL', 'hint',
-            `Write this as a component tag: <\${${name}} ...>...</\${${name}}>. Keep component() for classes chosen at runtime.`, node.expression);
-        }
-      }
+      if (fn?.name === 'component') untaggedMarkup(ts, node.arguments[2], reportNode);
     }
     ts.forEachChild(node, visit);
   };
@@ -339,7 +329,6 @@ class TypeRules {
   nodes(nodes: readonly TemplateNode[]) {
     for (const node of nodes) {
       if (node.type === 'element') this.element(node);
-      else if (node.type === 'component') this.component(node);
       if (node.type === 'element' || node.type === 'component') this.nodes(node.children);
     }
   }
@@ -521,72 +510,9 @@ class TypeRules {
       ? ' A boolean attribute is on whenever it is present; leave it out, or bind ?name=${false}.' : '';
     this.report('COSSACK_TEMPLATE_ATTRIBUTE_TYPE', 'error', `${subject} takes ${this.showAccepted(target)}, not "${text}".${advice}`, ...this.range(attribute, 'all'));
   }
-
-  private component(node: TemplateComponent) {
-    const expression = this.template.expressions[node.binding];
-    if (!expression) return;
-    const classType = this.checker.getTypeAtLocation(expression);
-    if (this.isAny(classType)) return;
-    const signatures = this.checker.getSignaturesOfType(classType, this.ts.SignatureKind.Construct);
-    const instance = signatures[0] && this.checker.getReturnTypeOfSignature(signatures[0]);
-    const component = instance && (this.accepts(this.types.component, instance) ||
-      (!!this.checker.getPropertyOfType(instance, 'render') && !!this.checker.getPropertyOfType(instance, 'props')));
-    if (!component) {
-      this.reportNode('COSSACK_TEMPLATE_NOT_A_COMPONENT', 'error',
-        `A component tag binds a component class; ${expression.getText()} is ${this.show(classType)}.`, expression);
-      return;
-    }
-    const propsSymbol = this.checker.getPropertyOfType(instance, 'props');
-    if (!propsSymbol) return;
-    const props = this.checker.getNonNullableType(this.checker.getTypeOfSymbol(propsSymbol));
-    if (this.isAny(props)) return;
-    const name = expression.getText();
-    const given = new Set<string>();
-    let spread = false;
-    for (const attribute of node.attributes) {
-      if (attribute.name === '...') {
-        spread = true;
-        continue;
-      }
-      given.add(attribute.name);
-      this.prop(name, props, attribute);
-    }
-    if (spread) return;
-    const missing = this.checker.getPropertiesOfType(props)
-      .filter((property) => !(property.flags & this.ts.SymbolFlags.Optional) && !given.has(property.name))
-      .filter((property) => !this.accepts(this.checker.getTypeOfSymbol(property), this.checker.getUndefinedType()))
-      .map((property) => property.name);
-    if (missing.length > 0) {
-      this.report('COSSACK_TEMPLATE_MISSING_PROP', 'error', `<\${${name}}> needs ${missing.map((prop) => `"${prop}"`).join(', ')}.`,
-        this.template.position(node.startTag.start), this.template.position(node.startTag.end));
-    }
-  }
-
-  private prop(component: string, props: TS.Type, attribute: TemplateAttribute) {
-    const target = this.propertyType(props, attribute.name);
-    if (!target) {
-      this.report('COSSACK_TEMPLATE_UNKNOWN_PROP', 'error', `"${attribute.name}" is not a prop of ${component}.`, ...this.range(attribute));
-      return;
-    }
-    const expression = this.wholeExpression(attribute);
-    if (expression) {
-      this.value(expression, target, [], 'COSSACK_TEMPLATE_PROP_TYPE', `The ${attribute.name} prop of ${component}`);
-      return;
-    }
-    const { checker } = this;
-    const value = !attribute.hasValue ? checker.getTrueType()
-      : attribute.bindings.length === 0 ? checker.getStringLiteralType(decodeEntities(attribute.segments[0]))
-        : checker.getStringType();
-    if (this.accepts(target, value)) return;
-    const shown = !attribute.hasValue ? 'true (a bare attribute)' : attribute.bindings.length === 0 ? `"${decodeEntities(attribute.segments[0])}"` : 'text';
-    const advice = attribute.hasValue && !this.accepts(target, checker.getStringType()) && !this.parts(target).some((part) => part.isStringLiteral())
-      ? ` Text attributes pass strings; bind other values: ${attribute.name}=\${value}.` : '';
-    this.report('COSSACK_TEMPLATE_PROP_TYPE', 'error', `The ${attribute.name} prop of ${component} takes ${this.showAccepted(target)}, not ${shown}.${advice}`,
-      ...this.range(attribute, 'all'));
-  }
 }
 
-export type TemplateCompletionKind = 'element' | 'end-tag' | 'attribute' | 'event' | 'property' | 'boolean' | 'prop' | 'value';
+export type TemplateCompletionKind = 'element' | 'end-tag' | 'attribute' | 'event' | 'property' | 'boolean' | 'value';
 
 export interface TemplateCompletion {
   readonly name: string;
@@ -630,15 +556,8 @@ export const completeTemplate = (ts: TypeScript, program: TS.Program, sourceFile
 
   let accepted: TS.Type | undefined;
   let elementType: TS.Type | undefined;
-  let component = false;
   const tag = context.tag;
-  if (tag.component) {
-    const expression = template.expressions[tag.binding];
-    const signature = expression && checker.getSignaturesOfType(checker.getTypeAtLocation(expression), ts.SignatureKind.Construct)[0];
-    const props = signature && typeOf(checker.getReturnTypeOfSignature(signature), 'props');
-    accepted = props && checker.getNonNullableType(props);
-    component = true;
-  } else if (tag.namespace !== 'mathml') {
+  if (tag.namespace !== 'mathml') {
     const svg = tag.namespace === 'svg';
     const key = svg ? names(types.svg).find((name) => name.toLowerCase() === tag.tag.toLowerCase()) : tag.name;
     accepted = (key && typeOf(svg ? types.svg : types.html, key)) || (svg ? types.svgGlobal : types.global);
@@ -647,22 +566,20 @@ export const completeTemplate = (ts: TypeScript, program: TS.Program, sourceFile
   if (!accepted) return undefined;
 
   if (context.kind === 'attribute-value') {
-    const html = !tag.component && tag.namespace === 'html';
+    const html = tag.namespace === 'html';
     const target = typeOf(accepted, html ? context.name.toLowerCase() : context.name);
     if (!target) return undefined;
     const values = (target.isUnion() ? target.types : [target]).filter((part) => part.isStringLiteral()).map((part) => (part as TS.StringLiteralType).value);
     return values.length ? { entries: sorted(values.map((name) => ({ name, kind: 'value' }))), replace: replace(context.prefix) } : undefined;
   }
 
-  const present = new Set(context.attributes.map((name) => component ? name : name.toLowerCase()));
+  const present = new Set(context.attributes.map((name) => name.toLowerCase()));
   const prefix = context.prefix[0];
   const entries: TemplateCompletion[] = [];
   const add = (name: string, kind: TemplateCompletionKind, type?: TS.Type) => {
-    if (!present.has(component ? name : name.toLowerCase())) entries.push({ name, kind, ...(type ? { type: show(type) } : {}) });
+    if (!present.has(name.toLowerCase())) entries.push({ name, kind, ...(type ? { type: show(type) } : {}) });
   };
-  if (component) {
-    for (const property of checker.getPropertiesOfType(accepted)) add(property.name, 'prop', checker.getTypeOfSymbol(property));
-  } else if (prefix === '@') {
+  if (prefix === '@') {
     for (const name of names(accepted)) if (name.startsWith('@')) add(name, 'event');
   } else if (prefix === '.') {
     for (const property of elementType ? checker.getPropertiesOfType(elementType) : []) {
