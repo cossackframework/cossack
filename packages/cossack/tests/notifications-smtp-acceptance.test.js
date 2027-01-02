@@ -15,7 +15,7 @@ import { createNodeEmailSender } from '@cossackframework/node-adapter';
 import { createSmtpNotificationEmailProvider } from '@cossackframework/node-adapter/notifications';
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml } from '@cossackframework/core/notifications';
 import { input } from '@cossackframework/core/input';
-import { createD1NotificationStore, notificationStateSchema } from '@cossackframework/framework/notifications';
+import { createSqlNotificationStore, notificationStateSchema } from '@cossackframework/framework/notifications';
 let connections = 0, accepted = 0, dataCommands = 0, rejectOnce = true, ambiguous = false;
 const sockets = new Set();
 const server = net.createServer(socket => {
@@ -60,7 +60,7 @@ const templates = { receipt: defineNotificationTemplate({ schema: input.object({
   render(data) { return { subject: 'Receipt', text: data.name, html: notificationHtml(['<p>', '</p>'], data.name) }; },
 }) };
 function runtime() {
-  return createNotificationRuntime({ namespace: 'smtp-acceptance', templates, store: createD1NotificationStore(binding()),
+  return createNotificationRuntime({ namespace: 'smtp-acceptance', templates, store: createSqlNotificationStore(binding()),
     preferences: () => true, dispatch: async () => {}, email: { provider, from: 'sender@example.test' },
   });
 }

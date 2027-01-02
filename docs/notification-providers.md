@@ -33,11 +33,11 @@ Both providers cannot prevent a duplicate for a repeated key. So if the connecti
 ## Durable D1 notification store
 
 ```ts
-import { createD1NotificationStore, notificationStateSchema } from '@cossackframework/framework/notifications';
-const store = createD1NotificationStore(env.NOTIFICATION_STATE);
+import { createSqlNotificationStore, notificationStateSchema } from '@cossackframework/framework/notifications';
+const store = createSqlNotificationStore(env.NOTIFICATION_STATE);
 ```
 
-Create the table `cossack_notifications` with `notificationStateSchema` in a migration. `createSqlNotificationStore` from `@cossackframework/core/notifications` is the same store for any database with the `prepare().bind()` API of D1.
+Create the table `cossack_notifications` with `notificationStateSchema` in a migration. The store works with every database that has the `prepare().bind()` API of D1.
 
 The generated setup uses the `JOB_STATE` database of the jobs feature and adds the migration `src/jobs/migrations/0002_notifications.sql`. A CMS project keeps the notifications in RomeDB, with [the job ledger](jobs.md#the-ledger-in-a-cms-project).
 

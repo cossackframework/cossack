@@ -21,7 +21,7 @@ const users = await User.find({
 });
 
 const one = await User.findOne({ where: { email: "ada@example.com" } }); // or null
-const admins = await User.findBy({ role: "admin" });
+const admins = await User.find({ where: { role: "admin" } });
 const count = await User.count({ active: true });
 const exists = await User.exists({ email: "ada@example.com" });
 ```

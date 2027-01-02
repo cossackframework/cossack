@@ -251,8 +251,8 @@ for (const [name, adapter] of adapters) {
     });
 
     test("leaves out soft-deleted rows at each level", async () => {
-      await Post.softDelete({ id: 2 });
-      await User.softDelete({ id: 2 });
+      await Post.delete({ id: 2 });
+      await User.delete({ id: 2 });
       const query = { order: { id: "asc" }, with: { comments: true } } as const;
       expect((await User.find({ order: { id: "asc" }, with: { posts: query } })).map((user) => user.posts.map((post) => post.id))).toEqual([[1, 3], []]);
       expect((await User.findOne({ where: { id: 1 }, with: { posts: { ...query, withDeleted: true } } }))!.posts.map((post) => post.id)).toEqual([1, 2, 3]);

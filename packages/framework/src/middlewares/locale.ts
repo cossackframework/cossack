@@ -106,5 +106,3 @@ export function createLocaleMiddleware(
         return runWithLocale({ locale, messages, defaultLocale: resolvedDefaultLocale, catalogs }, () => next());
     };
 }
-
-export const localeMiddleware = createLocaleMiddleware();

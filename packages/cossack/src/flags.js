@@ -51,7 +51,6 @@ export function parseFlags(argv, spec) {
     }
     return { args, flags: spec.normalizeFlags(flags).flags };
   }
-  if (flags.f !== undefined && flags.force === undefined) flags.force = flags.f;
   return { args, flags };
 }
 
@@ -66,7 +65,7 @@ export function requestsJSON(argv) {
 }
 
 export function requestsHelp(argv) {
-  let requested = argv[0] === 'help';
+  let requested = false;
   for (const value of argv) {
     if (value === '--') break;
     if (['--help', '--help=true', '-h', '-h=true'].includes(value)) requested = true;

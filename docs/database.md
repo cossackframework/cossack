@@ -93,7 +93,7 @@ RomeDB stores relational entities and documents. See the [RomeDB guide](../packa
 
 - On Node, `ROMEDB_URL` is a file (default: `storage/romedb/app.romedb`), or the URL of a server with `ROMEDB_TOKEN`.
 - On Workers, `ROMEDB_URL` and `ROMEDB_TOKEN` name a RomeDB Cloud database. `pnpm dev` starts a local server.
-- Only one process can open a RomeDB file. Stop the server before you run `cossack migration` or `cossack seed` on it.
+- Only one process can open a RomeDB file. Stop the server before you run `cossack migration` or `cossack seeder` on it.
 - In a CMS project, the CMS owns the tables whose names start with `cms_` and `cossack_`.
 - `romedbClient()` from `@cossackframework/romedb/orm` gives direct access for RomeQL queries.
 

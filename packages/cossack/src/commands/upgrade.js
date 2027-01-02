@@ -17,6 +17,7 @@ import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, missingS3Packages, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
+import { currentScript } from '../removed-names.js';
 import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
 import {
@@ -116,6 +117,8 @@ async function upgradeCommandInner(args, ctx) {
     for (const [file, text] of tags.writes) sources.writes.set(file, text);
     sources.notes.push(...tags.notes);
   }
+  const scripts = renamedScripts(projectPkg.scripts);
+  const workflowNotes = (await outdatedWorkflows(root)).map(file => `${file} runs cossack commands with removed names. Each command prints the name to write.`);
   const edited = [...new Set([...wrangler?.writes.keys() ?? [], ...sources.writes.keys()])];
   const target = await loadUpgradeScaffold(version);
   let original;
@@ -175,12 +178,13 @@ async function upgradeCommandInner(args, ctx) {
     const nextActions = [
       ...(wrangler?.notes ?? []),
       ...sources.notes,
+      ...workflowNotes,
       ...(dependencies.conflicts.length ? ['Review preserved dependency edits in package.json before changing their versions.'] : []),
       ...ejectedPreview.filter(entry => entry.status === 'conflict').map(entry => `Resolve ${entry.path}: cossack eject --diff ${entry.path} shows both sides.`),
     ];
     const plan = {
       root, tag, templateVersion: target.version, adapter: record?.runtime ?? null,
-      hasRecipe: !!record, dependencies, pnpmBuildSettings: migration,
+      hasRecipe: !!record, dependencies, scripts, pnpmBuildSettings: migration,
       files: { writes: [...(workspace ? [{ path: 'pnpm-workspace.yaml', merged: true }] : []), ...edited.map(file => ({ path: file }))],
         deletes: wrangler?.deletes ?? [] },
       ejected: ejectedPreview.map(({ text: _text, ...entry }) => entry),
@@ -211,11 +215,13 @@ async function upgradeCommandInner(args, ctx) {
     }
     if (sources.writes.size) ctx.out.line(`Source code: ${sources.writes.size} ${sources.writes.size === 1 ? 'file' : 'files'} in src get the forms of this release. Review them with git diff.`);
     for (const note of sources.notes) ctx.out.warn(note);
+    for (const { name, to } of scripts) ctx.out.line(`Script ${name} in package.json is now: ${to}`);
+    for (const note of workflowNotes) ctx.out.warn(note);
     if (unresolved.length) return refusal(ctx, { status: 'planning-failed', plan },
       unresolved.map(update => ({ code: 'COSSACK_UPGRADE_VERSION_UNRESOLVED', severity: 'error',
         message: `Could not resolve ${update.name}@${tag}. Check the registry and retry; no changes were applied.` })));
     if (ctx.dryRun) {
-      if (dependencyChanges || migration.packageChanged || recordMoves) ctx.out.file('planned', path.join(root, 'package.json'));
+      if (dependencyChanges || migration.packageChanged || recordMoves || scripts.length) ctx.out.file('planned', path.join(root, 'package.json'));
       if (migration.workspaceChanged || workspace) ctx.out.file('planned', path.join(root, 'pnpm-workspace.yaml'));
       if (recordMoves && stored) ctx.out.file('planned-delete', path.join(root, '.cossack/scaffold.json'));
       for (const file of edited) ctx.out.file('planned', path.join(root, file));
@@ -230,7 +236,7 @@ async function upgradeCommandInner(args, ctx) {
           message: `File changed during planning: ${relative}. Re-run upgrade; no changes were applied.`, path: relative }]);
     }
 
-    const applied = { dependencies: false, pnpmBuildSettings: false, files: [], recipe: false, installed: false, ejected: [], plugins: [], hostSteps: [] };
+    const applied = { dependencies: false, scripts: [], pnpmBuildSettings: false, files: [], recipe: false, installed: false, ejected: [], plugins: [], hostSteps: [] };
     try {
       if (wrangler) await applyWranglerMigration(root, wrangler);
       await applySourceMigration(root, sources);
@@ -247,6 +253,13 @@ async function upgradeCommandInner(args, ctx) {
         await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(next, null, 2) + '\n');
         applied.dependencies = true;
         ctx.out.file('overwritten', path.join(root, 'package.json'));
+      }
+      if (scripts.length) {
+        const current = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+        for (const { name } of scripts) current.scripts[name] = currentScript(current.scripts[name]);
+        await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(current, null, 2) + '\n');
+        applied.scripts = scripts.map(({ name }) => name);
+        if (!dependencyChanges) ctx.out.file('overwritten', path.join(root, 'package.json'));
       }
       if (migration.changed) {
         await target.api.migratePnpmBuildSettings(root, recipeFromManifest(record, target.api.resolveRecipe));
@@ -340,6 +353,22 @@ async function upgradeCommandInner(args, ctx) {
     if (original && original !== target) await original.close();
     await target.close();
   }
+}
+
+function renamedScripts(scripts) {
+  return Object.entries(scripts ?? {}).filter(([, script]) => typeof script === 'string')
+    .map(([name, from]) => ({ name, from, to: currentScript(from) })).filter(({ from, to }) => from !== to);
+}
+
+async function outdatedWorkflows(root) {
+  const folder = '.github/workflows';
+  const outdated = [];
+  for (const file of await fs.readdir(path.join(root, folder)).catch(() => [])) {
+    if (!/\.ya?ml$/.test(file)) continue;
+    const text = await fs.readFile(path.join(root, folder, file), 'utf8').catch(() => '');
+    if (currentScript(text) !== text) outdated.push(`${folder}/${file}`);
+  }
+  return outdated.sort();
 }
 
 async function holdsOnlyRendered(root, folder, rendered) {
@@ -461,7 +490,8 @@ release. Local pins and deleted dependencies are preserved and reported, except
 for hono and @cloudflare/vite-plugin below the major version that the release needs.
 A project whose sources import @cossackframework/framework/storage/s3 gets the AWS SDK packages.
 Other packages you added are preserved, and so is a package that a script in
-package.json uses. The upgrade changes the project's own files only in two cases: a project with
+package.json uses. Scripts in package.json get the current names of cossack commands and options.
+The upgrade changes the project's own files only in two cases: a project with
 wrangler.jsonc gets cloudflare.config.ts, and the Wrangler file is deleted; and a
 project of 1.0.0-rc.4 or older gets the new forms of components in src. After the install, the upgrade writes a host module a package
 needs and the project lacks, lists the changes a package asks of the project's

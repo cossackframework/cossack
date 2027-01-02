@@ -103,5 +103,3 @@ export function createSqlNotificationStore(database: NotificationStateDatabase):
     },
   };
 }
-
-export const createD1NotificationStore = createSqlNotificationStore;

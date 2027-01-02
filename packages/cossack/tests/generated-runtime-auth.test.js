@@ -313,8 +313,8 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
     generatedConfig = await cossack(root, ['config', '--generate', '--json']);
     await workerTypes(root);
     await typecheck(root, 'Generated auth SSE/form types');
-    if (adapter === 'cloudflare') migrationPlan = JSON.parse((await cossack(root, ['migration', 'plan', '--local', '--json'])).stdout).data.migrations;
-    await cossack(root, ['migration', 'up', '--local', '--json']);
+    if (adapter === 'cloudflare') migrationPlan = JSON.parse((await cossack(root, ['migration', 'plan', '--target=local', '--json'])).stdout).data.migrations;
+    await cossack(root, ['migration', 'up', '--target=local', '--json']);
     if (adapter === 'node') database = await fs.readFile(path.join(root, 'database.sqlite'));
     await vite(root, ['--sourcemap']);
     if (adapter === 'node') await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
@@ -382,19 +382,19 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
   let migrationPlan;
   if (adapter === 'cloudflare') {
     const plan = await promisify(execFile)(process.execPath,
-      [path.join(repository, 'packages/cossack/bin/cossack.js'), 'migration', 'plan', '--local', '--json'],
+      [path.join(repository, 'packages/cossack/bin/cossack.js'), 'migration', 'plan', '--target=local', '--json'],
       { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     const result = JSON.parse(plan.stdout);
     expect(result).toMatchObject({ ok: true, data: { complete: true } });
     migrationPlan = result.data.migrations;
     expect(migrationPlan.length).toBeGreaterThan(0);
   }
-  try { await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'migration', 'up', '--local', '--json'],
+  try { await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'migration', 'up', '--target=local', '--json'],
     { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`Generated OAuth migrations (${error.code}, ${error.signal}): ${error.stdout}\n${error.stderr}`); }
   try {
     const checked = await promisify(execFile)(process.execPath,
-      [path.join(repository, 'packages/cossack/bin/cossack.js'), 'schema', 'check', '--local', '--json'],
+      [path.join(repository, 'packages/cossack/bin/cossack.js'), 'schema', 'check', '--target=local', '--json'],
       { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     expect(JSON.parse(checked.stdout)).toMatchObject({ ok: true });
   } catch (error) { throw new Error(`Generated auth schema: ${error.stdout}\n${error.stderr}`); }

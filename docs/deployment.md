@@ -98,7 +98,7 @@ Create the database before the first deployment, so that you can apply the [migr
 
 ```sh
 pnpm exec cf d1 create --name my-app-db
-pnpm exec cossack migration up --remote
+pnpm exec cossack migration up --target remote
 ```
 
 ### Modes and CI
@@ -127,7 +127,7 @@ Give each mode its own Worker name, database and bucket. Select it with `--mode`
 
 ```sh
 pnpm exec cossack deploy --mode staging
-pnpm exec cossack migration up --mode staging --remote
+pnpm exec cossack migration up --mode staging --target remote
 ```
 
 Without `--mode`, `cossack dev` and the local database commands use `development`, and the other commands use `production`.

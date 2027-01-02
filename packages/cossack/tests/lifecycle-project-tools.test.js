@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCommand } from '../src/commands/build.js';
 import { devCommand } from '../src/commands/dev.js';
-import { ssgCommand } from '../src/commands/ssg.js';
 import { startCommand } from '../src/commands/start.js';
 
 let root;
@@ -47,13 +47,8 @@ describe('lifecycle commands run project-installed tools', () => {
     expect(invocation('vite')).toEqual({ argv: ['dev', '--port', '4000'], cwd: root });
   });
 
-  it('ssg runs the project vite build from the project root', async () => {
-    expect(await ssgCommand([], { cwd: nested, flags: { json: true } })).toBe(0);
-    expect(invocation('vite')).toEqual({ argv: ['build', '--mode', 'production'], cwd: root });
-  });
-
-  it('ssg without --json also uses the project vite', async () => {
-    expect(await ssgCommand([], { cwd: nested, flags: {} })).toBe(0);
+  it('build runs the project vite build from the project root', async () => {
+    expect(await buildCommand([], { cwd: nested, flags: { json: true } })).toBe(0);
     expect(invocation('vite')).toEqual({ argv: ['build', '--mode', 'production'], cwd: root });
   });
 

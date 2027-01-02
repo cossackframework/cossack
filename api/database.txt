@@ -24,12 +24,10 @@ abstract class BaseEntity
   static deleteAll<T extends BaseEntity>(this: EntityTarget<T>, options?: DeleteOptions): Promise<QueryResult>
   static exists<T extends BaseEntity>(this: EntityTarget<T>, where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
   static find<T extends BaseEntity, const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(this: EntityTarget<T>, options?: FindQuery<T, Select, With>): Promise<readonly LoadedRow<T, Select, With>[]>
-  static findBy<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T>): Promise<readonly RowOf<T>[]>
   static findOne<T extends BaseEntity, const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(this: EntityTarget<T>, options: FindQuery<T, Select, With>): Promise<LoadedRow<T, Select, With> | null>
   static insert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
   static query<T extends BaseEntity>(this: EntityTarget<T>, alias?: string): SelectQueryBuilder<T>
   static restore<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
-  static softDelete<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
   static update<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
   static updateAll<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>>): Promise<QueryResult>
   static upsert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly ColumnKey<T>[]): Promise<QueryResult>
@@ -48,7 +46,6 @@ interface ColumnOptions
   readonly name?: string
   readonly nullable?: boolean
   readonly precision?: number
-  readonly primary?: boolean
   readonly renamedFrom?: string
   readonly scale?: number
   readonly select?: boolean
@@ -114,7 +111,7 @@ interface DriverCapabilities
   readonly returning: boolean
   readonly savepoints: boolean
   readonly transactions: boolean
-function Entity(options?: EntityOptions | string): ClassDecorator
+function Entity(options?: EntityOptions): ClassDecorator
 type EntityInspection = ReturnType<typeof inspectFinalizedMetadata>[number]
 interface EntityMetadata extends Omit<EntitySchema, "columns" | "relations" | "indexes">
   readonly columnByProperty: ReadonlyMap<string, ColumnMetadata>
@@ -272,10 +269,9 @@ class ModelManager<T extends BaseEntity>
   create(values?: CreateValues<T>): NewRow<T>
   delete(where: FindWhere<T> | readonly FindWhere<T>[], options?: DeleteOptions): Promise<QueryResult>
   deleteAll(options?: DeleteOptions): Promise<QueryResult>
-  deleteDateColumn(): import("../metadata/types.js").ColumnMetadata | undefined
+  deleteDateColumn(): ColumnMetadata | undefined
   exists(where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
   find<const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(options?: FindQuery<T, Select, With>): Promise<readonly LoadedRow<T, Select, With>[]>
-  findBy(where: FindWhere<T>): Promise<readonly RowOf<T>[]>
   findOne<const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(options: FindQuery<T, Select, With>): Promise<LoadedRow<T, Select, With> | null>
   insert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
   insertQuery(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): MutationQueryBuilder<T>
@@ -284,7 +280,6 @@ class ModelManager<T extends BaseEntity>
   readonly orm: ORM
   readonly target: EntityTarget<T>
   restore(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
-  softDelete(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
   update(where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
   updateAll(values: Partial<EntityShape<T>>): Promise<QueryResult>
   upsert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly ColumnKey<T>[]): Promise<QueryResult>
@@ -364,7 +359,6 @@ interface ORMToolingContext
   readonly mode?: string
   readonly readOnly: boolean
   readonly target: "local" | "remote"
-const ORM_SCHEMA_VERSION: 1
 function OneToMany<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
 function OneToOne<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
 type OrderDirection = "asc" | "desc"
@@ -373,7 +367,7 @@ interface OrmSchema
   readonly dialect?: "sqlite" | "postgres" | "mysql"
   readonly entities: readonly EntitySchema[]
   readonly generatedAt?: string
-  readonly version: typeof ORM_SCHEMA_VERSION
+  readonly version: 1
 function PrimaryColumn(column: TypedColumn): PropertyDecorator
 function PrimaryGeneratedColumn(strategyOrOptions?: "increment" | "identity" | "uuid" | ColumnOptions, options?: ColumnOptions): PropertyDecorator
 interface ProviderCapabilityReport
@@ -589,7 +583,6 @@ function VersionColumn(options?: ColumnOptions): PropertyDecorator
 type WithRelations<T extends BaseEntity> = { readonly [K in RelationKey<T>]?: true | OptionsOfRelation<T[K]> }
 function applyPendingMigrations(orm: ORM, migrations: readonly Migration[]): Promise<readonly string[]>
 function atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
-function columnDDL(column: ColumnSchema, dialect: Dialect): string
 function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQuery
 function constraintViolation(error: unknown): ConstraintViolation | null
 function createORM(options: ORMOptions): ORM
@@ -598,20 +591,15 @@ function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
 function createTenantORMs(options: TenantORMsOptions): TenantORMs
 function currentDialect(): DialectName
 const defaultNamingStrategy: NamingStrategy
-function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnMetadata[]
 function defineConfig<const T extends ORMConfig>(config: T): T
 function defineSeeder<const T extends Seeder>(seeder: T): Readonly<T>
 function describeOperation(operation: SchemaOperation): string
 function diffSchemas(existing: OrmSchema, desired: OrmSchema, options?: { readonly allowDestructive?: boolean }): SchemaDiff
-function inspectFinalizedMetadata(metadata: readonly EntityMetadata[]): readonly Readonly<{ modelName: string; tableName: string; virtual: boolean; primaryProperties: readonly string[]; columns: readonly Readonly<{ propertyName: string; columnName: string; logicalType: import("../index.js").LogicalType; nullable: boolean; primary: boolean; generated: "identity" | "increment" | "uuid" | false; unique: boolean; hasDefault: boolean }>[]; relations: readonly Readonly<{ propertyName: string; kind: import("../index.js").RelationKind; targetEntity: string; targetTableName: string | undefined; inverseProperty: string | undefined; owner: boolean; nullable: boolean; physical: boolean; joinColumn: string | undefined; joinProperty: string | undefined; referencedColumn: string | undefined; referencedProperty: string | undefined; joinTable?: Readonly<{ name: string; joinColumn: string; inverseJoinColumn: string; referencedColumn: string; referencedProperty: string; referencedLogicalType: import("../index.js").LogicalType; inverseReferencedColumn: string; inverseReferencedProperty: string; inverseReferencedLogicalType: import("../index.js").LogicalType }>; cascade: readonly ("insert" | "update")[] }>[]; indexes: readonly Readonly<{ name: string; columns: readonly string[]; unique: boolean }>[] }>[]
-function inspectProviderCapabilities(driver: Driver, provider?: unknown): ProviderCapabilityReport
 function isRecordLink(value: unknown): value is RecordLink
-function isSQLFragment(value: unknown): value is SQLFragment
 function isWriteConflict(error: unknown): boolean
 function modelMetadata(target: EntityTarget<any>): EntityMetadata
 function renderOperation(operation: SchemaOperation, dialect: Dialect): readonly string[]
 function reverseSchemaOperations(operations: readonly SchemaOperation[], previous: OrmSchema): readonly SchemaOperation[]
-function snakeCase(value: string): string
 const sql: SQLTag
 function tenantUrl(template: string | undefined, tenant: TenantDatabase, name?: string): string
 
@@ -1123,4 +1111,5 @@ interface TursoServerlessConnection
   prepare(text: string): Promise<{ all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }> | { all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }
 type TypedColumn = LogicalType | (ColumnOptions & { type: LogicalType })
 type TypedInverse<T extends object> = ((object: T) => unknown) | RelationOptions
+function inspectFinalizedMetadata(metadata: readonly EntityMetadata[]): readonly Readonly<{ modelName: string; tableName: string; virtual: boolean; primaryProperties: readonly string[]; columns: readonly Readonly<{ propertyName: string; columnName: string; logicalType: import("../index.js").LogicalType; nullable: boolean; primary: boolean; generated: "identity" | "increment" | "uuid" | false; unique: boolean; hasDefault: boolean }>[]; relations: readonly Readonly<{ propertyName: string; kind: import("../index.js").RelationKind; targetEntity: string; targetTableName: string | undefined; inverseProperty: string | undefined; owner: boolean; nullable: boolean; physical: boolean; joinColumn: string | undefined; joinProperty: string | undefined; referencedColumn: string | undefined; referencedProperty: string | undefined; joinTable?: Readonly<{ name: string; joinColumn: string; inverseJoinColumn: string; referencedColumn: string; referencedProperty: string; referencedLogicalType: import("../index.js").LogicalType; inverseReferencedColumn: string; inverseReferencedProperty: string; inverseReferencedLogicalType: import("../index.js").LogicalType }>; cascade: readonly ("insert" | "update")[] }>[]; indexes: readonly Readonly<{ name: string; columns: readonly string[]; unique: boolean }>[] }>[]
 function makeTag(executor?: (fragment: SQLFragment<unknown>) => Promise<QueryResult<unknown>>): SQLTag

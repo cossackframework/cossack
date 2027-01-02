@@ -4,7 +4,7 @@ import { isNotificationDeliveryError, type EmailDeliveryProvider, type InAppNoti
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/;
 function invalid(): never { throw new TypeError('Notification configuration or input is invalid.'); }
 function bounded(value: unknown, limit: number): value is string { return typeof value === 'string' && value.length > 0 && value.length <= limit && !/[\x00-\x1f\x7f]/.test(value); }
-export function escapeNotificationHtml(value: string): NotificationHtml {
+function escapeNotificationHtml(value: string): NotificationHtml {
     if (typeof value !== 'string') invalid();
     return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!)) as NotificationHtml;
 }

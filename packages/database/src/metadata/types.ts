@@ -29,7 +29,6 @@ export interface ColumnOptions {
   readonly name?: string;
   readonly type?: LogicalType;
   readonly nullable?: boolean;
-  readonly primary?: boolean;
   readonly generated?: false | "increment" | "identity" | "uuid";
   readonly unique?: boolean;
   readonly length?: number;
