@@ -25,8 +25,7 @@ title: Desk help
 
 Open a ticket and a person answers.
 `,
-    'pages/support/broken/index.ts': `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    'pages/support/broken/index.ts': `import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class Broken extends Cossack {
@@ -39,8 +38,7 @@ export default class Broken extends Cossack {
   }
 }
 `,
-    'pages/support/index.ts': `import { __, Client, Cossack, Page, Server, State } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+    'pages/support/index.ts': `import { __, Client, Cossack, Page, Server, State, component, html } from '@cossackframework/core';
 import { config } from '@cossackframework/framework/config';
 import { plugins } from '@cossackframework/framework/plugins';
 import { DeskBadge } from '../../components/DeskBadge';
@@ -87,8 +85,7 @@ export default class SupportDesk extends Cossack {
   }
 }
 `,
-    'components/DeskBadge.ts': `import { Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    'components/DeskBadge.ts': `import { Component, Cossack, html } from '@cossackframework/core';
 
 @Component()
 export class DeskBadge extends Cossack<{ label: string }> {

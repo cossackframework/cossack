@@ -10,8 +10,7 @@ description: "The App component wraps the whole application and stays active dur
 `render()` must include `this.children`, which holds the current page:
 
 ```typescript
-import { Cossack, Page, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, State, html } from '@cossackframework/core';
 
 @Page()
 export default class App extends Cossack {

@@ -1,9 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { Cossack, createForm } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, createForm, input, component, html } from '@cossackframework/core';
 import { Checkbox } from '../src/components/Checkbox';
 import { Switch } from '../src/components/Switch';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { renderToString } from '@cossackframework/renderer';
 import { Field } from '../src/components/Field';
 import { Empty } from '../src/components/Empty';
 import { Input } from '../src/components/Input';

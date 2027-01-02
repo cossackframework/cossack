@@ -1,5 +1,4 @@
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
-import { Cossack, Page, ClientState, HeadContext, HeadValue } from '@cossackframework/core';
+import { Cossack, Page, ClientState, HeadContext, HeadValue, html, type TemplateResult, component } from '@cossackframework/core';
 
 /** E2E page: the client build keeps helpers that onMount() calls. */
 @Page()

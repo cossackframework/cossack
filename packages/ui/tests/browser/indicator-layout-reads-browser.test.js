@@ -22,7 +22,8 @@ it('reads no layout for the indicator when a re-render keeps the selection', asy
     await fs.writeFile(path.join(root, 'style.css'), standardStyle());
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
-import {html,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import {Tabs,ToggleGroup} from '@cossackframework/ui';
 window.reads=0;
 for(const name of ['offsetLeft','offsetTop','offsetWidth','offsetHeight']){

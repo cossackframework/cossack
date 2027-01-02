@@ -2,8 +2,7 @@ import 'reflect-metadata';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { Component, Cossack, Page, Server, State, type Middleware } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, Page, Server, State, type Middleware, component, html } from '@cossackframework/core';
 import { createNodeAdapter } from '../../node-adapter/src/adapter';
 import { computeRouteIds } from '../src/route-ids';
 

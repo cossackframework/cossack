@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { NavigationMenu } from '../src/components/NavigationMenu';
 
 it('renders native navigation, scoped disclosure relationships and readonly links', () => {

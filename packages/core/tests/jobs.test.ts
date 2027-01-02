@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { input } from '../src/input';
+import { input } from '../src/index';
 import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobOutbox, MemoryJobStore, PermanentJobError, TransientJobError, createCloudflareJobAdapter } from '../src/jobs';
 import type { JobInspection } from '../src/jobs/contracts';
 

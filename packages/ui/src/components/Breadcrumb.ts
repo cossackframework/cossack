@@ -1,5 +1,4 @@
-import { html, repeat } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html, repeat } from '@cossackframework/core';
 import type { GlobalAttributes, AnchorAttributes } from '../native-attributes';
 
 export type BreadcrumbLinkProps = Omit<AnchorAttributes, 'href' | 'role' | 'tabindex' | 'aria-current' | 'aria-label' | 'aria-labelledby'>;

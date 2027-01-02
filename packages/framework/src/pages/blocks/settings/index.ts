@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, HeadContext, HeadValue, html, component } from '@cossackframework/core';
 import { SettingsPanel, type SettingsSection, type SettingsValues } from '@cossackframework/ui/blocks';
 
 const SECTIONS: readonly SettingsSection[] = [

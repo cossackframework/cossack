@@ -48,7 +48,8 @@ it('owns transcript following, history anchors, native focus and cleanup', async
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component,repeat} from '@cossackframework/renderer';
+import { html, component, repeat } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {MessageScroller} from '@cossackframework/ui';
 window.liveObservers=new Set();
 for(const name of ['ResizeObserver','MutationObserver']){const Native=window[name];window[name]=class extends Native{constructor(...args){super(...args);this.scroller=false;window.liveObservers.add(this);}observe(target,...options){this.scroller ||= !!target.matches?.('.cs-message-scroller__viewport,.cs-message-scroller__content');super.observe(target,...options);}disconnect(){super.disconnect();window.liveObservers.delete(this);}};}

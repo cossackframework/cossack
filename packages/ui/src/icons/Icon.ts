@@ -1,5 +1,4 @@
-import { html, svg, ifDefined, unsafeHTML } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html, svg, ifDefined, unsafeHTML } from '@cossackframework/core';
 import type { IconStyle, IconEntry } from '@cossackframework/solar-icons/types';
 import type { SvgAttributes } from '../native-attributes';
 

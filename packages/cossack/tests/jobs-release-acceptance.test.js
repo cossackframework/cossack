@@ -28,7 +28,7 @@ import {createJobs} from '../../jobs';let bootId:string|undefined;
 export const POST=defineApi({handler:async({c}:any)=>{const data=await c.req.json();const runtime=createJobs(c.env);const id=await runtime.dispatch('record',{value:data.value},{scope:{tenantId:'test-tenant',actorId:'test-actor'},idempotencyKey:data.key,delaySeconds:data.delay??0});return c.json({id});}});
 export const GET=defineApi({handler:async({c}:any)=>c.json({bootId:bootId??=crypto.randomUUID(),jobs:await createJobs(c.env).inspect()})});`);
   await fs.writeFile(path.join(root, 'jobs-types.ts'), `import {createJobRuntime,defineJob,LocalJobAdapter,MemoryJobStore} from '@cossackframework/core/jobs';
-import {input} from '@cossackframework/core/input';import {createSqlJobStore,jobStateSchema} from '@cossackframework/framework/jobs';
+import { input } from '@cossackframework/core';import {createSqlJobStore,jobStateSchema} from '@cossackframework/framework/jobs';
 const jobs={record:defineJob({schema:input.object({value:input.string()}),async handle(payload,context){const value:string=payload.value;const key:string=context.key;void value;void key;}})};
 const runtime=createJobRuntime({jobs,namespace:'test',adapter:new LocalJobAdapter(),store:new MemoryJobStore()});
 void runtime.dispatch('record',{value:'ok'},{scope:{tenantId:'tenant'}});void createSqlJobStore;void jobStateSchema;

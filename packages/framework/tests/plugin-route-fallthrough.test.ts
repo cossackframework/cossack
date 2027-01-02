@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { defineApi } from '../src/api';
-import { html } from '@cossackframework/renderer';
 
 const { registry, guarded } = vi.hoisted(() => ({
   guarded: { count: 0 },

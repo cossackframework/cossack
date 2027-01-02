@@ -1,7 +1,6 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
+import { Client, ClientState, Component, Cossack, component, html } from '@cossackframework/core';
 import type { FieldMediaKind } from '@cossackframework/cms/internal';
 import { Button, Input, type FieldControlAttributes } from '@cossackframework/ui';
-import { component, html } from '@cossackframework/renderer';
 import type { MediaPreview } from './field-controls';
 import { closedChooser, mediaChooser, uploadFile, type MediaChooserState } from './media-chooser';
 import { notice } from './ui';

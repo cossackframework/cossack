@@ -1,5 +1,4 @@
-import { Cossack, Page } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, html, component } from '@cossackframework/core';
 
 @Page({ ssg: true, transport: 'http' })
 export default class SsgDemo extends Cossack {

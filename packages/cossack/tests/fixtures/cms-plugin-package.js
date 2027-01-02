@@ -58,8 +58,7 @@ ${extra}}
 
 const sources = {
   'server.ts': server(),
-  'pages/dashboard/support/index.ts': `import { Cossack, Page, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  'pages/dashboard/support/index.ts': `import { Cossack, Page, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class SupportDesk extends Cossack {
@@ -84,9 +83,8 @@ export default class SupportDesk extends Cossack {
   }
 }
 `,
-  'ui.ts': `import { Component, Cossack } from '@cossackframework/core';
+  'ui.ts': `import { Component, Cossack, html } from '@cossackframework/core';
 import type { PluginHead } from '@cossackframework/cms';
-import { html } from '@cossackframework/renderer';
 
 @Component()
 export class SupportWidget extends Cossack {

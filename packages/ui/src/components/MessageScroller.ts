@@ -1,5 +1,4 @@
-import { html, IfDefinedResult, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
-import { Cossack, Component, Client, ClientState } from '@cossackframework/core';
+import { Cossack, Component, Client, ClientState, html, IfDefinedResult, PreventDefaultResult, preventDefault } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes } from '../native-attributes';
 
 export type MessageScrollerViewportProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>;

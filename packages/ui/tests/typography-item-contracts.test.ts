@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString, ifDefined } from '@cossackframework/renderer';
+import { component, html, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Typography, type TypographyProps } from '../src/components/Typography';
 import { Item } from '../src/components/Item';
 

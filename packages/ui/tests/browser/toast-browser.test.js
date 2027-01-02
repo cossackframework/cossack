@@ -31,7 +31,8 @@ it('owns Toast announcements, browser timers, focus and isolated presenter lifec
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Toaster,toast,toastStore,createToastStore} from '@cossackframework/ui';
 const template=${templateSource};
 const container=document.querySelector('#app'),initial=document.querySelector('#notifications'),announcer=initial.querySelector('[role=status]');let props={};

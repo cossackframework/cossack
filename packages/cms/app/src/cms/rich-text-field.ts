@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, type TemplateResult } from '@cossackframework/core';
 import { DropdownMenu, Icon } from '@cossackframework/ui';
 import type { EmbeddedBlock, RichTextDoc } from '@cossackframework/cms';
 import type { NoteRange } from '@cossackframework/cms/internal';

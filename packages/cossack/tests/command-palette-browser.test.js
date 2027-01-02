@@ -39,7 +39,8 @@ it.each(['package', 'ejected'])('coordinates %s palette grouping, shortcuts, foc
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {CommandPalette as BaseCommand} from '${kind==='package'?'@cossackframework/ui/blocks':'./CommandPalette.ts'}';
 import {ArrowRightIcon} from '@cossackframework/solar-icons/arrow-right';
 class Command extends BaseCommand {constructor(){super();(window.instances??=[]).push(this);}}

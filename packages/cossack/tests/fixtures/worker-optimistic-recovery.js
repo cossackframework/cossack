@@ -45,7 +45,7 @@ export async function writeWorkerOptimisticRecovery(root) {
   `);
   await write('src/pages/resource-check/recovery/layout.ts', `
     import { Cossack, Page, Inject } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import RecoveryCounter from '../../../services/RecoveryCounter';
     @Page({services:[RecoveryCounter]}) export default class RecoveryLayout extends Cossack {
       @Inject(RecoveryCounter) service!: RecoveryCounter;
@@ -57,7 +57,7 @@ export async function writeWorkerOptimisticRecovery(root) {
   `);
   await write('src/pages/resource-check/recovery/watch/index.ts', `
     import { Cossack, Page, Component, Inject, Client } from '@cossackframework/core';
-    import { html, component } from '@cossackframework/renderer';
+    import { html, component } from '@cossackframework/core';
     import RecoveryCounter from '../../../../services/RecoveryCounter';
     @Component({transport:'http'}) class NestedWatcher extends Cossack {
       @Inject(RecoveryCounter) service!: RecoveryCounter;
@@ -79,7 +79,7 @@ export async function writeWorkerOptimisticRecovery(root) {
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/recovery/${transport}/index.ts`, `
       import { Cossack, Page, Client, ClientState, Server, Optimistic, Inject, input, server$ } from '@cossackframework/core';
-      import { html } from '@cossackframework/renderer';
+      import { html } from '@cossackframework/core';
       import { readCounter, incrementCounter } from '../../../../private-optimistic-recovery';
       import RecoveryCounter from '../../../../services/RecoveryCounter';
       @Page({transport:'${transport}'}) export default class RecoveryPage extends Cossack {

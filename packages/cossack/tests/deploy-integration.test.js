@@ -38,7 +38,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   `);
   await fs.writeFile(path.join(projectDir, 'src/pages/layout.ts'), `
     import { Cossack, Inject, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { RenderCounter } from '../services/RenderCounter';
     @Page({ services: [RenderCounter] })
     export default class Layout extends Cossack {
@@ -48,7 +48,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   `);
   const homeSource = `
     import { Cossack, Inject, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { RenderCounter } from '../services/RenderCounter';
     @Page({ transport: 'http', ssg: true })
     export default class Home extends Cossack {
@@ -64,7 +64,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   await fs.mkdir(path.join(projectDir, 'src/pages/stream'));
   await fs.writeFile(path.join(projectDir, 'src/pages/stream/index.ts'), `
     import { Cossack, ClientVisibleError, getRequestContext, Inject, Page, Server, State } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { config } from '@cossackframework/framework/config';
     import { sql } from '@cossackframework/database';
     import { RenderCounter } from '../../services/RenderCounter';
@@ -203,7 +203,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   await fs.mkdir(path.join(projectDir, 'src/pages/me'));
   await fs.writeFile(path.join(projectDir, 'src/pages/me/index.ts'), `
     import { Cossack, getRequestContext, Page, State } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ transport: 'http' })
     export default class MePage extends Cossack {
       @State() email = 'guest';
@@ -213,7 +213,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   `);
   await fs.writeFile(path.join(projectDir, 'src/pages/shared/index.ts'), `
     import { Cossack, getRequestContext, Page, Server, State } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ transport: 'sse' })
     export default class SharedCounter extends Cossack {
       @State() count = 0;
@@ -229,7 +229,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   await fs.mkdir(path.join(projectDir, 'src/pages/(private)/private'), { recursive: true });
   await fs.writeFile(path.join(projectDir, 'src/pages/(private)/layout.ts'), `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ middlewares: [async (c, next) => {
       if (c.req.header('x-group-access') !== 'yes') return c.text('layout denied', 401);
       await next(); c.header('x-layout-policy', 'ran');
@@ -238,7 +238,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   `);
   await fs.writeFile(path.join(projectDir, 'src/pages/(private)/private/index.ts'), `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ middlewares: [async (c, next) => {
       if (c.req.header('x-role') !== 'admin') return c.text('page denied', 403);
       await next(); c.header('x-page-policy', 'ran');

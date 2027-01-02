@@ -20,7 +20,8 @@ async function open(name, style, plugins) {
   await fs.writeFile(path.join(app, 'main.js'), `
 import './style.css';
 import { Button, Input, Modal } from '@cossackframework/ui';
-import { html, component, render } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 render(html\`
   \${component(Button, { id: 'plain' }, 'Save')}
   \${component(Button, { id: 'small', size: 'sm' }, 'Save')}

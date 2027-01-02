@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { AlertDialog } from '../src/components/AlertDialog';
 
 it('renders a closed, named alert dialog with a linked description and native attributes', () => {

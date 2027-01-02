@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, render, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { render, renderToString } from '@cossackframework/renderer';
 import { IconPicker } from '../src/components/IconPicker';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 

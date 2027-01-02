@@ -105,7 +105,7 @@ function importComponent(file, text, note) {
   if (has('component')) return text;
   const bindings = has('html') ?? has('svg');
   if (!bindings) {
-    note(`${file}: Import component from @cossackframework/renderer.`);
+    note(`${file}: Import component from @cossackframework/core.`);
     return text;
   }
   const [first] = bindings.elements;

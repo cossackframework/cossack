@@ -1,5 +1,4 @@
-import { html } from '@cossackframework/renderer';
-import { Cossack, Component, Client, createRef, type RefObject } from '@cossackframework/core';
+import { Cossack, Component, Client, createRef, type RefObject, html } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 import { HoverController, validateHover, type HoverSettings } from '../internal/hover';
 

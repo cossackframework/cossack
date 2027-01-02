@@ -1,6 +1,5 @@
 import type { SelectAttributes } from "../native-attributes";
-import { html, component } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, component } from "@cossackframework/core";
 import { Icon } from "../icons/Icon";
 import { AltArrowDownIcon as altArrowDownIcon } from "@cossackframework/solar-icons/alt-arrow-down";
 

@@ -1,6 +1,5 @@
 import type { SvgAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'aria-live' | 'aria-atomic' | 'tabindex' | 'focusable' | 'width' | 'height' | 'viewBox' | 'stroke' | 'stroke-width' | 'fill'> & {
     /** Width and height in pixels. */

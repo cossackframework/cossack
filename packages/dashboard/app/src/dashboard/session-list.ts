@@ -1,5 +1,5 @@
 import { Badge, Button, Icon, Tooltip } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
+import { html, component, type TemplateResult } from '@cossackframework/core';
 import { shellIcons } from './icons';
 import type { SessionInfo } from '../auth';
 

@@ -1,6 +1,5 @@
 import type { CheckControlAttributes } from "../native-attributes";
-import { html, live } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, live } from "@cossackframework/core";
 
 export type SwitchProps = CheckControlAttributes & {
     /** Omit it to let the browser keep the state. */

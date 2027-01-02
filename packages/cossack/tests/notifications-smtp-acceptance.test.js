@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createNodeEmailSender } from '@cossackframework/node-adapter';
 import { createSmtpNotificationEmailProvider } from '@cossackframework/node-adapter/notifications';
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml } from '@cossackframework/core/notifications';
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { createSqlNotificationStore, notificationStateSchema } from '@cossackframework/framework/notifications';
 let connections = 0, accepted = 0, dataCommands = 0, rejectOnce = true, ambiguous = false;
 const sockets = new Set();

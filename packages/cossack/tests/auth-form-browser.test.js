@@ -34,7 +34,8 @@ it.each(['package', 'ejected'])('operates the %s AuthForm with native credential
     await fs.writeFile(path.join(root,'index.html'),`<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app">${minifyHtml(renderToString(template(),{hydrate:true}))}</main><script type="module" src="/main.js"></script></body></html>`);
     await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};`);
     await fs.writeFile(path.join(root,'main.js'),`
-import './style.css';import {html,component,hydrate,render} from '@cossackframework/renderer';
+import './style.css';import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {AuthForm} from '${kind==='package'?'@cossackframework/ui/blocks':'./AuthForm.ts'}';
 const template=${source},container=document.querySelector('#app');let props={};
 window.calls=[];window.signals=[];window.events=[];window.modes=[];

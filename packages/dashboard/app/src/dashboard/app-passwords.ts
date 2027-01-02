@@ -1,6 +1,5 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
+import { Client, ClientState, Component, Cossack, html, component } from '@cossackframework/core';
 import { Badge, Button, Field, Input, NativeSelect, SecretNotice } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import type { ApiToken } from '../auth';
 
 export type AppPasswordsProps = {

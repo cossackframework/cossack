@@ -1,5 +1,4 @@
-import { Cossack, Page, type HeadValue } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, type HeadValue, html } from '@cossackframework/core';
 
 @Page({ hydrate: false })
 export default class NoJavaScript extends Cossack {

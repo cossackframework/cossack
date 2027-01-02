@@ -9,8 +9,7 @@ const source=path.join(root,'src/pages/release-ssg/index.ts');
 await assert.rejects(fs.access(source),'Acceptance fixture path must be unused.');
 await fs.mkdir(path.dirname(source),{recursive:true});
 try {
- await fs.writeFile(source,`import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
-@Page({ssg:true,transport:'http'})export default class ReleasePage extends Cossack{render(){return html\`<main>Installed SSG release acceptance</main>\`;}}`);
+ await fs.writeFile(source,`import { Cossack, Page, html } from '@cossackframework/core';@Page({ssg:true,transport:'http'})export default class ReleasePage extends Cossack{render(){return html\`<main>Installed SSG release acceptance</main>\`;}}`);
  await promisify(execFile)('pnpm',['exec','vite','build'],{cwd:root,env:{...process.env,VITEST:'',CLOUDFLARE_CF_FETCH_ENABLED:'false'},timeout:120000,maxBuffer:4*1024*1024});
  const out=clientRoot(root);
  const html=await fs.readFile(path.join(out,'release-ssg/index.html'),'utf8');

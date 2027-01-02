@@ -45,8 +45,7 @@ Declare it in the layout's `services` array:
 
 ```typescript
 // src/pages/dashboard/layout.ts
-import { Cossack, Inject, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Inject, Page, html } from '@cossackframework/core';
 import { DashboardService } from '../../services/DashboardService';
 
 @Page({ services: [DashboardService] })
@@ -67,8 +66,7 @@ Inject it in any page, layout, or nested component below that layout:
 
 ```typescript
 // src/pages/dashboard/index.ts
-import { Cossack, Inject, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Inject, Page, html } from '@cossackframework/core';
 import { DashboardService } from '../../services/DashboardService';
 
 @Page()

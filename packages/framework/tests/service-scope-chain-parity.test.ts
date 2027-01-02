@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, CossackService, Inject, Page, Server, Service, State, type Middleware, type ServiceScope } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, CossackService, Inject, Page, Server, Service, State, type Middleware, type ServiceScope, html } from '@cossackframework/core';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 import { computeRouteIds } from '../src/route-ids';
 import { __resetSseStore } from '../src/transports/sse';

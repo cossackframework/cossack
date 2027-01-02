@@ -1,4 +1,4 @@
-import { component, type TemplateResult } from '@cossackframework/renderer';
+import { component, type TemplateResult } from '@cossackframework/core';
 import { Field, IconPicker } from '@cossackframework/ui';
 import { ICON_CATALOG } from './icons';
 

@@ -1,5 +1,4 @@
-import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
-import type { HeadValue } from '@cossackframework/core';
+import { component, html, ifDefined, unsafeHTML, type TemplateResult, type HeadValue } from '@cossackframework/core';
 import { plugins } from '@cossackframework/framework/plugins';
 import { formBlock, inputBlock } from './form-view';
 import { safeLinkUrl } from '@cossackframework/cms';

@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { RESERVED_TRANSPORT_PATHS, TRANSPORT_ROUTES, findReservedTransportPath } from '../src/transport-routes';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));

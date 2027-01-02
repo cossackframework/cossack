@@ -1,7 +1,6 @@
 import { recentSignIns } from '#app/auth';
-import { Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, State, Server, type HeadValue, html, component, type TemplateResult } from '@cossackframework/core';
 import { Avatar, Badge, Icon } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { plugins } from '@cossackframework/framework/plugins';
 import { hasPermission, PERMISSIONS, recordTitle } from '@cossackframework/cms';
 import { evaluateRule } from '@cossackframework/cms/internal';

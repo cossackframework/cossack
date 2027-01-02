@@ -31,7 +31,8 @@ it('hydrates stable native popovers and preserves keyboard, geometry and cleanup
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component,preventDefault} from '@cossackframework/renderer';
+import { html, component, preventDefault } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Popover as BasePopover} from '@cossackframework/ui';
 class Popover extends BasePopover { constructor(){super();window.instance=this;} }
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#details'),initialPanel=container.querySelector('#details-content');

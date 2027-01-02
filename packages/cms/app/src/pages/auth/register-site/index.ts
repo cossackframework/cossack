@@ -1,7 +1,5 @@
-import { ActionValidationError, ClientVisibleError, Cossack, createForm, isClientVisibleError, Page, Server, server$, State } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { ActionValidationError, ClientVisibleError, Cossack, createForm, isClientVisibleError, Page, Server, server$, State, input, type InputOf, html, component } from '@cossackframework/core';
 import { Alert, Button, Field, Input, PasswordInput, Turnstile } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { networkSite } from '@cossackframework/cms/server/internal';
 import { authSessions, logout, type PublicUser } from '#app/auth';
 import { registerSite, siteRegistrationOpen } from '#app/cms/site-registration';

@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, ifDefined, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, ifDefined, type TemplateResult } from '@cossackframework/core';
 import { Alert, Badge, Icon, Tooltip } from '@cossackframework/ui';
 import { icon } from './icons';
 

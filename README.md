@@ -41,8 +41,7 @@ The CLI asks you to choose a runtime: Cloudflare Workers (the default) or Node.j
 Client code calls server methods directly, without `fetch()`:
 
 ```typescript
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page()
 export default class Counter extends Cossack {

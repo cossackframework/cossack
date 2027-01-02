@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { html, renderToString } from '@cossackframework/renderer';
+import { html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { bulkBar, countBadge, listFilters, listFooter, listTable, rowActions, tabFromQuery, toggleSelected } from '../src/blocks/index';
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

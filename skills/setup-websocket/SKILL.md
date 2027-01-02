@@ -21,8 +21,7 @@ This skill changes code and configuration in the project folder only. Do not dep
 ## 2. Set it on the page
 
 ```typescript
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'sse' }) // or 'websocket'
 export class LiveCounter extends Cossack {

@@ -1,5 +1,4 @@
-import { Client, ClientState, Cossack, Page, server$ } from '@cossackframework/core';
-import { html, repeat } from '@cossackframework/renderer';
+import { Client, ClientState, Cossack, Page, server$, html, repeat } from '@cossackframework/core';
 
 interface Product { id: string; name: string; category: string }
 

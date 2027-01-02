@@ -373,7 +373,7 @@ const EXAMPLE_PATHS = new Set([
   'src/pages/(public)/blog/hello-world.md',
   'src/pages/(public)/blog/index.ts',
   'src/pages/(public)/blog/layout.ts',
-  'src/pages/(public)/contact.ts',
+  'src/pages/(public)/contact/index.ts',
   'src/pages/(public)/index.ts',
   'src/pages/(public)/layout.ts',
 ]);
@@ -422,8 +422,7 @@ async function walk(dir, prefix = '') {
 }
 
 function minimalApp() {
-  return `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  return `import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export class App extends Cossack {
@@ -435,8 +434,7 @@ export class App extends Cossack {
 }
 
 function minimalPage() {
-  return `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  return `import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class HomePage extends Cossack {

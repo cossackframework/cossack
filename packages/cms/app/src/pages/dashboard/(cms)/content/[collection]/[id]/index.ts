@@ -1,7 +1,5 @@
-import { Cossack, Page, State, ClientState, Server, Client, On, OnWindow, PreventNavigation, type HeadValue, ClientVisibleError } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, ClientState, Server, Client, On, OnWindow, PreventNavigation, type HeadValue, ClientVisibleError, input, html, component, unsafeHTML, type TemplateResult } from '@cossackframework/core';
 import { Avatar, Button, Checkbox, Combobox, Icon, Input, Modal, NativeSelect, Textarea, CodeEditor, Tabs } from '@cossackframework/ui';
-import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import {
     applyTreeOp, blockId, CORE_BLOCKS, treeHash, treeOps, systemPrincipal, fieldVisibility, hasPermission, isCmsError, mediaKind, recordTitle, PERMISSIONS,
     type Block, type BlockCondition, type Check, type EmbeddedBlock, type MediaKind, type RecordShape, type RichTextDoc, type TreeOp, richTextPlain,

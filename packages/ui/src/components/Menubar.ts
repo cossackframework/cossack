@@ -1,5 +1,4 @@
-import { html, component, repeat } from '@cossackframework/renderer';
-import { Client, Cossack, Component } from '@cossackframework/core';
+import { Client, Cossack, Component, html, component, repeat } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, ControlEvent } from '../native-attributes';
 import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem, type MenuPanelProps } from '../internal/menu';
 import { Icon } from '../icons/Icon';

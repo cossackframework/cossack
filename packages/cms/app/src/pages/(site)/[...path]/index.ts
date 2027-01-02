@@ -1,7 +1,5 @@
-import { cookie, Client, ClientState, Cossack, Page, Server, State, defineServerMiddleware, setRequestLocale, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Client, ClientState, Cossack, Page, Server, State, defineServerMiddleware, setRequestLocale, type HeadValue, input, component, html } from '@cossackframework/core';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
-import { component, html } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS, type ArchiveView, type EntryView, type LanguageLink, type RecordShape, type ThemeData } from '@cossackframework/cms';
 import { isSameOriginPost, type Note } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';

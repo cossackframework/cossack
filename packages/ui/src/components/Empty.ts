@@ -1,6 +1,5 @@
 import type { GlobalAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & {
     /** Icon or illustration. */

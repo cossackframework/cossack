@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState, On, OnDocument, OnWindow } from '@cossackframework/core';
-import { html, component, unsafeHTML } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, On, OnDocument, OnWindow, html, component, unsafeHTML } from '@cossackframework/core';
 
 @Page({
     transport: 'http'

@@ -1,5 +1,4 @@
-import { Cossack, Page, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { Cossack, Page, HeadContext, HeadValue, html, type TemplateResult } from '@cossackframework/core';
 
 interface BlockCategory {
     title: string;

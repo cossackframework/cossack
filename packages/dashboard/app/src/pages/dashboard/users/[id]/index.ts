@@ -1,8 +1,6 @@
-import { ActionValidationError, ClientVisibleError, Cossack, Page, State, ClientState, Client, Server, createForm, type HeadValue } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { ActionValidationError, ClientVisibleError, Cossack, Page, State, ClientState, Client, Server, createForm, type HeadValue, input, type InputOf, html, component } from '@cossackframework/core';
 import { Alert, Card, CardBody, CardHeader, Field, Input, PasswordInput, Button, Checkbox, Form, Tabs } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component } from '@cossackframework/renderer';
 import { canAssignRoles, canManageUser, canManageAccess, guard, canGrantRoles } from '#app/services/rbac';
 import { getUser, updateUser, syncUserRoles, changeUserPassword, type UserDetail } from '#app/services/users';
 import { listRoles, type RoleDetail } from '#app/services/roles';

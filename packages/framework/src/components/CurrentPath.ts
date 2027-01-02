@@ -1,5 +1,4 @@
-import { ClientState, Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { ClientState, Component, Cossack, html } from '@cossackframework/core';
 
 @Component()
 export class CurrentPath extends Cossack {

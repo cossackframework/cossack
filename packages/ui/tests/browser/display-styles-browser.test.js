@@ -18,7 +18,8 @@ beforeAll(async () => {
 import './style.css';
 import * as UI from '@cossackframework/ui';
 import { DashboardShell, DashboardStat, linkButton, listTable, notice, rowActions } from '@cossackframework/ui/blocks';
-import { html, component as c, render } from '@cossackframework/renderer';
+import { html, component as c } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 const shell = { brand: { name: 'Acme' }, account: { name: 'Ada', email: 'ada@example.com' }, navigation: [], onCollapsedChange() {}, onLogout() {}, onThemeToggle() {} };
 window.show = (collapsed, page) => render(html\`\${c(DashboardShell, { ...shell, collapsed }, page ?? html\`<p>Page</p>\`)}\`, document.querySelector('#app'));
 window.showParts = () => render(html\`

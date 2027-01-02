@@ -1,4 +1,4 @@
-import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@cossackframework/core';
 import { Turnstile } from '@cossackframework/ui';
 import { type Block, type FormView, type InputView, type RenderedBlock, type ThemeHelpers } from '@cossackframework/cms';
 import { acceptList, FORM_FILE_LIMIT, FORM_FILE_MAX_MB } from '@cossackframework/cms/internal';

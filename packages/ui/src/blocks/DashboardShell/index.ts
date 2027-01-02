@@ -1,8 +1,7 @@
 /** The dashboard's frame: sidebar, account menu, theme toggle, command palette and taskbar.
 On a phone, a button in a header opens the sidebar over the page. `--dashboard-header-height` is the height of that header, 0 on wide screens.
 A page that sets `data-subnav` on its root gets no padding. */
-import { Client, ClientState, Component, Cossack, Image } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, Image, component, html, type TemplateResult } from '@cossackframework/core';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 import { SunIconLine } from '@cossackframework/solar-icons/sun';
 import { MoonIconLine } from '@cossackframework/solar-icons/moon';

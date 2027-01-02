@@ -1,4 +1,4 @@
-import { input, type InputOf } from '@cossackframework/core/input';
+import { input, type InputOf } from '@cossackframework/core';
 
 // 191 matches the `users.email` column. 1024 bytes is the limit of the password hasher.
 export const email = input.string({ required: true, email: true, maxLength: 191, message: () => __('Enter a valid email') });

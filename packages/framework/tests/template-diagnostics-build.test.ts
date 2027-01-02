@@ -14,6 +14,7 @@ async function project(page: string) {
   roots.push(root);
   await fs.mkdir(path.join(root, 'node_modules/@cossackframework'), { recursive: true });
   await fs.symlink(path.join(packages, 'cossack'), path.join(root, 'node_modules/cossack'), 'junction');
+  await fs.symlink(path.join(packages, 'core'), path.join(root, 'node_modules/@cossackframework/core'), 'junction');
   await fs.symlink(path.join(packages, 'renderer'), path.join(root, 'node_modules/@cossackframework/renderer'), 'junction');
   await fs.writeFile(path.join(root, 'package.json'), '{"name":"template-build","private":true,"type":"module"}');
   await fs.writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: {
@@ -31,7 +32,7 @@ const buildProject = (root: string, templateDiagnostics?: boolean) => build({
 });
 
 it('fails the build with the file, line and column of each template error', async () => {
-  const root = await project(`import { html } from '@cossackframework/renderer';
+  const root = await project(`import { html } from '@cossackframework/core';
 export const view = (label: string) => html\`
   <button type="sumbit" ?disabled=\${label}>Save</button>\`;
 `);
@@ -41,11 +42,11 @@ export const view = (label: string) => html\`
 }, 120_000);
 
 it('builds clean templates, and skips checks when disabled', async () => {
-  const clean = await project(`import { html } from '@cossackframework/renderer';
+  const clean = await project(`import { html } from '@cossackframework/core';
 export const view = (label: string) => html\`<button type="submit" title=\${label}>Save</button>\`;
 `);
   await expect(buildProject(clean)).resolves.toBeDefined();
-  const broken = await project(`import { html } from '@cossackframework/renderer';
+  const broken = await project(`import { html } from '@cossackframework/core';
 export const view = () => html\`<div />\`;
 `);
   await expect(buildProject(broken, false)).resolves.toBeDefined();
@@ -60,7 +61,7 @@ it('starts its worker without the options of an inline script', async () => {
 
 it('reports development diagnostics as files change, and when they clear', async () => {
   const { startDevelopmentTemplateChecks } = await import('../src/vite-template-diagnostics.ts');
-  const root = await project(`import { html } from '@cossackframework/renderer';
+  const root = await project(`import { html } from '@cossackframework/core';
 export const view = () => html\`<div colour="red"></div>\`;
 `);
   const reports: { file: string; codes: string[] }[] = [];
@@ -79,7 +80,7 @@ export const view = () => html\`<div colour="red"></div>\`;
     await report;
     expect(reports).toEqual([{ file: 'src/pages/index.ts', codes: ['src/pages/index.ts:2:37 COSSACK_TEMPLATE_UNKNOWN_ATTRIBUTE'] }]);
     report = next();
-    await fs.writeFile(path.join(root, 'src/pages/index.ts'), `import { html } from '@cossackframework/renderer';
+    await fs.writeFile(path.join(root, 'src/pages/index.ts'), `import { html } from '@cossackframework/core';
 export const view = () => html\`<div class="red"></div>\`;
 `);
     checks.changed([path.join(root, 'src/pages/index.ts')]);
@@ -92,7 +93,7 @@ export const view = () => html\`<div class="red"></div>\`;
 }, 120_000);
 
 it('fails the build on a component tag, and shows component()', async () => {
-  const root = await project(`import { html } from '@cossackframework/renderer';
+  const root = await project(`import { html } from '@cossackframework/core';
 import { Card } from './card';
 export const view = () => html\`<\${Card} padding="sm">Body</\${Card}>\`;
 `);
@@ -105,7 +106,7 @@ export class Card extends CossackElement<{ padding?: 'sm' | 'lg' }> {}
 }, 120_000);
 
 it('writes nothing after a template error', async () => {
-  const root = await project(`import { html } from '@cossackframework/renderer';
+  const root = await project(`import { html } from '@cossackframework/core';
 export const view = () => html\`<div colour="red" ?hidden=\${'x'}></div>\`;
 `);
   await fs.mkdir(path.join(root, 'dist'));
@@ -117,7 +118,7 @@ export const view = () => html\`<div colour="red" ?hidden=\${'x'}></div>\`;
 
 it('shares one check between the environments of a build, and starts a new one for the next build', async () => {
   const { buildTemplateCheck } = await import('../src/vite-template-diagnostics.ts');
-  const root = await project(`import { html } from '@cossackframework/renderer';
+  const root = await project(`import { html } from '@cossackframework/core';
 export const view = () => html\`<div colour="red"></div>\`;
 `);
   const client = buildTemplateCheck(root, 'client');

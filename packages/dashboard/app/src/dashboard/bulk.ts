@@ -1,4 +1,4 @@
-import type { TemplateResult } from '@cossackframework/renderer';
+import type { TemplateResult } from '@cossackframework/core';
 import * as blocks from '@cossackframework/ui/blocks';
 import type { BulkBarOptions } from '@cossackframework/ui/blocks';
 

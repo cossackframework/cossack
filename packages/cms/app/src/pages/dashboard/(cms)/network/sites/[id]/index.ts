@@ -1,8 +1,7 @@
 import { moveAccount } from '#app/services/tenants';
 import { networkAdminIds, siteMemberships } from '#app/cms/network-accounts';
-import { Client, Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
+import { Client, Cossack, Page, State, flash, flashed, type HeadValue, html, component, type TemplateResult } from '@cossackframework/core';
 import { Badge, Card, CardBody, CardHeader, NativeSelect, Button } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError } from '@cossackframework/cms';
 import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { type SiteStatus } from '@cossackframework/cms/server';

@@ -1,6 +1,4 @@
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
-import { Cossack, Client, Page, Server, State, OnEvent, HeadTag, HeadContext, HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Client, Page, Server, State, OnEvent, HeadTag, HeadContext, HeadValue, html, type TemplateResult, component, input } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 import { loggingMiddleware } from '@/middlewares/logging';
 

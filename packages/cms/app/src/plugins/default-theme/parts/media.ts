@@ -1,4 +1,4 @@
-import { html, ifDefined, type TemplateResult } from '@cossackframework/renderer';
+import { html, ifDefined, type TemplateResult } from '@cossackframework/core';
 import { placeholderStyle, wideSrcset, type MediaView } from '@cossackframework/cms';
 
 export function image(media: MediaView | null, className: string, sizes = '(min-width: 1024px) 1024px, 100vw', wide = false): TemplateResult | null {

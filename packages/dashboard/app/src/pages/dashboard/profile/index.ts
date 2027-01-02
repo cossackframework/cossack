@@ -1,8 +1,6 @@
-import { Cossack, Page, State, ClientState, Client, Server, createForm, getLocale, getSupportedLocales, setLocale, type HeadValue } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { Cossack, Page, State, ClientState, Client, Server, createForm, getLocale, getSupportedLocales, setLocale, type HeadValue, input, type InputOf, html, component } from '@cossackframework/core';
 import { Card, CardBody, CardHeader, Field, Input, Button, Avatar, Form, NativeSelect } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component } from '@cossackframework/renderer';
 import { avatarUploads, deleteOwnAccount, updateUserProfile, uploadAvatar } from '#app/auth';
 import { avatarField } from '#app/dashboard/avatar-field';
 

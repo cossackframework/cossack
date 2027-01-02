@@ -1,5 +1,4 @@
-import { Cossack, Page, server$ } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, server$, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class ProtectedDetailsPage extends Cossack {

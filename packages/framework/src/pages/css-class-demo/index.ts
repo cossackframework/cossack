@@ -1,5 +1,4 @@
-import { Cossack, Page } from '@cossackframework/core';
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { Cossack, Page, html, type TemplateResult } from '@cossackframework/core';
 
 @Page()
 export class CSSClassDemo extends Cossack {

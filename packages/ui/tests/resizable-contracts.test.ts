@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString, ifDefined } from '@cossackframework/renderer';
+import { component, html, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Resizable, type ResizableProps } from '../src/components/Resizable';
 const props: ResizableProps = {id:'split',label:'Navigation',primary:'First',secondary:'Second'};
 it('renders explicit panels and a named, linked adjustable separator during SSR',()=>{

@@ -1,5 +1,4 @@
-import { Cossack, Component, State, Server } from "@cossackframework/core";
-import { html } from "@cossackframework/renderer";
+import { Cossack, Component, State, Server, html } from "@cossackframework/core";
 
 @Component({
     transport: 'http'

@@ -65,8 +65,7 @@ export const requirements = { variables: { ${CLASSIFICATION}: { type: 'string', 
 export default ({ env }: { env: EnvFunction }) => ({ token: env('${CLASSIFICATION}'), source: '${SOURCE}' });
 `);
     await write(path.join(projectDir, 'src/pages/config-hydration-acceptance/index.ts'), `
-import { Cossack, Page, State, Server } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, State, Server, html } from '@cossackframework/core';
 import { config, requireConfigVariable } from '@cossackframework/framework/config';
 @Page({ transport: 'http' })
 export default class ConfigHydrationAcceptance extends Cossack {

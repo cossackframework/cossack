@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Popover } from '../src/components/Popover';
 
 it('renders deterministic native target IDs and separates trigger and content attributes', () => {

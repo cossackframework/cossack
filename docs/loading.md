@@ -17,8 +17,7 @@ Put a `loading.ts` file in a route directory. The browser shows the nearest one 
 
 ```typescript
 // src/pages/dashboard/loading.ts
-import { Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, html } from '@cossackframework/core';
 
 export default class DashboardSkeleton extends Cossack {
   render() {

@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Avatar, DropdownMenu, Icon, Popover } from '@cossackframework/ui';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 import type { SeoView } from './seo-head';

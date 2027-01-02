@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Alert } from '../src/components/Alert';
 import { Progress } from '../src/components/Progress';
 import { Spinner } from '../src/components/Spinner';

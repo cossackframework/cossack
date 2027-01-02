@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, render } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { SettingsPanel, type SettingsValues } from '../src/blocks/SettingsPanel/index';
 
 const sections = [{ id: 'account', title: 'Account', rows: [

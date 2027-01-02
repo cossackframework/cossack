@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Alert } from '../../components/Alert.js';
 
 export interface PageHeaderOptions {

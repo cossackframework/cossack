@@ -1,6 +1,6 @@
 /** Parts of a list page: table, filters, footer, row actions and bulk actions.
 The filters are a GET form, so the address keeps them. */
-import { component, html, ifDefined, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, ifDefined, type TemplateResult } from '@cossackframework/core';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 import { MagnifierIconLine } from '@cossackframework/solar-icons/magnifier';
 import { Badge } from '../../components/Badge.js';

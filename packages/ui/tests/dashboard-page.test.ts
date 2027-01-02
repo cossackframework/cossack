@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { html, renderToString } from '@cossackframework/renderer';
+import { html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { linkButton, notice, pageHeader } from '../src/blocks/DashboardPage/index';
 
 it('renders a screen heading with its description and actions', () => {

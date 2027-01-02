@@ -19,6 +19,8 @@ import { NAVIGATION_CONTENT_TYPE, NAVIGATION_HEADER, type NavigationPage } from 
 import {
     Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware,
     type PublicUserProjection,
+    escapeHtml,
+    html,
 } from '@cossackframework/core';
 import { BOUNDARY_CONTEXT_KEY } from '@cossackframework/core/internal';
 import { bindOwnDurableObjects } from './own-durable-objects.js';
@@ -161,7 +163,7 @@ import { SSR_MANIFEST_ASSET_PATH } from './runtime-constants.js';
 import { computeRouteIds, filePathToRoutePath, filePathToHttpRoute, getModulePreloads, compareHttpRoutes, resolvePageRouteFiles, resolveLayoutPaths, resolveNearestSpecialPage, createNotFoundResolver, classifyRoute, APP_ROUTE_ID, type RouterContext } from './route-ids.js';
 import { documentHeaders } from './document-headers.js';
 import { notFoundDocument } from './not-found-document.js';
-import { CossackElement, escapeHtml, html } from '@cossackframework/renderer';
+import { CossackElement } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 import {
   handleSseEndpoint,

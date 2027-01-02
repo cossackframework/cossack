@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { EditorBlock } from './editor';
 
 /** Tailwind finds only complete class names in the source. */

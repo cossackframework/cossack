@@ -4,8 +4,10 @@ import {
   Cossack,
   Page,
   Shared,
+  bind,
+  component,
+  html,
 } from '@cossackframework/core';
-import { bind, component, html } from '@cossackframework/renderer';
 import {
   Button,
   Input,

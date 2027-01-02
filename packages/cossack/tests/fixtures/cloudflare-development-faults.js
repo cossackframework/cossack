@@ -17,15 +17,16 @@ export async function verifyCloudflareDevelopmentFaults(root, { allowedPaths = [
       throw new Error('${PRIVATE} /private/customer/storage.ts',{cause:new Error('private nested cause')});
     }});
   `);
-  const ssrFile = path.join(root, 'src/pages/fault-ssr.ts');
+  const ssrFile = path.join(root, 'src/pages/fault-ssr/index.ts');
+  await fs.mkdir(path.dirname(ssrFile), { recursive: true });
   const page = body => `import {Cossack,Page,Server} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({transport:'http'}) export default class FaultPage extends Cossack {
       @Server() private fail(){throw new Error('${PRIVATE} /private/customer/storage.ts');}
       render(){${body}}
     }`;
   await fs.writeFile(ssrFile, page("if(this.isServer)this.fail();return html`<p>unreachable</p>`;"));
-  await fs.writeFile(path.join(root, 'src/pages/layout.ts'), "import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
+  await fs.writeFile(path.join(root, 'src/pages/layout.ts'), "import { Cossack, Page, html } from '@cossackframework/core';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
   await fs.rm(path.join(root, 'src/pages/error.ts'), { force: true });
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
     import {createServer} from 'vite';

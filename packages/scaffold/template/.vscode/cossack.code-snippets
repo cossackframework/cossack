@@ -3,8 +3,7 @@
     "prefix": "cpage",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Page } from '@cossackframework/core';",
-      "import { html } from '@cossackframework/renderer';",
+      "import { Cossack, Page, html } from '@cossackframework/core';",
       "",
       "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
@@ -27,8 +26,7 @@
     "prefix": "cpagelayout",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Page } from '@cossackframework/core';",
-      "import { component, html } from '@cossackframework/renderer';",
+      "import { Cossack, Page, component, html } from '@cossackframework/core';",
       "import { Layout } from '@/components/Layout';",
       "",
       "@Page({ transport: '${1|http,sse,websocket|}' })",
@@ -52,8 +50,7 @@
     "prefix": "clayout",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Page } from '@cossackframework/core';",
-      "import { html } from '@cossackframework/renderer';",
+      "import { Cossack, Page, html } from '@cossackframework/core';",
       "",
       "@Page({ transport: 'http' })",
       "export default class ${1:Section}Layout extends Cossack {",
@@ -74,8 +71,7 @@
     "prefix": "ccomponent",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Component } from '@cossackframework/core';",
-      "import { html } from '@cossackframework/renderer';",
+      "import { Cossack, Component, html } from '@cossackframework/core';",
       "",
       "interface ${1:ComponentName}Props {",
       "  ${2:propName}?: ${3:any};",
@@ -299,8 +295,7 @@
     "prefix": "cpagedynamic",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Page, server$, HeadContext, HeadValue } from '@cossackframework/core';",
-      "import { html } from '@cossackframework/renderer';",
+      "import { Cossack, Page, server$, HeadContext, HeadValue, html } from '@cossackframework/core';",
       "",
       "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",

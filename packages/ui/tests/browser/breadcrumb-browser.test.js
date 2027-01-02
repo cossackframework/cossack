@@ -32,7 +32,8 @@ it('preserves native breadcrumb links, names and keyed focus through hydration a
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Breadcrumb} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#trail'),initialItems=${JSON.stringify(initial)};
 let props={};window.veto=false;

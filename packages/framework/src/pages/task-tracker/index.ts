@@ -1,4 +1,3 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import {
     Cossack,
     Page,
@@ -8,6 +7,9 @@ import {
     ClientState,
     HeadContext,
     HeadValue,
+    component,
+    html,
+    type TemplateResult,
 } from '@cossackframework/core';
 import { Button, Input, Label, Typography } from '@cossackframework/ui';
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { Tabs, type TabsProps } from '../src/components/Tabs';
 import { Combobox, type ComboboxProps } from '../src/components/Combobox';
 import { DatePicker, type DatePickerProps } from '../src/components/DatePicker';

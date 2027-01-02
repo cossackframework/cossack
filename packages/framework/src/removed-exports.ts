@@ -5,8 +5,14 @@ const EXAMPLE = 'Assign a new value to change it: this.cart = { ...this.cart, li
 const JOB_STORE = 'createD1JobStore(db) is now createSqlJobStore(db).';
 const NOTIFICATION_STORE = 'createD1NotificationStore(db) is now createSqlNotificationStore(db).';
 
+const TEMPLATE_NAMES = 'bind cache component createContext css escapeHtml guard html ifDefined isTemplateResult join key live nothing preventDefault repeat svg unsafeCSS unsafeHTML ' +
+  'BindResult CacheResult Context CSSResult CSSResultGroup GuardResult IfDefinedResult KeyResult LiveResult PreventDefaultResult ReactiveController ReactiveControllerHost RefCallback RepeatResult ' +
+  'SVGTemplateResult TemplateResult UnsafeHTMLResult';
+const fromCore = (names: string) => Object.fromEntries(names.split(' ').map(name => [name, coreImport(name)]));
+const coreImport = (name: string) => `Import ${name} from '@cossackframework/core'.`;
+
 /** Exports that older code can still import, and what to write now. */
-const REMOVED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const REMOVED_EXPORTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   '@cossackframework/core': {
     Store: `@Store() is now @State(). ${EXAMPLE}`,
     ClientStore: `@ClientStore() is now @ClientState(). ${EXAMPLE}`,
@@ -14,9 +20,22 @@ const REMOVED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     Ref: '@Ref() is now a field with createRef(): inputRef = createRef<HTMLInputElement>().',
   },
   '@cossackframework/core/input': {
+    ...fromCore('input validate isActionValidationError parseFormData ActionValidationError ArgsSchema FieldErrors InputOf InputParseOptions InputSchema NumberRules RawInputOf RefineOptions RuleMessage Schema StandardSchemaV1 TextRules ValidationResult'),
+    validateSync: 'validateSync() is removed. Use await validate(schema, value) from @cossackframework/core.',
+    isSchema: 'isSchema() is removed. Use validate(schema, value) from @cossackframework/core.',
+    isArgsSchema: 'isArgsSchema() is removed. Use validate(schema, value) from @cossackframework/core.',
+    fieldErrorsOf: 'fieldErrorsOf(error) is removed. Use isActionValidationError(error) from @cossackframework/core, then error.fieldErrors.',
     parseInput: 'parseInput() is now validate(), which does not throw: const { valid, data, errors } = await validate(schema, value).',
   },
+  '@cossackframework/core/url-state': {
+    ...fromCore('defineUrlState url ExactUrlStatePatch InferUrlState UrlCodec UrlScalar UrlStateDefinition UrlStateError UrlStateIssue UrlStateIssueCode UrlStatePatch UrlStateValues UrlValue'),
+    UrlStateRead: "UrlStateRead is removed. Write ReturnType<typeof filters.read>, with your own definition.",
+    UrlCodecValue: 'UrlCodecValue is removed. Use InferUrlState<typeof definition>.',
+  },
+  '@cossackframework/core/routes': fromCore('createRouteBuilder RouteBuilder RouteParameter RouteParameters RouteUrlError'),
+  '@cossackframework/renderer/server': fromCore(TEMPLATE_NAMES),
   '@cossackframework/renderer': {
+    ...fromCore(TEMPLATE_NAMES),
     when: "when() is now a ternary: ${open ? html`<p>Open</p>` : ''}.",
     choose: "choose() is now a ternary for each case: ${status === 'busy' ? html`<b>Busy</b>` : html`<i>Idle</i>`}.",
     map: 'map() is now the .map() of the array: ${rows.map(row => html`<li>${row.name}</li>`)}. For another iterable, write [...rows].map().',
@@ -63,8 +82,12 @@ const REMOVED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     inspectProviderCapabilities: 'inspectProviderCapabilities() is now orm.inspectCapabilities().',
   },
 };
-const MENTION = new RegExp(Object.entries(REMOVED).map(([source, names]) =>
+const MENTION = new RegExp(Object.entries(REMOVED_EXPORTS).map(([source, names]) =>
   `\\{[^{}]*\\b(?:${Object.keys(names).join('|')})\\b[^{}]*\\}\\s*from\\s*['"]${source}['"]`).join('|'));
+
+/** True for a name that only has another path now. */
+export const importsFromCore = (source: string, name: string): boolean =>
+  Object.hasOwn(REMOVED_EXPORTS, source) && Object.hasOwn(REMOVED_EXPORTS[source]!, name) && REMOVED_EXPORTS[source]![name] === coreImport(name);
 
 export interface RemovedImport {
   message: string;
@@ -75,7 +98,7 @@ export function findRemovedImports(code: string): RemovedImport[] {
   if (!MENTION.test(code)) return [];
   const { program } = parseSync('module.ts', code, { lang: 'ts' }) as unknown as { program: { body: any[] } };
   return program.body.flatMap(statement => {
-    const names = Object.hasOwn(REMOVED, statement.source?.value) ? REMOVED[statement.source.value] : undefined;
+    const names = Object.hasOwn(REMOVED_EXPORTS, statement.source?.value) ? REMOVED_EXPORTS[statement.source.value] : undefined;
     if (!names) return [];
     return (statement.specifiers ?? []).flatMap((specifier: any) => {
       const name = (specifier.imported ?? (specifier.type === 'ExportSpecifier' ? specifier.local : undefined));

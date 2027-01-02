@@ -182,8 +182,7 @@ context.commands.add('report', async () => {
 Exports components. It also runs in the browser, so do not put server code or secrets in it.
 
 ```ts
-import { Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Component, Cossack, html } from '@cossackframework/core';
 
 @Component()
 export class SupportWidget extends Cossack {
@@ -222,8 +221,7 @@ Pages, layouts and API routes, as in `src/pages`. They answer only while the plu
 A page reads the plugin's data through `plugins.for(name)`:
 
 ```ts
-import { Cossack, Page, server$ } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, server$, html } from '@cossackframework/core';
 import { pageHeader } from '@cossackframework/ui/blocks';
 
 @Page({ transport: 'http' })

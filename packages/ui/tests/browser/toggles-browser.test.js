@@ -31,7 +31,8 @@ it('preserves toggle state, native events, grouped focus and indicator geometry'
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Toggle,ToggleGroup as BaseGroup} from '@cossackframework/ui';
 class ToggleGroup extends BaseGroup {render(){window.groups??={};window.groups[this.props.id]=this;return super.render();}}
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#toggle'),initialGroup=container.querySelector('#single');

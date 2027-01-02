@@ -17,6 +17,7 @@ import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, missingS3Packages, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
+import { LAST_RELEASE_WITH_SECOND_PATHS, planPaths } from '../path-migration.js';
 import { currentScript } from '../removed-names.js';
 import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
@@ -112,11 +113,22 @@ async function upgradeCommandInner(args, ctx) {
   const installedRelease = declaredRelease(projectPkg);
   const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) <= 0
     ? await planSourceMigration(root, wrangler?.writes) : { writes: new Map(), notes: [] };
+  sources.deletes = [];
   if (installedRelease && compareVersions(installedRelease, LAST_RELEASE_WITH_COMPONENT_TAGS) <= 0) {
     const tags = await planComponentTags(root, new Map([...wrangler?.writes ?? [], ...sources.writes]));
     for (const [file, text] of tags.writes) sources.writes.set(file, text);
     sources.notes.push(...tags.notes);
   }
+  if (installedRelease && compareVersions(installedRelease, LAST_RELEASE_WITH_SECOND_PATHS) <= 0) {
+    const installed = new Set(Object.keys((await readPluginState(root).catch(() => ({ plugins: {} }))).plugins));
+    const paths = await planPaths(root, new Map([...wrangler?.writes ?? [], ...sources.writes]), installed);
+    for (const file of paths.deletes) sources.writes.delete(file);
+    for (const [file, text] of paths.writes) sources.writes.set(file, text);
+    sources.deletes.push(...paths.deletes);
+    sources.notes.push(...paths.notes);
+  }
+  const moved = new Set(sources.deletes.map(file => file.replace(/\.ts$/, '/index.ts')));
+  const deleted = [...wrangler?.deletes ?? [], ...sources.deletes];
   const scripts = renamedScripts(projectPkg.scripts);
   const workflowNotes = (await outdatedWorkflows(root)).map(file => `${file} runs cossack commands with removed names. Each command prints the name to write.`);
   const edited = [...new Set([...wrangler?.writes.keys() ?? [], ...sources.writes.keys()])];
@@ -186,7 +198,7 @@ async function upgradeCommandInner(args, ctx) {
       root, tag, templateVersion: target.version, adapter: record?.runtime ?? null,
       hasRecipe: !!record, dependencies, scripts, pnpmBuildSettings: migration,
       files: { writes: [...(workspace ? [{ path: 'pnpm-workspace.yaml', merged: true }] : []), ...edited.map(file => ({ path: file }))],
-        deletes: wrangler?.deletes ?? [] },
+        deletes: deleted },
       ejected: ejectedPreview.map(({ text: _text, ...entry }) => entry),
       recipe: { moves: recordMoves, path: 'package.json' },
       install: { packageManager, required: dependencyChanges }, nextActions,
@@ -214,6 +226,7 @@ async function upgradeCommandInner(args, ctx) {
       for (const note of wrangler.notes) ctx.out.warn(note);
     }
     if (sources.writes.size) ctx.out.line(`Source code: ${sources.writes.size} ${sources.writes.size === 1 ? 'file' : 'files'} in src get the forms of this release. Review them with git diff.`);
+    if (sources.deletes.length) ctx.out.line(`Pages: ${sources.deletes.length} ${sources.deletes.length === 1 ? 'page moves' : 'pages move'} into a folder of their own, such as about.ts to about/index.ts.`);
     for (const note of sources.notes) ctx.out.warn(note);
     for (const { name, to } of scripts) ctx.out.line(`Script ${name} in package.json is now: ${to}`);
     for (const note of workflowNotes) ctx.out.warn(note);
@@ -225,7 +238,7 @@ async function upgradeCommandInner(args, ctx) {
       if (migration.workspaceChanged || workspace) ctx.out.file('planned', path.join(root, 'pnpm-workspace.yaml'));
       if (recordMoves && stored) ctx.out.file('planned-delete', path.join(root, '.cossack/scaffold.json'));
       for (const file of edited) ctx.out.file('planned', path.join(root, file));
-      for (const file of wrangler?.deletes ?? []) ctx.out.file('planned-delete', path.join(root, file));
+      for (const file of deleted) ctx.out.file('planned-delete', path.join(root, file));
       return ctx.out.data({ status: 'dry-run', plan });
     }
 
@@ -241,8 +254,8 @@ async function upgradeCommandInner(args, ctx) {
       if (wrangler) await applyWranglerMigration(root, wrangler);
       await applySourceMigration(root, sources);
       applied.files.push(...edited);
-      for (const file of edited) ctx.out.file(['cloudflare.config.ts', 'src/env.d.ts'].includes(file) ? 'created' : 'overwritten', path.join(root, file));
-      for (const file of wrangler?.deletes ?? []) ctx.out.file('deleted', path.join(root, file));
+      for (const file of edited) ctx.out.file(['cloudflare.config.ts', 'src/env.d.ts'].includes(file) || moved.has(file) ? 'created' : 'overwritten', path.join(root, file));
+      for (const file of deleted) ctx.out.file('deleted', path.join(root, file));
       if (dependencyChanges) {
         const next = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
         if (merged) Object.assign(next, merged.next);

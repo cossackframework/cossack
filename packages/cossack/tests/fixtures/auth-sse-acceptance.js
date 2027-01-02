@@ -8,8 +8,7 @@ export async function writeAuthSseAcceptance(root) {
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/config/realtime.ts'), `export default ({ env }: { env: (key: string) => string }) => ({ enabled: !!env('APP_SECRET') });`);
   await fs.writeFile(path.join(root, 'src/pages/live-session/layout.ts'), `
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import type { MiddlewareHandler } from 'hono';
 import { config } from '@cossackframework/framework/config';
 const authorize: MiddlewareHandler = async (c, next) => {
@@ -22,8 +21,7 @@ export default class LiveSessionLayout extends Cossack {
 }
 `);
   await fs.writeFile(path.join(root, 'src/pages/live-session/index.ts'), `
-import { Cossack, Page, Server, State, input } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, input, html } from '@cossackframework/core';
 @Page({ transport: 'sse', scope: c => 'team:' + c.get('user')?.meta?.team })
 export default class LiveSession extends Cossack {
   @State() value = 'initial';

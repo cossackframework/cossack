@@ -1,8 +1,7 @@
 // @vitest-environment node
 import 'reflect-metadata';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { renderSsgPage } from '../src/ssg-renderer';
 const fixture = vi.hoisted(() => ({ failure: 'PRIVATE_MANIFEST_PARSE_SENTINEL' }));
 vi.mock('fs', async importOriginal => ({ ...await importOriginal<typeof import('fs')>(), readFileSync: () => { throw new Error(fixture.failure); } }));

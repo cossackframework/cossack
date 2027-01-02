@@ -15,8 +15,7 @@ Pages, layouts and child components all read these properties. Do not pass them 
 | `this.boundary` | Yes | Yes | On a `404` or `error` page, the status and the request ID ([Error Handling](./errors-handling.md#what-the-page-is-told)) |
 
 ```typescript
-import { Cossack, Component } from "@cossackframework/core";
-import { html } from "@cossackframework/renderer";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 @Component()
 export class UserGreeting extends Cossack {
@@ -67,7 +66,7 @@ createApp({ AppComponent: App, publicUser: (user) => ({ name: user.name }) });
 Use `createContext` to give your own value to all descendants:
 
 ```typescript
-import { createContext } from "@cossackframework/renderer";
+import { createContext } from "@cossackframework/core";
 
 const ThemeContext = createContext<{ mode: 'light' | 'dark' }>({ mode: 'light' }); // the default value
 

@@ -8,7 +8,7 @@ description: "Read and change typed query values in the URL."
 `defineUrlState` declares query values, such as search, filters, sorting, and page numbers. The server and the browser read them the same way.
 
 ```ts
-import { defineUrlState, url, type InferUrlState } from '@cossackframework/core/url-state';
+import { defineUrlState, url, type InferUrlState } from '@cossackframework/core';
 
 export const filters = defineUrlState({
     search: url.string(),
@@ -26,15 +26,12 @@ filters.url('/list?utm=mail#rows', { search: '雪 & books', page: 2 });
 // /list?utm=mail&page=2&search=%E9%9B%AA+%26+books#rows
 ```
 
-`@cossackframework/core` exports the same helpers.
-
 ## Use it in a component
 
 `this.urlState(definition)` reads the values, and `this.updateUrlState(definition, patch, options)` changes them and navigates. Do not read them in the constructor.
 
 ```ts
-import { Cossack, Page, Client, server$, defineUrlState, url } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Client, server$, defineUrlState, url, html } from '@cossackframework/core';
 
 const filters = defineUrlState({
     search: url.string(),

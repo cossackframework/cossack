@@ -2,8 +2,7 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 const { registry, layout } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, unknown>, layouts: {} as Record<string, unknown>, loadings: {} },

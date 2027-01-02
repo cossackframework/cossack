@@ -1,8 +1,7 @@
 // @vitest-environment node
 import 'reflect-metadata';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, html } from '@cossackframework/core';
 import { computeRouteIds } from '../src/route-ids';
 import type { ServerFailure } from '../src/router';
 

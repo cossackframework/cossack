@@ -31,7 +31,8 @@ it('preserves splitter geometry, keyboard and pointer ownership through hydratio
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Resizable} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=[...container.querySelectorAll('#split,#split-primary,#split-handle,#split-secondary')];let props={};window.actions=0;window.proposals=[];window.controlledProposals=[];window.targets=[];
 window.blurs=new Set();const add=window.addEventListener.bind(window),remove=window.removeEventListener.bind(window);

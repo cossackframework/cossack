@@ -1,8 +1,7 @@
 // @vitest-environment node
 import 'reflect-metadata';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 const { registry, factories, policy } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {}, loadings: {} },
   factories: { fail: false }, policy: { fail: false, delay: false },

@@ -1,7 +1,5 @@
-import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, Server, Client, type HeadValue, input, html, component } from '@cossackframework/core';
 import { AlertDialog } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
 import { listFilters, listFooter, listTable, rowActions } from '#app/dashboard/list-table';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';

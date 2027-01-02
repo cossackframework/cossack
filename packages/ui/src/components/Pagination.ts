@@ -1,5 +1,4 @@
-import { html, component, repeat, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
-import { Cossack, Component, Client } from '@cossackframework/core';
+import { Cossack, Component, Client, html, component, repeat, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, AnchorAttributes, ControlEvent } from '../native-attributes';
 import { ControlledValue } from '../native-attributes';
 import { Icon } from '../icons/Icon';

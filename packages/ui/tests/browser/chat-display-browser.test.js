@@ -37,7 +37,8 @@ it('composes native chat display controls with readable metadata, RTL and retain
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Bubble,Message,Marker,Attachment,Avatar} from '@cossackframework/ui';
 const template=${templateSource};
 const container=document.querySelector('#app'),initial=[...container.querySelectorAll('#standalone,#marker,#message,#draft')];let props={};

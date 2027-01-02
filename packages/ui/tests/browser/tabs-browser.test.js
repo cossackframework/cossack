@@ -31,7 +31,8 @@ it('preserves tab selection, focus, identity and responsive indicators', async (
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Tabs} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#one [role=tab]'),initialPanel=container.querySelector('#one [role=tabpanel]');
 let props={value:'first weird/#'},other={};window.events=[];window.accept=false;window.veto=false;

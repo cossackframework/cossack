@@ -1,6 +1,4 @@
-import type { FormState } from '@cossackframework/core';
-import type { InputSchema } from '@cossackframework/core/input';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type FormState, type InputSchema, type TemplateResult } from '@cossackframework/core';
 import { Checkbox, Combobox, Field, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import type { ResourceFieldView } from '../services/resources';
 

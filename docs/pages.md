@@ -8,8 +8,7 @@ description: "Create a page with the @Page decorator and set its transport, scop
 A page is a class with the `@Page` decorator. It is the default export of a file in `src/pages`, and the [file path](./routing.md) is its URL.
 
 ```typescript
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page()
 export default class MyPage extends Cossack {

@@ -1,5 +1,4 @@
-import { Cossack, Page, State } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, State, html, component } from '@cossackframework/core';
 
 @Page({
   ssg: {

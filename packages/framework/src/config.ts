@@ -3,7 +3,7 @@ export { ConfigRequirementError } from './config-requirements.js';
 export type { ConfigRequirements, VariableRequirement, BindingRequirement } from './config-requirements.js';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { InputOf, Schema } from '@cossackframework/core/input';
+import type { InputOf, Schema } from '@cossackframework/core';
 
 export type EnvFunction = (key: string, defaultValue?: string) => string;
 

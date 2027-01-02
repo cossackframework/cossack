@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState, State, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, component, bind, type TemplateResult } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, State, HeadContext, HeadValue, html, component, bind, type TemplateResult } from '@cossackframework/core';
 import { DashboardStat, type StatItem } from '@cossackframework/ui/blocks';
 import { Widget2Icon } from '@cossackframework/solar-icons/widget-2';
 import { ChartIcon } from '@cossackframework/solar-icons/chart';

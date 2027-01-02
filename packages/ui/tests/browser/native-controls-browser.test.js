@@ -24,7 +24,8 @@ it('keeps native labels, keyboard state, validation, form data and event targets
     await fs.writeFile(path.join(root,'main.js'), `
 import './style.css';
 import {Button,Input,Label,Checkbox,Switch,Form,RadioGroup,Slider,InputGroup,PasswordInput} from '@cossackframework/ui';
-import {html,component,render,live,nothing,preventDefault} from '@cossackframework/renderer';
+import { html, component, live, nothing, preventDefault } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 let email='',accepted=false,enabled=false,disabled=false,fieldsetDisabled=false,disableMode='attribute',submitted=0,plan='free',level=1500,limit=2000,groupDisabled=false;
 let planItems=[{value:'free',label:'Free plan'},{value:'pro',label:'Pro plan'},{value:'team',label:'Team plan',disabled:true}];
 window.events=[];window.choiceEvents=[];window.groupEvents=[];

@@ -1,6 +1,5 @@
-import { Cossack, Page, server$ } from '@cossackframework/core';
+import { Cossack, Page, server$, html, component } from '@cossackframework/core';
 import { Card, CardBody } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { signInBrand } from '#app/brand';
 
 @Page({ transport: 'http' })

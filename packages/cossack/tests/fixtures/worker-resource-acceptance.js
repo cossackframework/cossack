@@ -26,7 +26,7 @@ export async function writeWorkerResourceAcceptance(root) {
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/${transport}/index.ts`, `
       import { Client, ClientState, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
-      import { html } from '@cossackframework/renderer';
+      import { html } from '@cossackframework/core';
       import { readResource } from '../../../private-resource';
       class ResourceBase extends Cossack {
         @State() inherited = 7;

@@ -13,8 +13,7 @@ Cossack renders your own 404 and error pages from files in `src/pages`.
 | `src/pages/error/index.ts` | The server fails to render a page (500), middleware or a guard denies a page with 401 or 403, or a page throws an `HTTPException` with another status |
 
 ```typescript
-import { Cossack, Page, type HeadValue } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, type HeadValue, html } from '@cossackframework/core';
 
 @Page()
 export default class NotFoundPage extends Cossack {

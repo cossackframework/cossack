@@ -3,8 +3,7 @@
 One schema works in `@Server({ input })`, `createForm()`, `getFormData()`, `defineApi()`, `defineConfig()`, jobs, notifications and workflows. Use `input`, or another Standard Schema library such as Zod.
 
 ```typescript
-import { Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { Server, input, type InputOf } from '@cossackframework/core';
 
 const saveInput = input.object({
     title: input.string({ required: true, maxLength: 200, message: 'Enter a title.' }),

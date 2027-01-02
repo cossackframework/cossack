@@ -20,7 +20,7 @@ describe('generated application formatting', () => {
   }, 120_000);
 
   it('formats html templates, writes component() on several lines, and stays idempotent', async () => {
-    const source = `import { component, html } from '@cossackframework/renderer';
+    const source = `import { component, html } from '@cossackframework/core';
 import { Button, Card } from '@cossackframework/ui';
 export const view = (title: string, save: () => void) => html\`
   <main>

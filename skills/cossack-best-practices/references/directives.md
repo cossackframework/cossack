@@ -18,7 +18,7 @@ Import them from `@cossackframework/renderer`. They work in SSR and in the brows
 ```typescript
 import {
     html, repeat, join, ifDefined, bind, preventDefault, guard, cache, key,
-} from '@cossackframework/renderer';
+} from '@cossackframework/core';
 
 html`<ul>${repeat(items, item => item.id, item => html`<li>${item.name}</li>`)}</ul>`;
 html`${join(names, name => name, ', ')}`;

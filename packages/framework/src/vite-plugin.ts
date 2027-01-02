@@ -654,7 +654,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         return {
           code: `
             import { Cossack } from '@cossackframework/core';
-            import { html, unsafeHTML } from '@cossackframework/renderer';
+            import { html, unsafeHTML } from '@cossackframework/core';
 
             const markdownContent = ${JSON.stringify(renderedMarkdown)};
 

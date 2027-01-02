@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Breadcrumb } from '../src/components/Breadcrumb';
 
 it('renders readonly hierarchy with native attributes and a current-page link', () => {

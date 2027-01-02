@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { html } from '@cossackframework/renderer';
+import { html } from '@cossackframework/core';
 import type { BlockContext, RenderedBlock, SiteTheme } from '@cossackframework/cms';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));

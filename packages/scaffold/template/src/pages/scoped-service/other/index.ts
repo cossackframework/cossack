@@ -1,5 +1,4 @@
-import { Component, Cossack, Inject, Page } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, Inject, Page, component, html } from '@cossackframework/core';
 import { ScopedCounterService } from '../../../services/scoped-counter';
 
 @Component({ transport: 'http' })

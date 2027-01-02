@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, ClientVisibleError, Page, Server, State, input, type UploadStream } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
-import { proxyHttpMethods } from '../../core/src/shared/method-proxy';
+import { Cossack, ClientVisibleError, Page, Server, State, input, type UploadStream, html } from '@cossackframework/core';
+import { proxyHttpMethods } from '@cossackframework/core/internal';
 import { computeRouteIds } from '../src/route-ids';
 
 const { registry, seen } = vi.hoisted(() => ({

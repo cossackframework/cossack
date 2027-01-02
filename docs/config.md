@@ -124,7 +124,7 @@ If a value is missing or has the wrong type, every request fails with a general 
 ```ts
 // src/config/search.ts
 import { defineConfig } from '@cossackframework/framework/config';
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 
 export default defineConfig(input.object({
     url: input.string({ url: true }),

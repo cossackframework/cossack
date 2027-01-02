@@ -18,7 +18,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, 'package.json'), '{"name":"app"}');
   fs.mkdirSync(path.join(root, 'src/pages/about'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src/pages/about/index.ts'), '@Page() export default class About extends Cossack {}');
-  fs.writeFileSync(path.join(root, 'src/pages/_layout.ts'), '@Page() export default class Layout extends Cossack {}');
+  fs.writeFileSync(path.join(root, 'src/pages/index.ts'), '@Page() export default class Home extends Cossack {}');
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -33,7 +33,7 @@ describe('route discovery', () => {
     expect(buildRouteModel).not.toHaveBeenCalled();
   });
 
-  it('reads page and layout sources asynchronously', async () => {
+  it('reads page sources asynchronously', async () => {
     const readFileSync = vi.spyOn(fs, 'readFileSync');
     await buildEffectiveRouteModel(root);
     const sources = readFileSync.mock.calls.map(([file]) => String(file)).filter(file => file.includes(`${path.sep}src${path.sep}pages${path.sep}`));

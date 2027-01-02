@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, html, component } from '@cossackframework/core';
 import { BLOCK_CATEGORIES, type BlockCategory } from '@cossackframework/cms/internal';
 import { Icon, Popover } from '@cossackframework/ui';
 import { blockIcon, blockIconColor, icon } from './icons';

@@ -8,8 +8,7 @@ description: "Build reusable components with the same base class and state decor
 A component is a reusable part of a page. It extends the same `Cossack` class as a page.
 
 ```typescript
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 interface ButtonProps {
     variant?: 'primary' | 'secondary';
@@ -120,8 +119,7 @@ A component with its own `scope` shares one live instance between all pages that
 
 ```typescript
 // src/components/CartBadge.ts
-import { Component, Cossack, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Component, Cossack, Server, State, html } from '@cossackframework/core';
 import { perUser } from '../realtime'; // throws for anonymous users
 
 @Component({ transport: 'websocket', scope: perUser })

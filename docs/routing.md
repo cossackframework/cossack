@@ -10,13 +10,15 @@ Every page file in `src/pages` is a route. The path of the file is the URL.
 | File in `src/pages` | URL |
 | --- | --- |
 | `index.ts` | `/` |
-| `about.ts` or `about/index.ts` | `/about` |
-| `users/[id]/index.ts` or `users/[id].ts` | `/users/42` |
+| `about/index.ts` | `/about` |
+| `users/[id]/index.ts` | `/users/42` |
 | `docs/[...path]/index.ts` | `/docs/guide/first-steps` |
-| `posts/[[id]].ts` | `/posts` and `/posts/42` |
+| `posts/[[id]]/index.ts` | `/posts` and `/posts/42` |
 | `(auth)/login/index.ts` | `/login` |
 
-Files ending in `.md` and `.mdx` are routes too, after [`cossack add markdown`](./markdown.md). These are not routes: `layout.ts`, `loading.ts`, `*.d.ts`, tests (`*.test.*`, `*.spec.*`), and the folders `__tests__`, `__fixtures__` and `fixtures`.
+A page is always the `index.ts` of a folder. A file such as `about.ts` with a page in it fails with `COSSACK_PAGE_FILE_FLAT`, and the message names the new path. A file that exports `GET` or another method is an [API route](./api-routes.md), and it needs no folder.
+
+Files ending in `.md` and `.mdx` are routes too, after [`cossack add markdown`](./markdown.md), with or without a folder. These are not routes: `layout.ts`, `loading.ts`, `*.d.ts`, tests (`*.test.*`, `*.spec.*`), and the folders `__tests__`, `__fixtures__` and `fixtures`.
 
 ## Parameters
 
@@ -29,7 +31,7 @@ If more than one route matches, a fixed name wins over a parameter, and a parame
 Double brackets make the last segment optional. The parameter is `undefined` when the URL does not have it:
 
 ```ts
-// src/pages/posts/[[id]].ts
+// src/pages/posts/[[id]]/index.ts
 @Page()
 export default class PostsPage extends Cossack {
   render() {
@@ -40,7 +42,7 @@ export default class PostsPage extends Cossack {
 ```
 
 - If `posts/index.ts` also exists, it answers `/posts`.
-- `posts/[id].ts` and `posts/[[id]].ts` together fail with `Duplicate page route`.
+- `posts/[id]/index.ts` and `posts/[[id]]/index.ts` together fail with `Duplicate page route`.
 - Only the last segment can be optional, and only one. `[[...slug]]` is not possible. Use `[...slug]` with an `index.ts` next to it. Other forms fail with `COSSACK_ROUTE_PATTERN_UNSUPPORTED`.
 - For static generation, `generateStaticParams` returns `{}` for the URL without the segment.
 
@@ -109,7 +111,7 @@ A wrong value at run time throws `RouteUrlError` with one of these codes: `COSSA
 For URLs that are not pages, use `createRouteBuilder`:
 
 ```ts
-import { createRouteBuilder } from '@cossackframework/core/routes';
+import { createRouteBuilder } from '@cossackframework/core';
 
 const link = createRouteBuilder({ user: '/users/:id', docs: '/docs/:path{.+}' } as const);
 link('user', { id: 'alice' }); // /users/alice

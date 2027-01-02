@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Bubble } from '../src/components/Bubble';
 import { Message } from '../src/components/Message';
 import { Marker } from '../src/components/Marker';

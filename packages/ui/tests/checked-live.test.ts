@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { Checkbox } from '../src/components/Checkbox';
 import { Switch } from '../src/components/Switch';
 import { RadioGroup } from '../src/components/RadioGroup';

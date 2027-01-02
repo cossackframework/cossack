@@ -1,8 +1,6 @@
-import { cookie, Cossack, Page, Server, State, Client, server$, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Cossack, Page, Server, State, Client, server$, type HeadValue, input, html, component, type TemplateResult } from '@cossackframework/core';
 import type { SidebarItem } from '@cossackframework/ui';
 import { DashboardShell, type CommandItem } from '@cossackframework/ui/blocks';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { dashboardFind, dashboardNotices, dashboardSearch, dashboardStatus, navigation } from '#app/dashboard/access';
 import { shellIcons } from '#app/dashboard/icons';
 import { dashboardHead } from '#app/dashboard/head';

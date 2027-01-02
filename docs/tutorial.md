@@ -31,8 +31,7 @@ You see "Welcome to Cossack". Keep the server running, and use a second terminal
 `src/pages/index.ts` is the page `/`. Replace its content:
 
 ```ts
-import { Client, ClientState, Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Client, ClientState, Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class HomePage extends Cossack {
@@ -105,9 +104,7 @@ export function cleanTitle(value: unknown): string | null {
 Replace the content of `src/pages/index.ts`:
 
 ```ts
-import { Client, Cossack, Page, Server, State, server$ } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html, preventDefault } from '@cossackframework/renderer';
+import { Client, Cossack, Page, Server, State, server$, input, html, preventDefault } from '@cossackframework/core';
 import { Task } from '@/models/Task';
 import { cleanTitle } from '@/tasks';
 

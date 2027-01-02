@@ -1,6 +1,4 @@
-import { Cossack, createForm, Page, Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
-import { html } from '@cossackframework/renderer';
+import { Cossack, createForm, Page, Server, input, type InputOf, html } from '@cossackframework/core';
 
 const submission = input.object({
   email: input.string({ required: true, email: true, maxLength: 254, message: 'Enter a valid email address.' }),

@@ -86,7 +86,7 @@ beforeAll(async () => {
   await fs.mkdir(path.join(node.root, 'src/pages/blog'), { recursive: true });
   await fs.writeFile(path.join(node.root, 'src/pages/blog/hello.md'), '---\ntitle: Hello\nssg: true\n---\n\n# Hello\n');
   await fs.mkdir(path.join(node.root, 'src/pages/about'), { recursive: true });
-  await fs.writeFile(path.join(node.root, 'src/pages/about/index.ts'), "import { Cossack, Page } from '@cossackframework/core';\nimport { html } from '@cossackframework/renderer';\n\n@Page()\nexport default class About extends Cossack {\n  render() { return html`<p>About</p>`; }\n}\n");
+  await fs.writeFile(path.join(node.root, 'src/pages/about/index.ts'), "import { Cossack, Page } from '@cossackframework/core';\nimport { html } from '@cossackframework/core';\n\n@Page()\nexport default class About extends Cossack {\n  render() { return html`<p>About</p>`; }\n}\n");
 });
 afterAll(async () => { await Promise.all((applications.parents ?? []).map(root => fs.rm(root, { recursive: true, force: true }))); });
 

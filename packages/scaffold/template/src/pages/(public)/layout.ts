@@ -1,6 +1,5 @@
-import { cookie, Cossack, Page, State, Client, HeadContext, HeadValue, OnDocument, server$ } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Client, HeadContext, HeadValue, OnDocument, server$, html, component, type TemplateResult } from '@cossackframework/core';
 import { NavigationMenu, Sheet, Icon, type NavigationMenuSection } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { SunIconLine as sunIconSvg } from '@cossackframework/solar-icons/sun';
 import { MoonIconLine as moonIconSvg } from '@cossackframework/solar-icons/moon';
 import { HamburgerMenuIconLine as hamburgerIconSvg } from '@cossackframework/solar-icons/hamburger-menu';

@@ -8,7 +8,7 @@ async function authInput() {
   const chain = new Proxy(() => chain, { get: () => chain, apply: () => chain });
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core' || name === '@cossackframework/core/input') return { input: chain };
+    if (name === '@cossackframework/core') return { input: chain };
     throw new Error(`Unexpected dependency: ${name}`);
   }, module, module.exports);
   return module.exports;

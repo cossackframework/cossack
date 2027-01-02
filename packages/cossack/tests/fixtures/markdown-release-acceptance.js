@@ -20,7 +20,7 @@ export async function writeMarkdownReleaseAcceptance(root,{failure}={}) {
   await write('src/bootstrap/middlewares.ts',`import {createLocaleMiddleware} from '@cossackframework/framework/locale';
     export default [createLocaleMiddleware({resolveLocale:(context)=>{const locale=context.req.path.split('/')[1];return locale==='en'||locale==='fr'?locale:undefined;}})];
   `);
-  await write('src/pages/layout.ts',`import {Cossack,Page,__} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/pages/layout.ts',`import { Cossack, Page, __, html } from '@cossackframework/core';
     @Page({transport:'http'})export default class ContentLayout extends Cossack {
       head(){return {links:[{tag:'link',attributes:{rel:'canonical',href:new URL(new URL(this.isServer?this.c.req.url:globalThis.location.href).pathname,${JSON.stringify(MARKDOWN_SITE)}).href}}]};}
       render(){return html\`<aside id="localized-shell">\${__('greeting')}</aside>\${this.children}\`;}
@@ -28,15 +28,15 @@ export async function writeMarkdownReleaseAcceptance(root,{failure}={}) {
   `);
   await write('src/pages/en/article.md',`---\ntitle: English article title\ndescription: English article description\nlocale: en\ncanonical: ${MARKDOWN_SITE}/en/article\naliases:\n  - /en/docs\nreadingMinutes: 3\n---\n\n# English article body\n\n[French article](/fr/article)\n`);
   await write('src/pages/fr/article.md',`---\ntitle: French article title\ndescription: French article description\nlocale: fr\ncanonical: ${MARKDOWN_SITE}/fr/article\n---\n\n# French article body\n\n[English article](/en/article)\n`);
-  const typed=`import {Cossack,Page,__,getLocale} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  const typed=`import { Cossack, Page, __, getLocale, html } from '@cossackframework/core';
     @Page({transport:'http',ssg:{generateStaticParams:async()=>[{lang:'en'},{lang:'fr'}]}})
     export default class TypedContent extends Cossack {head(){return {title:__('typedTitle'),description:__('greeting')};}render(){return html\`<main>\${__('greeting')}<a href=\${'/'+getLocale()+'/article'}>Article</a></main>\`;}}
   `;
-  await write('src/pages/[lang]/typed.ts',typed);
+  await write('src/pages/[lang]/typed/index.ts',typed);
   if(failure==='metadata')await write('src/pages/en/invalid.md','---\ntitle:\n  private: PRIVATE_MARKDOWN_METADATA_VALUE\n---\nInvalid\n');
-  if(failure==='mixed')await write('src/pages/en/article.ts',`import {Cossack,Page} from '@cossackframework/core';@Page({transport:'http',ssg:true})export default class Duplicate extends Cossack {}`);
-  if(failure==='parameters')await write('src/pages/[lang]/article.ts',typed);
-  if(failure==='alias')await write('src/pages/en/docs.ts',`import {Cossack,Page} from '@cossackframework/core';@Page({transport:'http',ssg:true})export default class AliasCollision extends Cossack {}`);
+  if(failure==='mixed')await write('src/pages/en/article/index.ts',`import {Cossack,Page} from '@cossackframework/core';@Page({transport:'http',ssg:true})export default class Duplicate extends Cossack {}`);
+  if(failure==='parameters')await write('src/pages/[lang]/article/index.ts',typed);
+  if(failure==='alias')await write('src/pages/en/docs/index.ts',`import {Cossack,Page} from '@cossackframework/core';@Page({transport:'http',ssg:true})export default class AliasCollision extends Cossack {}`);
   await write('frontmatter-contract.ts',`import {type MarkdownFrontmatter,createMarkdownProcessor} from '@cossackframework/framework/markdown-processor';
     const accepted:MarkdownFrontmatter<{readingMinutes:number}>={title:'Typed',locale:'en',aliases:['/docs'],readingMinutes:3};
     // @ts-expect-error standard title requires a string

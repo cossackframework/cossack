@@ -10,14 +10,14 @@ export async function writeRouteBoundaryAcceptance(root) {
   const middleware = name => `async(c,next)=>{c.set('boundaryTrace',[...(c.get('boundaryTrace')??[]),'${name}']);await next();}`;
   await write('src/bootstrap/middlewares.ts', `export default [async(c,next)=>{c.set('boundaryTrace',['global']);await next();c.header('X-Boundary-Trace',c.get('boundaryTrace').join(','));}];`);
   for (const [file, name] of [['layout.ts', 'root'], ['(account)/layout.ts', 'group'], ['(account)/users/[id]/layout.ts', 'dynamic']]) {
-    await write('src/pages/' + file, `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    await write('src/pages/' + file, `import { Cossack, Page, html } from '@cossackframework/core';
       @Page({middlewares:[${middleware(name)}]}) export default class Layout extends Cossack {render(){return html\`<section>\${this.children}</section>\`;}}`);
   }
-  await write('src/pages/index.ts', `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/pages/index.ts', `import { Cossack, Page, html } from '@cossackframework/core';
     @Page() export default class Home extends Cossack {render(){return html\`<a id="missing-link" href="/users/alice/missing">Missing</a><a id="error-link" href="/users/fail">Error</a>\`;}}`);
   await fs.rm(path.join(root, 'src/pages/index'), { recursive: true, force: true });
   const leaf = async (file, name, fails = false) => write('src/pages/' + file, `
-    import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    import { Cossack, Page, html } from '@cossackframework/core';
     @Page({middlewares:[${middleware(name)}]}) export default class Leaf extends Cossack {
       async init(){${fails ? "if(this.c.req.param('id')==='fail')throw new Error('PRIVATE_BOUNDARY_FAILURE');" : ''}}
       render(){return html\`<p>${name}</p>\`;}
@@ -38,7 +38,7 @@ export async function writeRouteBoundaryAcceptance(root) {
     ['(first)/404/index.ts', 'FIRST_NOT_FOUND', 'first404'], ['(second)/404/index.ts', 'SECOND_NOT_FOUND', 'second404'],
   ]) {
     await write('src/pages/' + file, `
-      import {Cossack,Page,State,Client,getRequestContext} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+      import { Cossack, Page, State, Client, getRequestContext, html } from '@cossackframework/core';
       @Page({middlewares:[${middleware(name)}]}) class Boundary extends Cossack {
         @State() count=0;@State() parameter='';@State() order='';
         async init(){this.parameter=this.c.req.param('id')??this.c.req.param('path')??'';this.order=(this.c.get('boundaryTrace') as string[]).join(',');
@@ -49,11 +49,11 @@ export async function writeRouteBoundaryAcceptance(root) {
       } export {Boundary as default};
     `);
   }
-  await write('src/pages/(account)/private/layout.ts', `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/pages/(account)/private/layout.ts', `import { Cossack, Page, html } from '@cossackframework/core';
     @Page({middlewares:[async(c,next)=>{c.set('boundaryTrace',[...(c.get('boundaryTrace')??[]),'privateGuard']);
       if(c.req.header('x-boundary-access')!=='yes')return c.text('Boundary access denied',403);await next();}]})
     export default class PrivateLayout extends Cossack{render(){return html\`<section>\${this.children}</section>\`;}}`);
-  await write('src/pages/(account)/private/404/index.ts', `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/pages/(account)/private/404/index.ts', `import { Cossack, Page, html } from '@cossackframework/core';
     @Page() export default class PrivateBoundary extends Cossack{render(){return html\`<p>PRIVATE_BOUNDARY_CONTENT</p>\`;}}`);
 }
 

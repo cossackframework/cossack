@@ -76,7 +76,7 @@ it('prints package-owned prose and examples in the human CLI output', async () =
   } finally { log.mockRestore(); }
 });
 
-it('reads the authored core guides and omits input guidance when its installed export disappears', async () => {
+it('reads the authored core guides and omits job guidance when its installed export disappears', async () => {
   const { folder, read } = await fixture();
   const authored = JSON.parse(await fs.readFile(new URL('../../core/agent-docs.json', import.meta.url), 'utf8'));
   const exports = {};
@@ -92,19 +92,18 @@ it('reads the authored core guides and omits input guidance when its installed e
   expect(before).toMatchObject({ status: 'available', version: '0.9.0', exampleExecution: 'not-performed' });
   expect(before.guides).toEqual(authored.guides);
 
-  delete exports['./input'];
+  delete exports['./jobs'];
   await fs.writeFile(path.join(folder, 'package.json'), JSON.stringify({ name, version: '0.9.1', exports }));
   const after = (await read()).data.packages[0].guidance;
-  const inputGuides = authored.guides.filter(guide => guide.imports.includes(name + '/input'));
+  const jobGuides = authored.guides.filter(guide => guide.imports.includes(name + '/jobs'));
   expect(after).toMatchObject({ status: 'partial', version: '0.9.1' });
-  expect(after.omitted).toEqual(inputGuides.map(guide => ({ id: guide.id, reason: 'imports-unavailable', imports: [name + '/input'] })));
+  expect(after.omitted).toEqual(jobGuides.map(guide => ({ id: guide.id, reason: 'imports-unavailable', imports: [name + '/jobs'] })));
   expect(after.omitted).toEqual(expect.arrayContaining([
-    expect.objectContaining({ id: 'validated-input', reason: 'imports-unavailable' }),
-    expect.objectContaining({ id: 'nested-form-input', reason: 'imports-unavailable' }),
-    expect.objectContaining({ id: 'component-actions', reason: 'imports-unavailable' }),
+    expect.objectContaining({ id: 'background-jobs-runtime', reason: 'imports-unavailable' }),
+    expect.objectContaining({ id: 'schedule-occurrence-jobs', reason: 'imports-unavailable' }),
   ]));
   expect(after.guides.map(guide => guide.id)).toContain('typed-url-state');
-  expect(after.guides.some(guide => guide.imports.includes(name + '/input'))).toBe(false);
+  expect(after.guides.some(guide => guide.imports.includes(name + '/jobs'))).toBe(false);
 });
 
 it('reads the authored database guide only through its published runtime exports', async () => {

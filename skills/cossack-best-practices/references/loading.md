@@ -12,8 +12,7 @@ Do not write your own `isLoading` fields.
 
 ```typescript
 // src/pages/dashboard/loading.ts
-import { Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, html } from '@cossackframework/core';
 
 export default class DashboardSkeleton extends Cossack {
     render() { return html`<div class="skeleton">Loading dashboard…</div>`; }

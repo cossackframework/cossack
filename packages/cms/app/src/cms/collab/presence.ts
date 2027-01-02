@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Avatar } from '@cossackframework/ui';
 import type { Participant } from '@cossackframework/cms/internal';
 

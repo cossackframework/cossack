@@ -1,5 +1,4 @@
-import { html, IfDefinedResult } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, IfDefinedResult } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type ScrollAreaProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {

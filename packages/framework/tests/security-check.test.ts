@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { importsFromCore, REMOVED_EXPORTS } from '../src/removed-exports';
 import { findBrowserCodeProblems } from '../src/security-check';
 
 let root: string;
@@ -113,7 +114,7 @@ it.each([
 });
 
 it.each(['export default function Home() { return html`<h1>Hi</h1>`; }', 'export default () => html`<h1>Hi</h1>`;'])('refuses a page file that exports a function: %s', async source => {
-  file('src/pages/index.ts', `import { html } from '@cossackframework/renderer';\n${source}`);
+  file('src/pages/index.ts', `import { html } from '@cossackframework/core';\n${source}`);
   expect(await mistakes()).toEqual([['COSSACK_PAGE_NOT_A_CLASS', 'error', 2]]);
 });
 
@@ -191,14 +192,51 @@ it.each([
   ['@cossackframework/core/input', 'parseInput', 'await validate(schema, value)'],
 ])('refuses the import of %s %s and names the replacement', async (source, name, replacement) => {
   file('src/pages/index.ts', page(''));
-  file('src/old.ts', `import { html } from '@cossackframework/renderer';\nimport {\n  ${name},\n} from '${source}';\nexport const old = [html, ${name}];`);
+  file('src/old.ts', `import { html } from '@cossackframework/core';\nimport {\n  ${name},\n} from '${source}';\nexport const old = [html, ${name}];`);
   const { diagnostics } = await findBrowserCodeProblems(root);
   expect(diagnostics).toEqual([{ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', file: 'src/old.ts', line: 3, message: expect.stringContaining(replacement) }]);
 });
 
+it.each([
+  ['@cossackframework/renderer', 'html'],
+  ['@cossackframework/renderer', 'type TemplateResult'],
+  ['@cossackframework/renderer/server', 'html'],
+  ['@cossackframework/core/input', 'input'],
+  ['@cossackframework/core/url-state', 'defineUrlState'],
+  ['@cossackframework/core/routes', 'createRouteBuilder'],
+])('refuses the second path %s of %s', async (source, name) => {
+  file('src/pages/index.ts', page(''));
+  file('src/old.ts', `import { ${name} } from '${source}';\nexport const old = 1;`);
+  expect((await findBrowserCodeProblems(root)).diagnostics).toEqual([{ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', file: 'src/old.ts', line: 1,
+    message: `Import ${name.replace('type ', '')} from '@cossackframework/core'.` }]);
+});
+
+it('names core only for an export that core has', async () => {
+  const program = readFileSync(resolve(import.meta.dirname, '../../core/src/index.ts'), 'utf8');
+  const exported = new Set(program.match(/[\w$]+/g));
+  for (const [source, names] of Object.entries(REMOVED_EXPORTS)) {
+    for (const name of Object.keys(names)) if (importsFromCore(source, name)) expect(exported, `${source} ${name}`).toContain(name);
+  }
+});
+
+it('refuses a flat page and names its folder, but not an endpoint, a helper or Markdown', async () => {
+  file('src/pages/index.ts', page(''));
+  file('src/pages/(public)/about.ts', page(''));
+  file('src/pages/404.ts', page(''));
+  file('src/plugins/shop/pages/cart.ts', page(''));
+  file('src/pages/feed.xml.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: ({ c }) => c.text('') });");
+  file('src/pages/guide.md', '# Guide');
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.filter(item => item.code === 'COSSACK_PAGE_FILE_FLAT').map(item => [item.file, /to (\S+),/.exec(item.message)![1]]).sort()).toEqual([
+    ['src/pages/(public)/about.ts', 'src/pages/(public)/about/index.ts'],
+    ['src/pages/404.ts', 'src/pages/404/index.ts'],
+    ['src/plugins/shop/pages/cart.ts', 'src/plugins/shop/pages/cart/index.ts'],
+  ]);
+});
+
 it('accepts functions of the application with the name of a removed helper', async () => {
   file('src/pages/index.ts', page(''));
-  file('src/mine.ts', "import { html, repeat } from '@cossackframework/renderer';\nimport { when, map } from './lists';\nexport const range = [html, repeat, when, map];");
+  file('src/mine.ts', "import { html, repeat } from '@cossackframework/core';\nimport { when, map } from './lists';\nexport const range = [html, repeat, when, map];");
   expect((await findBrowserCodeProblems(root)).diagnostics).toEqual([]);
 });
 

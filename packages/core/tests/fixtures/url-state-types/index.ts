@@ -1,5 +1,4 @@
-import { defineUrlState, url, type InferUrlState } from '@cossackframework/core/url-state';
-import { Cossack, type NavigateOptions } from '@cossackframework/core';
+import { Cossack, type NavigateOptions, defineUrlState, url, type InferUrlState } from '@cossackframework/core';
 const filters = defineUrlState({ search: url.string(), page: url.integer({ default: 1, min: 1 }),
     sort: url.enum(['name', 'price']), tags: url.array(url.string()), optional: url.optional(url.boolean()) });
 type Filters = InferUrlState<typeof filters>;

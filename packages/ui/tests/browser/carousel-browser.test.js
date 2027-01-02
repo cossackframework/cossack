@@ -31,7 +31,8 @@ it('navigates Carousel slides with native scrolling, keyboard, RTL and stable fo
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Carousel} from '@cossackframework/ui';
 const mounted=Carousel.prototype.onMount;Carousel.prototype.onMount=function(){mounted.call(this);window.gallery=this;};
 const template=${templateSource};

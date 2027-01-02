@@ -23,8 +23,7 @@ function fixture() {
   return { root, write, outDir: path.join(root, 'dist/client') };
 }
 function page(ssg: string, content: string, body = '') {
-  return `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  return `import { Cossack, Page, html } from '@cossackframework/core';
 @Page({ssg: ${ssg}, transport:'http'})
 export default class AcceptancePage extends Cossack {
 ${body}

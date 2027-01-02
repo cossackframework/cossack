@@ -33,7 +33,7 @@ export async function writeWorkerOptimisticSocket(root) {
   `);
   await write('src/pages/resource-check/socket/index.ts', `
     import { Cossack, Page, State, ClientState, Client, Server, Optimistic, OnEvent, optimistic, input, rpc$, ClientVisibleError } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { read, commit, waitForRelease } from '../../../private-socket-recovery';
     @Page({transport:'websocket',stateful:true}) export default class SocketRecovery extends Cossack {
       @State() count=0;

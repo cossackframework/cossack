@@ -19,7 +19,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   }];`);
   await write('src/Ownership.ts', `
     import {Cossack,CossackService,Service,State,ClientState,Client} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Service() export class RootService extends CossackService {
       marker=crypto.randomUUID(); open=true; @State() text='';
       @Client() onDispose(){this.open=false;((window as any).__ownershipDisposals??=[]).push(this.marker);}
@@ -65,7 +65,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/probe/layout.ts', `
     import {Cossack,Page,Inject} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';import {ProbeService,ProbeSibling} from '../../OwnershipProbe';
+    import { html } from '@cossackframework/core';import {ProbeService,ProbeSibling} from '../../OwnershipProbe';
     @Page({transport:'http',services:[ProbeService,ProbeSibling]}) export default class ProbeLayout extends Cossack {
       @Inject(ProbeService) service!:ProbeService;
       render(){return html\`<section data-probe-parent=\${this.service.marker}>\${this.children}</section>\`;}
@@ -77,7 +77,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/probe/nested/index.ts', `
     import {Cossack,Page,Inject,State} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';import NestedProbeLayout from './layout';
+    import { html } from '@cossackframework/core';import NestedProbeLayout from './layout';
     import {ProbeService,ProbeSibling} from '../../../OwnershipProbe';
     @Page({transport:'http'}) export default class ProbePage extends Cossack {
       @Inject(ProbeService) service!:ProbeService; @Inject(ProbeSibling) sibling!:ProbeSibling; @State() result:any;
@@ -94,7 +94,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/App.ts', `
     import {Cossack,Page,ClientState,Client} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';import {Child} from './Ownership';
+    import { html, component } from '@cossackframework/core';import {Child} from './Ownership';
     @Page({transport:'http'}) export class App extends Cossack {
       @ClientState() draft={text:''};
       @Client() onMount(){(window as any).__ownershipApp=this;}
@@ -108,7 +108,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/layout.ts', `
     import {Cossack,Page,Inject} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';import {RootService} from '../Ownership';
+    import { html } from '@cossackframework/core';import {RootService} from '../Ownership';
     @Page({transport:'http',services:[RootService]}) export default class RootLayout extends Cossack {
       @Inject(RootService) service!:RootService;
       async onCleanup(){
@@ -124,7 +124,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/owner/layout.ts', `
     import {Cossack,Page,ClientState,Inject} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';import {LayoutService,Child} from '../../Ownership';
+    import { html, component } from '@cossackframework/core';import {LayoutService,Child} from '../../Ownership';
     @Page({transport:'http',services:[LayoutService]}) export default class Layout extends Cossack {
       @Inject(LayoutService) service!:LayoutService; @ClientState() draft={text:''};
       render(){return html\`<section><span id="layout-user">\${this.user?.id}</span><span id="layout-service-id">\${this.service.marker}</span>
@@ -135,7 +135,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/owner/index.ts', `
     import {Cossack,Page,ClientState,Client} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';import {Child} from '../../Ownership';
+    import { html, component } from '@cossackframework/core';import {Child} from '../../Ownership';
     @Page({transport:'http',scope:c=>'space:'+(c.req.query('space')??'one')}) export default class Owner extends Cossack {
       @ClientState() draft={text:''};
       @Client() onMount(){(window as any).__ownershipPage=this;}
@@ -151,12 +151,12 @@ export async function writeNavigationOwnershipAcceptance(root) {
   if(await useAppDurableObject(root,'NavigationObject')) {
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as NavigationObject } from '@cossackframework/framework';\n");
   }
-  await write('src/pages/owner/stream.ts', `
-    import {Page} from '@cossackframework/core';import Owner from './index';
+  await write('src/pages/owner/stream/index.ts', `
+    import {Page} from '@cossackframework/core';import Owner from '../index';
     @Page({transport:'sse',scope:c=>'space:'+(c.req.query('space')??'one')}) export default class Stream extends Owner {}
   `);
   await write('src/pages/inherited/index.ts', `
-    import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    import { Cossack, Page, html } from '@cossackframework/core';
     class BasePage extends Cossack {
       async post(){return this.c.json({handler:'inherited-post'});}
       render(){return html\`<p>inherited-render</p>\`;}

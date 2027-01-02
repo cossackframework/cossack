@@ -5,8 +5,8 @@ import {
   Cossack,
   createRef,
   type RefObject,
+  html,
 } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import 'monaco-editor/min/vs/editor/editor.main.css';

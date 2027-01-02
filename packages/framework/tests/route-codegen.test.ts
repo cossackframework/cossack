@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unl
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { createRouteBuilder } from '@cossackframework/core/routes';
+import { createRouteBuilder } from '@cossackframework/core';
 import { discoverRoutes, generateRoutes } from '../src/route-codegen';
 import { cossackPages } from '../src/vite-plugin';
 
@@ -42,11 +42,11 @@ describe('shared structural route model', () => {
 
   it('excludes declarations, tests, fixtures and Markdown without an explicit processor selection', () => {
     const root = project();
-    for (const file of ['home.ts', 'types.d.ts', 'page.test.ts', 'page.spec.ts', '__tests__/layout.ts',
+    for (const file of ['home/index.ts', 'types.d.ts', 'page.test.ts', 'page.spec.ts', '__tests__/layout.ts',
       '__fixtures__/p.ts', 'fixtures/q.ts', 'guide.mdx', 'intro.md', 'loading.ts']) write(root, `src/pages/${file}`);
-    expect(discoverRoutes(root).pageKeys).toEqual(['/src/pages/home.ts']);
+    expect(discoverRoutes(root).pageKeys).toEqual(['/src/pages/home/index.ts']);
     expect(discoverRoutes(root).layoutKeys).toEqual([]);
-    expect(discoverRoutes(root, true).pageKeys).toEqual(['/src/pages/guide.mdx', '/src/pages/home.ts', '/src/pages/intro.md']);
+    expect(discoverRoutes(root, true).pageKeys).toEqual(['/src/pages/guide.mdx', '/src/pages/home/index.ts', '/src/pages/intro.md']);
   });
 
   it('previews generation without writes, preserves authored files and avoids rewriting unchanged contracts', () => {
@@ -61,13 +61,22 @@ describe('shared structural route model', () => {
   });
 
   it('rejects ambiguous files before producing a contract', () => {
-    const root = project(); write(root, 'src/pages/users/[id].ts'); write(root, 'src/pages/users/[slug].ts');
+    const root = project(); write(root, 'src/pages/users/[id]/index.ts'); write(root, 'src/pages/users/[slug]/index.ts');
     expect(() => generateRoutes(root)).toThrow('Duplicate page route');
     expect(existsSync(join(root, '.cossack/routes.ts'))).toBe(false);
   });
 
+  it('refuses flat pages and names the folder of each one', () => {
+    const root = project(); const page = 'export default class Page {}';
+    write(root, 'src/pages/about.ts', page); write(root, 'src/pages/posts/[[id]].ts', page);
+    write(root, 'src/pages/index.ts', page); write(root, 'src/pages/api/users.ts', page); write(root, 'src/pages/broken.ts', 'export default class {');
+    const refused = { code: 'COSSACK_PAGE_FILE_FLAT', message: expect.stringMatching(/^\[Cossack\] COSSACK_PAGE_FILE_FLAT: .*\n {2}Move src\/pages\/about\.ts to src\/pages\/about\/index\.ts\n {2}Move src\/pages\/posts\/\[\[id\]\]\.ts to src\/pages\/posts\/\[\[id\]\]\/index\.ts$/) };
+    expect(() => generateRoutes(root)).toThrowError(expect.objectContaining(refused));
+    expect(() => (cossackPages().configResolved as Function)({ root })).toThrowError(expect.objectContaining(refused));
+  });
+
   it('uses Vite root for types, warnings and emitted manifest when cwd belongs to another project', async () => {
-    const root = project(); write(root, 'src/pages/only-here.ts'); write(root, 'src/pages/omitted.md');
+    const root = project(); write(root, 'src/pages/only-here/index.ts'); write(root, 'src/pages/omitted.md');
     const plugin = cossackPages();
     (plugin.configResolved as Function)({ root });
     const warn = vi.fn();
@@ -115,12 +124,12 @@ describe('shared structural route model', () => {
   });
 
   it('updates additions and deletions under the selected root and releases watcher listeners', () => {
-    const root = project(); write(root, 'src/pages/home.ts');
+    const root = project(); write(root, 'src/pages/home/index.ts');
     const plugin = cossackPages({ templateDiagnostics: false }); (plugin.configResolved as Function)({ root });
     const watcher = new EventEmitter(); const httpServer = new EventEmitter(); const module = {};
     const invalidateModule = vi.fn(); const error = vi.fn();
     (plugin.configureServer as { handler: Function }).handler({ watcher, httpServer, ws: { send: vi.fn() }, moduleGraph: { getModuleById: () => module, invalidateModule }, config: { logger: { error } } });
-    const file = write(root, 'src/pages/new/[id].ts'); watcher.emit('add', file);
+    const file = write(root, 'src/pages/new/[id]/index.ts'); watcher.emit('add', file);
     expect(readFileSync(join(root, '.cossack/routes.ts'), 'utf8')).toContain('/new/:id');
     unlinkSync(file); watcher.emit('unlink', file);
     expect(readFileSync(join(root, '.cossack/routes.ts'), 'utf8')).not.toContain('/new/:id');

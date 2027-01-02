@@ -1,5 +1,4 @@
-import { cookie, Cossack, Page, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { cookie, Cossack, Page, State, html } from '@cossackframework/core';
 import { studioTheme, type StudioTheme } from './theme.client';
 
 @Page({ transport: 'http' })

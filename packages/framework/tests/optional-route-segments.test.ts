@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
-import { Cossack, Page, Server, type Middleware } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, type Middleware, html } from '@cossackframework/core';
 import {
   buildRoutesManifest, compareHttpRoutes, computeRouteIds, createNotFoundResolver, createRouteMatcher,
   filePathToHttpRoute, filePathToRoutePath, requiredRoutePattern, resolvePageRouteFiles, resolveStaticRoutePath,

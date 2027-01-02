@@ -1,5 +1,4 @@
-import { Cossack, Page, Client, html, server$ } from '@cossackframework/core';
-import { component } from '@cossackframework/renderer';
+import { Cossack, Page, Client, html, server$, component } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
 /** The page is sent before its slow data, and the browser loads the data. */

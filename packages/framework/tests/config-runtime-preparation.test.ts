@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { defineApi } from '../src/api';
-import { html } from '@cossackframework/renderer';
 import { config, env, requireEnv, requireBinding, ConfigBindingError, requireConfigVariable } from '../src/config';
 import { renderSsgPage } from '../src/ssg-renderer';
 const { factories, requirements, registry, middlewareEntered } = vi.hoisted(() => ({

@@ -8,9 +8,8 @@ description: "Load read-only server data into a component with server$, with dep
 `server$` declares read-only data that loads on the server. The component reads the loaded value directly.
 
 ```typescript
-import { Cossack, Page, server$ } from '@cossackframework/core';
+import { Cossack, Page, server$, html } from '@cossackframework/core';
 import { User } from '@/models';
-import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
 export default class UsersPage extends Cossack {

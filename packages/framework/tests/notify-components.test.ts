@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { component, html, render } from '@cossackframework/renderer';
-import { ClientState, Component, Cossack } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
+import { ClientState, Component, Cossack, component, html } from '@cossackframework/core';
 import { notifyComponents } from '../src/client/notify-components';
 
 const calls: string[] = [];

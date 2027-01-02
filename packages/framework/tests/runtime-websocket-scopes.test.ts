@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Cossack, CossackService, Inject, Page, Service } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, CossackService, Inject, Page, Service, html } from '@cossackframework/core';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 const { registry, session } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },

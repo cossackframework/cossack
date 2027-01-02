@@ -295,7 +295,7 @@ it('gates typed task commits across rapid changes, sibling navigation and layout
   await fs.mkdir(path.join(root, 'src/pages/scoped-service/tasks'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/scoped-service/tasks/index.ts'), `
     import { Cossack, Page, ClientTask, ServerTask, ClientState, State, Inject, Client, type TaskContext } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { ScopedCounterService } from '../../../services/scoped-counter';
     @Page({ transport: 'http' })
     export default class Tasks extends Cossack {

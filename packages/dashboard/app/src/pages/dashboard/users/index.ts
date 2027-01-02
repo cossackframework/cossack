@@ -1,7 +1,5 @@
-import { ClientVisibleError, Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { ClientVisibleError, Cossack, Page, State, Server, Client, type HeadValue, input, html, component } from '@cossackframework/core';
 import { Avatar, Badge, NativeSelect, AlertDialog } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { canAssignRoles, canGrantRoles, canManageUser, guard } from '#app/services/rbac';
 import type { PublicUser } from '#app/auth';
 import {

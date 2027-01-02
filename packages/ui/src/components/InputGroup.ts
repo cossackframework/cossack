@@ -1,6 +1,5 @@
 import type { InputAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type InputGroupProps = InputAttributes & {
     /** Content before the input, such as an icon or a unit. */

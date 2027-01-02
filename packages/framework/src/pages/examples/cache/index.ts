@@ -1,5 +1,4 @@
-import { Cossack, Page, State, Server, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
+import { Cossack, Page, State, Server, HeadContext, HeadValue, html, type TemplateResult, component } from '@cossackframework/core';
 import { cache } from '@/cache';
 import { Alert, Button, Typography } from '@cossackframework/ui';
 

@@ -6,8 +6,10 @@ import {
     Page,
     ClientState,
     server$,
+    html,
+    type TemplateResult,
+    component,
 } from '@cossackframework/core';
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { Button, Label, NativeSelect } from '@cossackframework/ui';
 
 type Region = 'asia' | 'europe' | 'americas';

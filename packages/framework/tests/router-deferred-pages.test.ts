@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineApi } from '../src/api';
-import { Cossack, Page, Server } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, html } from '@cossackframework/core';
 import type { MiddlewareHandler as Middleware } from 'hono';
 import { computeRouteIds } from '../src/route-ids';
 

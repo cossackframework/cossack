@@ -28,9 +28,7 @@ async function dev(root) {
 it.each([['node', 'sqlite'], ['cloudflare', 'd1']])('calls and reads a running %s application', async (runtime, database) => {
   const root = await project(runtime, ['dashboard'], { database });
   await fs.mkdir(path.join(root, 'src/pages/tasks'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/tasks/index.ts'), `import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html } from '@cossackframework/renderer';
+  await fs.writeFile(path.join(root, 'src/pages/tasks/index.ts'), `import { Cossack, Page, Server, State, input, html } from '@cossackframework/core';
 
 @Page()
 export default class Tasks extends Cossack {

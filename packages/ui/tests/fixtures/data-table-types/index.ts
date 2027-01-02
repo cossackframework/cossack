@@ -1,5 +1,5 @@
 import { DataTable, type DataTableColumn, type DataTableProps } from '@cossackframework/ui';
-import { component, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
 type Person = { id: string; name: string; age: number };
 const columns: DataTableColumn<Person>[] = [
     { id:'name', header:'Name', key:'name', sortable:true },
@@ -17,7 +17,7 @@ const ambiguous: DataTableColumn<Person> = { id:'bad', header:'Bad', key:'name',
 void [badKey,badAccessor,ambiguous];
 
 import { Button, Input, Label, Checkbox, Switch, Form, type ButtonProps, type InputProps } from '@cossackframework/ui';
-import { bind, live, ifDefined, preventDefault } from '@cossackframework/renderer';
+import { bind, live, ifDefined, preventDefault } from '@cossackframework/core';
 const button: ButtonProps = { type:'submit', disabled:false, '?disabled':false, 'aria-label':'Save',
     'data-testid':'save', '@click': event => { event.currentTarget.disabled = true; event.preventDefault(); } };
 component(Button, button, 'Save');

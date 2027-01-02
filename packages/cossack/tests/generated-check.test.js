@@ -18,8 +18,7 @@ it('checks everything in one list', async () => {
     types: 'passed', templates: 'passed', 'browser-code': 'passed', routes: 'passed', providers: 'passed', cloudflare: 'passed' } } });
 
   await fs.mkdir(path.join(root, 'src/pages/broken'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/broken/index.ts'), `import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  await fs.writeFile(path.join(root, 'src/pages/broken/index.ts'), `import { Client, Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page()
 export default class Broken extends Cossack {

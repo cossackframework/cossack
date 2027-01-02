@@ -1,5 +1,4 @@
-import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineServerMiddleware } from '@cossackframework/core';
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineServerMiddleware, html, type TemplateResult } from '@cossackframework/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { applyTreeOp, CmsError, hasPermission, isCmsError, PERMISSIONS, systemPrincipal, treeHash, type Block, type Principal, type RichTextDoc, type TreeOp } from '@cossackframework/cms';
 import {

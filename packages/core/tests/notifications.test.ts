@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { input } from '../src/input';
+import { input } from '../src/index';
 import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobStore, TransientJobError } from '../src/jobs';
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml, MemoryNotificationStore, NotificationDeliveryError, type EmailDeliveryProvider, type NotificationRecord, type NotificationFinish } from '../src/notifications';
 const recipient = { tenantId: 'tenant-a', userId: 'user-a', email: 'ada@example.com' };

@@ -7,6 +7,8 @@ A Lit-compatible template renderer for the Light DOM and SSR. Projects from
 pnpm add @cossackframework/renderer
 ```
 
+In a Cossack application, import `html` and the other template functions from `@cossackframework/core`.
+
 ## Components
 
 A component extends `CossackElement`, declares reactive properties and returns a

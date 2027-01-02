@@ -10,8 +10,7 @@ A schema describes valid input. The same schema works in `@Server({ input })`, [
 Write it with `input`, or with another [Standard Schema](https://standardschema.dev) library, such as Zod or Valibot. Use a schema on every `@Server` method with arguments. [`cossack check`](./cossack-cli.md#cossack-check) warns about a method without one. See [Safe Server Methods](./safe-server-methods.md).
 
 ```typescript
-import { Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { Server, input, type InputOf } from '@cossackframework/core';
 
 const saveInput = input.object({
     title: input.string({ required: true, minLength: 3, maxLength: 200 }),
@@ -100,7 +99,7 @@ const newPassword = input.object({ password: input.string({ minLength: 8 }), con
 ## Check a value yourself
 
 ```typescript
-import { validate } from '@cossackframework/core/input';
+import { validate } from '@cossackframework/core';
 
 const { valid, data, errors } = await validate(saveInput, value);
 ```

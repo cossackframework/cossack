@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, type TemplateResult } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@cossackframework/ui';
 import {
     EDIT_TAB, EDITOR_LAYOUT_INSIDE, EDITOR_TAB_ID, EDITOR_TAB_RESERVED, editorTabId, findBlock, flattenBlocks, layoutBoxes, resolveEditorLayout, updateBlock,

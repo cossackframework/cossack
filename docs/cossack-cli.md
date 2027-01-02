@@ -166,7 +166,7 @@ Page options:
 | `--head` | Add a `head()` method. The title and description default to the page name in title case. |
 | `--title <string>` | Set the `<title>` and the `<h1>`. Implies `--head`. |
 | `--description <string>` | Set the description. Implies `--head`. |
-| `--no-index` | Write `src/pages/<name>.ts` instead of a directory with `index.ts`. The route is the same. |
+| `--no-index` | Markdown pages: write `src/pages/<name>.md` instead of a folder with `index.md`. The route is the same. |
 
 Plugin and theme options:
 
@@ -178,7 +178,7 @@ Plugin and theme options:
 
 ```bash
 cossack generate page dashboard --title "Dashboard" --description "Overview of your account"
-cossack generate page hello --no-index            # src/pages/hello.ts
+cossack generate page hello.md --no-index         # src/pages/hello.md
 cossack generate page /blog/hello-world.md        # src/pages/blog/hello-world/index.md
 cossack generate layout admin/dashboard           # src/pages/admin/dashboard/layout.ts
 cossack generate component UserCard
@@ -479,7 +479,8 @@ It also reports code of an earlier version, which the build and the server refus
 | `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. |
 | `COSSACK_ENDPOINT_FORM` | An [API route](./api-routes.md) is a plain function, a default export or a class, not a handler of `defineApi`. |
 | `COSSACK_METHOD_REMOVED` | A class has a lifecycle method that no longer exists: `get()`, `clientInit()` or `loadingTemplate()`. |
-| `COSSACK_EXPORT_REMOVED` | The code imports a name that a package does not have any more. The message shows what to write now. |
+| `COSSACK_EXPORT_REMOVED` | The code imports a name that has another name or path now, such as `html` from `@cossackframework/renderer` in place of `@cossackframework/core`. The message shows what to write. |
+| `COSSACK_PAGE_FILE_FLAT` | A page is a file such as `about.ts`, not the `index.ts` of a folder. See [Routing](./routing.md). |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 

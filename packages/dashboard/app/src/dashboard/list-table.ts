@@ -1,4 +1,4 @@
-import type { TemplateResult } from '@cossackframework/renderer';
+import type { TemplateResult } from '@cossackframework/core';
 import * as blocks from '@cossackframework/ui/blocks';
 import type { ListFiltersOptions, ListFooterOptions, ListTableOptions } from '@cossackframework/ui/blocks';
 import { shellIcons } from './icons';

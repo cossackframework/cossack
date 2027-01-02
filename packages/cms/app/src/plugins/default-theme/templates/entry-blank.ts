@@ -1,5 +1,5 @@
 /** Shows only the entry's blocks. The layout omits its header and footer for this template. */
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 
 export default function entryBlank({ entry, helpers }: EntryContext): TemplateResult {

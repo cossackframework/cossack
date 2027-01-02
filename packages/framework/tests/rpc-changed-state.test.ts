@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server, State } from '@cossackframework/core';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 import { __parseWire, __stringifyWire, readRpcStream } from '@cossackframework/core/internal';
-import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { serializeInitialState } from '../src/root';
 

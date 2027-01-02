@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReactiveControllerHost } from '@cossackframework/renderer';
+import type { ReactiveControllerHost } from '@cossackframework/core';
 import { DisclosureController, disclosureStyle } from '../src/internal/disclosure';
 
 function fixture(initialOpen = false) {

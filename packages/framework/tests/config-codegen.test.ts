@@ -56,7 +56,8 @@ const explicit: string = config('override.value');
     typeRoots: [join(dirname(createRequire(import.meta.url).resolve('@types/node/package.json')), '..')], target: 'ESNext',
     module: 'ESNext', moduleResolution: 'bundler', allowImportingTsExtensions: true,
     paths: { '@cossackframework/framework/config': [join(process.cwd(), 'src/config.ts')] },
-  }, files: ['consumer.ts', '.cossack/config.d.ts'] }));
+  }, files: ['consumer.ts', 'workers.d.ts', '.cossack/config.d.ts'] }));
+  writeFileSync(join(root, 'workers.d.ts'), 'interface DurableObjectState {}');
   const check = () => { try { execFileSync(process.execPath, [compiler, '-p', join(root, 'tsconfig.json')], { timeout: compilerTimeout, stdio: 'pipe' }); } catch (error: any) { throw new Error(String(error.stdout) + String(error.stderr)); } };
   check();
   writeFileSync(consumer, `import { config } from '@cossackframework/framework/config';

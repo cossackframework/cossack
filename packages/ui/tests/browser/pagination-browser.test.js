@@ -31,7 +31,8 @@ it('keeps controlled pagination, native links and keyed focus through hydration 
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Pagination} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#pages');
 let props={},links=false;window.changes=[];window.accept=false;window.veto=false;window.submits=0;

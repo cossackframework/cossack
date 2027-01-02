@@ -1,8 +1,6 @@
-import { ClientVisibleError, Cossack, Page, State, Server, createForm, type HeadValue } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { ClientVisibleError, Cossack, Page, State, Server, createForm, type HeadValue, input, type InputOf, html, component } from '@cossackframework/core';
 import { Card, CardBody, CardHeader, Field, Input, Button, Checkbox, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
 import { getRole, updateRole } from '#app/services/roles';
 import type { Permission } from '#app/lib/permissions';

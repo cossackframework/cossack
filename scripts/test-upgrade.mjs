@@ -134,8 +134,7 @@ ${marker}`));
 }
 
 const OWN_FILES = {
-  'src/pages/upgrade-notes/index.ts': `import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  'src/pages/upgrade-notes/index.ts': `import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 import { Note } from '@/models/Note';
 import { greeting } from '@/services/greeting';
 
@@ -193,8 +192,7 @@ const EDITS = {
   '.gitignore': '\nown-folder/\n',
 };
 
-const HELPERS_PAGE = `import { Cossack, Page, State } from '@cossackframework/core';
-import { bind, cache, guard, html, ifDefined, repeat } from '@cossackframework/renderer';
+const HELPERS_PAGE = `import { Cossack, Page, State, bind, cache, guard, html, ifDefined, repeat } from '@cossackframework/core';
 
 @Page()
 export default class Helpers extends Cossack {
@@ -360,7 +358,9 @@ async function verifyProject(name, { directory, base, releases, published }) {
       say(`upgraded to ${version}: changed ${changed.join(', ') || 'nothing'}; added ${added.join(', ') || 'nothing'}`);
       const settings = before.get('tsconfig.json');
       const converted = index === 0 && /"emitDecoratorMetadata"/.test(settings);
-      assert.deepEqual(changed.filter(file => !['package.json', 'pnpm-workspace.yaml', ...(converted ? ['tsconfig.json', 'src/pages/(public)/contact.ts'] : [])].includes(file)), [], 'An upgrade changes no file of the project');
+      // The upgrade writes the imports that only have another path now, and gives each flat page a folder.
+      const rewritten = file => index === 0 && file.startsWith('src/') && (/@cossackframework\/(?:renderer|core\/(?:input|url-state|routes))['"]/.test(before.get(file)) || now.has(file.replace(/\.ts$/, '/index.ts')));
+      assert.deepEqual(changed.filter(file => !rewritten(file) && !['package.json', 'pnpm-workspace.yaml', ...(converted ? ['tsconfig.json'] : [])].includes(file)), [], 'An upgrade changes no other file of the project');
       if (converted) assert.equal(now.get('tsconfig.json').replace(/\s/g, ''), settings.replace(/"emitDecoratorMetadata":\s*true,?/, '').replace(/\s/g, ''), 'The upgrade removes only emitDecoratorMetadata');
       const pkg = JSON.parse(now.get('package.json'));
       assert.equal(pkg.scripts.own, 'node own.mjs');

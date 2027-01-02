@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { Cossack, Page } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, input } from '@cossackframework/core';
 import { createPageMethodHandler } from '../src/page-method';
 
 const contact = input.object({

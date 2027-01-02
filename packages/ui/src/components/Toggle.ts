@@ -1,5 +1,4 @@
-import { html, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
-import { Cossack, Component, ClientState } from "@cossackframework/core";
+import { Cossack, Component, ClientState, html, PreventDefaultResult, preventDefault } from "@cossackframework/core";
 
 import type { ButtonAttributes, ControlEvent } from '../native-attributes';
 import { ControlledValue } from '../native-attributes';

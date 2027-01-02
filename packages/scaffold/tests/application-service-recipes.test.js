@@ -69,7 +69,7 @@ it('notifications render the actual ledger schema, EMAIL binding, explicit scope
     expect(generated.prepare("SELECT sql FROM sqlite_master WHERE name='cossack_notifications'").get().sql.replace(/\s/g, '')).toBe(actual.prepare("SELECT sql FROM sqlite_master WHERE name='cossack_notifications'").get().sql.replace(/\s/g, ''));
     const jobs = []; const env = { MAIL_FROM: 'no-reply@example.com', EMAIL: {}, JOB_STATE: { prepare(sql) { return { bind(...values) { return { async first() { return generated.prepare(sql).get(...values); } }; } }; } } };
     const module = await moduleFrom(await read(root, 'src/notifications/index.ts'), {
-      '@cossackframework/core/input': { input: { object: value => value, string: value => value } },
+      '@cossackframework/core': { input: { object: value => value, string: value => value } },
       '@cossackframework/core/notifications': { createNotificationRuntime: options => options, defineNotificationTemplate: value => value, notificationHtml() {} },
       '@cossackframework/framework/notifications': { createSqlNotificationStore: database => database, createCloudflareNotificationEmailProvider: binding => binding },
       '../jobs': { createJobs: () => ({ async dispatch(...args) { jobs.push(args); } }) },

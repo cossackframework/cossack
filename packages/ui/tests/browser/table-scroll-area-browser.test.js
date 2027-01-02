@@ -31,7 +31,8 @@ it('preserves native table composition and named scroll viewports through hydrat
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell,ScrollArea} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=[...container.querySelectorAll('#people,#head,#body,#heading,#name,#cell-1,#messages')];let props={};window.actions=0;window.targets=[];window.scrolls=[];
 function current(){return {...props,capture:event=>window.targets.push(event.currentTarget.tagName+'#'+event.currentTarget.id),action:()=>window.actions++,scroll:event=>window.scrolls.push(event.currentTarget.id)};}

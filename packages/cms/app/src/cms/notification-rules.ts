@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Checkbox, Input, Textarea } from '@cossackframework/ui';
 import { blockId, type NotificationRule } from '@cossackframework/cms';
 import { MERGE_TAGS, NOTIFICATION_LIMIT, notificationRules } from '@cossackframework/cms/internal';

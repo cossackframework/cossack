@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { InputOTP } from '../src/components/InputOTP';
 
 it('renders one named native input and decorative slots without firing callbacks', () => {

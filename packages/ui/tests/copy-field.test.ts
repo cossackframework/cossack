@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { CopyField, SecretNotice } from '../src/components/CopyField';
 
 it('renders a read-only, named field with a Copy button', () => {

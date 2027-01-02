@@ -1,5 +1,5 @@
 /** Copy to `entry-<collection>.ts` for one collection. `entry.fields` holds the custom fields. */
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 import { comments } from '../parts/comments';
 import { image } from '../parts/media';

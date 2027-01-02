@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, CossackService, getRequestContext, Inject, Page, Server, Service, State } from '@cossackframework/core';
+import { Cossack, CossackService, getRequestContext, Inject, Page, Server, Service, State, component, html } from '@cossackframework/core';
 import { readRpcStream, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE } from '@cossackframework/core/internal';
-import { component, html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 
 type FakeEvent = { cursor: number; event: string; data: string };

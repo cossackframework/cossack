@@ -1,5 +1,4 @@
-import { Component, Cossack } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, component, html } from '@cossackframework/core';
 import { HistoryIcon } from '@cossackframework/solar-icons/history';
 import { PlayIcon } from '@cossackframework/solar-icons/play';
 import { StarIcon } from '@cossackframework/solar-icons/star';

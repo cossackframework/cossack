@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Calendar } from '../src/components/Calendar';
 import { DatePicker } from '../src/components/DatePicker';
 import { parseDate, isoDate, shiftDays, shiftMonths, dateRange, isCalendarDate } from '../src/internal/date';

@@ -36,8 +36,7 @@ export default ({env}:{env:EnvFunction})=>{
 };
 `);
   await write('src/pages/config-release/index.ts', `
-import {Cossack,Page,State,Server} from '@cossackframework/core';
-import {html} from '@cossackframework/renderer';
+import { Cossack, Page, State, Server, html } from '@cossackframework/core';
 import {config,requireConfigVariable} from '@cossackframework/framework/config';
 @Page({transport:'http'})export default class ConfigReleasePage extends Cossack {
   @State()ready=false;@State()profile='';@State()limit=0;@State()flag=false;@State()count=0;

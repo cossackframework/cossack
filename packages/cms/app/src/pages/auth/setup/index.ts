@@ -1,8 +1,7 @@
 import { hashPassword } from '@cossackframework/auth';
 import { User } from '@cossackframework/database/tables';
-import { Client, Cossack, Page, RateLimit, State, flash, flashed, type HeadValue } from '@cossackframework/core';
+import { Client, Cossack, Page, RateLimit, State, flash, flashed, type HeadValue, html, component } from '@cossackframework/core';
 import { Alert } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { DEFAULT_ROLES, isCmsError, systemPrincipal } from '@cossackframework/cms';
 import { MAIN_SITE, NETWORK_ADMIN, isSameOriginPost } from '@cossackframework/cms/internal';
 import { normalizeEmail, seedStarterContent } from '@cossackframework/cms/server/internal';

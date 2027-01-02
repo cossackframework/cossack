@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString, html, ifDefined } from '@cossackframework/renderer';
+import { component, html, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Sidebar, type SidebarProps, type SidebarItem } from '../src/components/Sidebar';
 const items: readonly SidebarItem[]=[{value:'home',label:'Home',href:'/',active:true},{value:'group',label:'Projects',href:'/projects',children:[{value:'project',label:'Current project',href:'/projects/one',active:true}]}];
 const props:SidebarProps={id:'nav',label:'Application',items};

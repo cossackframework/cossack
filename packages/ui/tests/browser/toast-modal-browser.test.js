@@ -19,7 +19,8 @@ it('keeps toasts visible and dismissible above an open modal dialog', async () =
     await fs.writeFile(path.join(root, 'style.css'), standardStyle());
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
-import {html,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import {Toaster,Modal,toast} from '@cossackframework/ui';
 const container=document.querySelector('#app');let open=false,mounted=true;
 function draw(){render(html\`\${mounted?component(Toaster,{position:'top-right'}):null}

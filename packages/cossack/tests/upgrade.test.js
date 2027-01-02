@@ -327,6 +327,25 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'src/pages/own/view.ts'), 'utf8')).toContain("html`<p>${component(Card, { size: 'sm' }, 'Body')}</p>`");
   });
 
+  it('moves a flat page of the last release, and writes the imports of core', async () => {
+    const root = await cmsProject();
+    await installCms(root, {});
+    const file = path.join(root, 'package.json');
+    const project = JSON.parse(await fs.readFile(file, 'utf8'));
+    project.dependencies['@cossackframework/framework'] = '1.0.0-rc.7';
+    await fs.writeFile(file, JSON.stringify(project));
+    releases.older = { version: '1.0.0-rc.7', close: async () => {}, api: scaffold };
+    await write(root, 'src/pages/own.ts', "import { Cossack } from '@cossackframework/core';\nimport { html } from '@cossackframework/renderer';\nimport { text } from '../text';\nexport default class Own extends Cossack { render() { return html`${text}`; } }\n");
+    const { files } = (await upgradeJson(root, ['--dry-run']))[1].data.plan;
+    expect(files.writes).toContainEqual({ path: 'src/pages/own/index.ts' });
+    expect(files.writes).not.toContainEqual({ path: 'src/pages/own.ts' });
+    expect(files.deletes).toEqual(['src/pages/own.ts']);
+    const [code] = await upgradeJson(root, []);
+    expect(code).toBe(0);
+    await expect(fs.access(path.join(root, 'src/pages/own.ts'))).rejects.toThrow();
+    expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toMatch(/^import \{ Cossack, html \} from '@cossackframework\/core';\nimport \{ text \} from '\.\.\/\.\.\/text';/);
+  });
+
   it('writes the current command names into the scripts, and names the workflows that need them', async () => {
     const root = await cmsProject();
     const file = path.join(root, 'package.json');

@@ -60,7 +60,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
   `);
   await fs.writeFile(path.join(root,'src/pages/layout.ts'), `
     import {Cossack,Page} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import TraceCounter from '../services/TraceCounter';
     @Page({services:[TraceCounter]}) export default class Layout extends Cossack {
       render(){return html\`\${this.children}\`;}
@@ -68,7 +68,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
   `);
   await fs.writeFile(path.join(root,'src/pages/index.ts'), `
     import {Cossack,Page,Client,Server,State,ClientState,Inject,ClientVisibleError,rpc$} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import {enableDevTools} from '@cossackframework/framework/client/devtools';
     import TraceCounter from '../services/TraceCounter';
     @Page({transport:'${transport}',stateful:false,scope:()=>${JSON.stringify(scope)}}) export default class TracePage extends Cossack {

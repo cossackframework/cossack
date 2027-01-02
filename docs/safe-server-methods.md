@@ -11,8 +11,7 @@ Write the rules in the decorator. Cossack checks them before your code runs:
 
 ```typescript
 // src/pages/notes/index.ts
-import { Cossack, Page, Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { Cossack, Page, Server, input, type InputOf } from '@cossackframework/core';
 import { renameNote } from '@/server/notes'; // Your database code
 
 const rename = input.object({

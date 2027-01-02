@@ -1,5 +1,4 @@
-import { Component, Cossack, Shared } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, Shared, component, html } from '@cossackframework/core';
 import { Button, Input, NativeSelect, Switch } from '@cossackframework/ui';
 import type { StudioPragma, StudioSchema } from '../../../../src/lib/schema-types';
 

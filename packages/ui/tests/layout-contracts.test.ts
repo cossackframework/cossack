@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { html, component, renderToString } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { ButtonGroup } from '../src/components/ButtonGroup';
 import { Separator } from '../src/components/Separator';
 import { AspectRatio } from '../src/components/AspectRatio';

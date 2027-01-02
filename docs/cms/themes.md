@@ -67,7 +67,7 @@ A theme can also ship [`patterns`](/docs/cms/manifest.md#patterns), [`fieldGroup
 Each file in `templates/` has a default export that gets one object:
 
 ```ts
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 
 export default function entry({ entry, helpers }: EntryContext): TemplateResult {

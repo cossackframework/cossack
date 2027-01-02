@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { createRouteMatcher, resolveLayoutPaths, resolveNearestSpecialPage } from '../src/route-ids';
 
 const { registry, middlewares } = vi.hoisted(() => ({

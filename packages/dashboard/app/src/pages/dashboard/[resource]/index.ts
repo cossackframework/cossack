@@ -1,8 +1,6 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, State, type HeadValue, input, component, html, type TemplateResult } from '@cossackframework/core';
 import { AlertDialog, Badge, NativeSelect } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { bulkBar } from '#app/dashboard/bulk';
 import { listFilters, listFooter, listTable, rowActions, type ListColumn } from '#app/dashboard/list-table';
 import { deleteResourceRows, listResource, requireResource, type ResourceCell, type ResourceFieldView, type ResourceList, type ResourceQuery, type ResourceRow } from '#app/services/resources';

@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, CossackService, Inject, Page, Service, State } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Cossack, CossackService, Inject, Page, Service, State, component, html } from '@cossackframework/core';
 import { renderSsgPage } from '../src/ssg-renderer';
 
 @Page({ transport: 'http' })

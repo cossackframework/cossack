@@ -1,8 +1,6 @@
-import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, Server, Client, type HeadValue, input, html, component, type TemplateResult } from '@cossackframework/core';
 import { settingsSectionHref } from '#app/cms/settings-search';
 import { Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { ANONYMOUS, CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle, type FieldFilter } from '@cossackframework/cms';
 import { ARTICLE_TYPES, CRAWLER_GROUPS } from '@cossackframework/cms/internal';
 import type { CrawlerVisits, NotFoundRow } from '@cossackframework/cms/server/internal';

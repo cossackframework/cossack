@@ -1,5 +1,4 @@
-import { html } from '@cossackframework/renderer';
-import { Cossack, Component, type FormField } from '@cossackframework/core';
+import { Cossack, Component, type FormField, html } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 /** Put these on the input itself, not on a wrapper. */

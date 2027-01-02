@@ -1,5 +1,4 @@
-import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, State, flash, flashed, type HeadValue, html } from '@cossackframework/core';
 import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { notice, pageHeader } from '#app/cms/ui';
 import { requireNetworkAdmin } from '#app/cms/guards';

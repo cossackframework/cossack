@@ -7,9 +7,7 @@ import { repository, sharedApps, typecheck } from './fixtures/generated-app.js';
 
 const project = sharedApps();
 
-const PAGE = `import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html } from '@cossackframework/renderer';
+const PAGE = `import { Client, Cossack, Page, Server, State, input, html } from '@cossackframework/core';
 
 @Page()
 export default class Tasks extends Cossack {

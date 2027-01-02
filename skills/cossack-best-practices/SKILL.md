@@ -133,7 +133,7 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 ## Templates
 
 ```typescript
-import { html, component } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
 
 html`
     <p>${this.message}</p>

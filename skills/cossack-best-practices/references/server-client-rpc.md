@@ -3,8 +3,7 @@
 Call `this.method(args)`. If the method has `@Server()` and the caller is in the browser, Cossack sends the request. Do not use `fetch()` for this.
 
 ```typescript
-import { Cossack, Page, Server, Client, State, input, type InputOf } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, Client, State, input, type InputOf, html } from '@cossackframework/core';
 
 const renameInput = input.object({ id: input.string(), title: input.string({ required: true, maxLength: 200 }) });
 

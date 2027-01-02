@@ -10,8 +10,7 @@ With the SSE transport, the server sends state updates to every connected browse
 ## Usage
 
 ```typescript
-import { Page, State, Server, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Page, State, Server, Cossack, html } from '@cossackframework/core';
 
 @Page({ transport: 'sse' })
 export default class LiveCounter extends Cossack {
@@ -117,9 +116,7 @@ Do not put the session token in the captured value. Use a fingerprint that chang
 On HTTP and SSE pages, a server method can be an `async *` generator. Its state reaches the caller after each `yield`. On Cloudflare SSE pages, the other subscribers see it too. Use it for chat or AI responses:
 
 ```typescript
-import { Page, State, Server, Client, ClientState, Cossack } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html } from '@cossackframework/renderer';
+import { Page, State, Server, Client, ClientState, Cossack, input, html } from '@cossackframework/core';
 
 interface ChatMessage {
     role: 'user' | 'assistant';

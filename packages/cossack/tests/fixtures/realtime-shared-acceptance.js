@@ -36,7 +36,7 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/components/CartBadge.ts', `
     import { Component, Cossack, Server, State } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { perUser } from '../realtime-fixture';
     @Component({ transport: 'websocket', scope: perUser })
     export class CartBadge extends Cossack {
@@ -56,7 +56,7 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/components/Echo.ts', `
     import { Client, ClientState, Component, Cossack, Server } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Component() export class Echo extends Cossack {
       @ClientState() reply = '';
       @Server() hello() { return 'hello ' + (this.user?.id ?? 'guest'); }
@@ -66,7 +66,7 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/pages/(live)/layout.ts', `
     import { Cossack, Page, Server, State } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { perUser } from '../../realtime-fixture';
     @Page({ transport: 'websocket', scope: perUser })
     export default class LiveLayout extends Cossack {
@@ -85,14 +85,14 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/pages/(live)/live-a/index.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { component, html } from '@cossackframework/renderer';
+    import { component, html } from '@cossackframework/core';
     import { CartBadge } from '../../../components/CartBadge';
     @Page({ transport: 'http' })
     export default class LiveA extends Cossack { render() { return html\`<h1>Page A</h1>\${component(CartBadge)}\`; } }
   `);
   await write('src/pages/(live)/live-b/[item]/index.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { component, html } from '@cossackframework/renderer';
+    import { component, html } from '@cossackframework/core';
     import { CartBadge } from '../../../../components/CartBadge';
     // A page policy that denies one param value.
     const denyBlocked = async (c: any, next: () => Promise<void>) => {
@@ -104,14 +104,14 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/pages/shop/index.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { component, html } from '@cossackframework/renderer';
+    import { component, html } from '@cossackframework/core';
     import { CartBadge } from '../../components/CartBadge';
     @Page({ transport: 'http' })
     export default class Shop extends Cossack { render() { return html\`<h1>Shop</h1>\${component(CartBadge)}\`; } }
   `);
   await write('src/pages/echo-room/index.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { component, html } from '@cossackframework/renderer';
+    import { component, html } from '@cossackframework/core';
     import { Echo } from '../../components/Echo';
     @Page({ transport: 'websocket' })
     export default class EchoRoom extends Cossack { render() { return html\`<h1>Echo room</h1>\${component(Echo)}\`; } }

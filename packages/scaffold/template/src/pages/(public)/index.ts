@@ -1,6 +1,4 @@
-import { Client, ClientState, Cossack, Page, Server, State } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { component, html } from '@cossackframework/renderer';
+import { Client, ClientState, Cossack, Page, Server, State, input, component, html } from '@cossackframework/core';
 import { Chat, type ChatMessage } from '../../components/Chat';
 
 @Page({ transport: 'sse', scope: () => 'home-chat-demo' })

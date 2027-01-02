@@ -1,5 +1,4 @@
-import { html, live, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
-import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
+import { Cossack, Component, Client, ClientState, html, live, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/core";
 import type { InputAttributes, GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
 

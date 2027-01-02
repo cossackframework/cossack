@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString, ifDefined } from '@cossackframework/renderer';
+import { component, html, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { MessageScroller, type MessageScrollerProps } from '../src/components/MessageScroller';
 const props: MessageScrollerProps = {id:'messages',label:'Conversation'};
 it('renders a named native keyboard viewport and preserves independent content',()=>{

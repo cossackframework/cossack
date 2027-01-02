@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, html, component } from '@cossackframework/core';
 import { Badge, Button, Card } from '@cossackframework/ui';
 
 @Page({

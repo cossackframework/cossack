@@ -1,5 +1,4 @@
-import { html, component } from '@cossackframework/renderer';
-import { Cossack, Component, ClientState, Client } from '@cossackframework/core';
+import { Cossack, Component, ClientState, Client, html, component } from '@cossackframework/core';
 import { Command, type CommandProps, type CommandItem as NativeCommandItem } from '../../components/Command.js';
 import { Icon } from '../../icons/Icon.js';
 import { Kbd } from '../../components/Kbd.js';

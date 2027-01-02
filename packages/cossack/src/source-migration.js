@@ -10,7 +10,7 @@ const DATABASE = '@cossackframework/database';
 export const LAST_RELEASE_BEFORE_SOURCE_CHANGES = '1.0.0-rc.4';
 
 /** Pages of new projects that nobody edited, by the hash of their old text. */
-const TEMPLATE_PAGES = new Map([['77ae0a0465964adad623b172800d573d8c3a3e3f581cf9b2b79d2411dbbec6d0', 'src/pages/(public)/contact.ts']]);
+const TEMPLATE_PAGES = new Map([['77ae0a0465964adad623b172800d573d8c3a3e3f581cf9b2b79d2411dbbec6d0', 'src/pages/(public)/contact/index.ts']]);
 
 async function newTemplatePage(text) {
   const page = TEMPLATE_PAGES.get(createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex'));
@@ -309,9 +309,9 @@ function removedFormNames(source) {
 }
 
 /** The TypeScript files of `src`, from the root of the project. */
-export async function sourceFiles(root) {
+export async function sourceFiles(root, folder = 'src') {
   const files = [];
-  for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
+  for (const entry of await fs.readdir(path.join(root, folder), { recursive: true, withFileTypes: true }).catch(() => [])) {
     const relative = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
     if (entry.isFile() && /(?<!\.d)\.[cm]?tsx?$/.test(entry.name) && !relative.includes('/node_modules/')) files.push(relative);
   }
@@ -367,6 +367,10 @@ export async function planSourceMigration(root, planned = new Map()) {
   return { writes, notes };
 }
 
-export async function applySourceMigration(root, { writes }) {
-  for (const [relative, text] of writes) await fs.writeFile(path.join(root, relative), text);
+export async function applySourceMigration(root, { writes, deletes = [] }) {
+  for (const [relative, text] of writes) {
+    await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true });
+    await fs.writeFile(path.join(root, relative), text);
+  }
+  for (const relative of deletes) await fs.rm(path.join(root, relative), { force: true });
 }

@@ -1,6 +1,5 @@
-import { HeadTag } from '@cossackframework/core';
+import { HeadTag, escapeHtml } from '@cossackframework/core';
 import { __stringifyWire, isStyleTag } from '@cossackframework/core/internal';
-import { escapeHtml } from '@cossackframework/renderer';
 import { minifyHtml, renderComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 
 export interface TemplateHelpers {

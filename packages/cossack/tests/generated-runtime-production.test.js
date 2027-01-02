@@ -95,14 +95,14 @@ async function writeRpcViews(root) {
   `);
   await write('src/pages/rpc/layout.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { ReportService } from '../../services/rpc-report';
     @Page({ transport: 'http', services: [ReportService] })
     export default class RpcLayout extends Cossack { render() { return html\`\${this.children}\`; } }
   `);
   for (const transport of ['http', 'sse']) await write(`src/pages/rpc/${transport}/index.ts`, `
     import { Cossack, Page, Server, Client, ClientState, Inject, rpc$, input } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { ReportService } from '../../../services/rpc-report';
     @Page({ transport: '${transport}' })
     export default class RpcPage extends Cossack {
@@ -179,7 +179,7 @@ async function writeRpcViews(root) {
   `);
   await write('src/pages/native-upload/index.ts', `
     import { Cossack, Page, Server, Client, ClientState, rpc$ } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ transport: 'http' }) export default class NativeUpload extends Cossack {
       @ClientState() output = ''; @ClientState() failure = ''; @ClientState() uploadProgress = 0;
       @Server() async upload(file: File) {
@@ -217,14 +217,14 @@ async function writeCookieRpc(root) {
   `);
   await write('src/pages/cookie-rpc/layout.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { CookieService } from '../../services/cookie-result';
     @Page({ transport: 'http', services: [CookieService] })
     export default class CookieLayout extends Cossack { render() { return html\`\${this.children}\`; } }
   `);
   await write('src/pages/cookie-rpc/index.ts', `
     import { Cossack, Page, Server, Client, ClientState, Inject, cookie, rpc$ } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { cookieResult, CookieService } from '../../services/cookie-result';
     @Page({ transport: 'http' }) export default class CookiePage extends Cossack {
       @Inject(CookieService) private service!: CookieService;
@@ -257,7 +257,7 @@ async function writeCookieRpc(root) {
   `);
   await write('src/pages/cookie-rpc/target/index.ts', `
     import { Cossack, Page, State, flashed, old } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ transport: 'http' }) export default class Target extends Cossack {
       @State() notice = ''; @State() title = '';
       async init() { this.notice = flashed<string>('success') ?? ''; this.title = old<string>('title') ?? ''; }
@@ -271,7 +271,7 @@ async function writeOptimisticRollback(root) {
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, 'index.ts'), `
       import { Cossack, Page, State, ClientState, Server, Client, Optimistic, optimistic, input } from '@cossackframework/core';
-      import { html } from '@cossackframework/renderer';
+      import { html } from '@cossackframework/core';
       @Page({ transport: '${transport}' }) export default class OptimisticPage extends Cossack {
         @State() count = 0;
         @State() cart = { rows: [1] };
@@ -765,7 +765,7 @@ it('serves hashed build output before the framework and public files behind poli
   await fs.mkdir(path.join(root, 'src/pages/vault'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/vault/index.ts'), `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({ middlewares: [async (c, next) => {
       if (c.req.header('x-vault') !== 'open') return c.text('vault denied', 403);
       await next(); c.header('x-vault-policy', 'ran');
@@ -860,7 +860,7 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
   };
   await write('src/pages/index.ts', `
     import { Cossack, Page as View } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { routes } from 'virtual:cossack-routes';
     @View() class Home extends Cossack {
       render() { return html\`<a id="user-link" href=\${routes('/users/[id]', {id:'雪/a?b#c'})}>User</a>
@@ -871,14 +871,14 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
   await fs.rm(path.join(root, 'src/pages/index'), { recursive: true, force: true });
   for (const [file, label] of [['layout.ts', 'root'], ['(account)/layout.ts', 'group']]) {
     await write('src/pages/' + file, `
-      import { Cossack, Page } from '@cossackframework/core'; import { html } from '@cossackframework/renderer';
-      @Page({middlewares:[async(c,next)=>{c.set('urlTrace',[...(c.get('urlTrace')??[]),'${label}']);await next();}]})
+      import { Cossack, Page, html } from '@cossackframework/core';
+       @Page({middlewares:[async(c,next)=>{c.set('urlTrace',[...(c.get('urlTrace')??[]),'${label}']);await next();}]})
       export default class Layout extends Cossack { render(){return html\`<section>\${this.children}</section>\`;} }
     `);
   }
   await write('src/pages/(account)/users/[id]/index.ts', `
-    import { Cossack, Page as View, State } from '@cossackframework/core'; import { html } from '@cossackframework/renderer';
-    @View({middlewares:[async(c,next)=>{c.set('urlTrace',[...(c.get('urlTrace')??[]),'page']);await next();}]})
+    import { Cossack, Page as View, State, html } from '@cossackframework/core';
+     @View({middlewares:[async(c,next)=>{c.set('urlTrace',[...(c.get('urlTrace')??[]),'page']);await next();}]})
     class User extends Cossack {
       @State() id=''; @State() order='';
       async init(){this.id=this.c.req.param('id')??'';this.order=(this.c.get('urlTrace') as string[]).join(',');if(this.id==='fail')throw new Error('private-url-error');}
@@ -887,8 +887,8 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
     export {User as default};
   `);
   await write('src/pages/docs/[...path]/index.ts', `
-    import { Cossack, Page, State } from '@cossackframework/core'; import { html } from '@cossackframework/renderer';
-    @Page() export default class Docs extends Cossack {
+    import { Cossack, Page, State, html } from '@cossackframework/core';
+     @Page() export default class Docs extends Cossack {
       @State() path=''; async init(){this.path=this.c.req.param('path')??'';}
       render(){return html\`<p id="doc-path">\${this.path}</p>\`;}
     }
@@ -897,7 +897,7 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
 export const GET=defineApi({handler:({c})=>c.json({id:c.req.param('id')})});
   `);
   for (const [file, marker] of [['(account)/error/index.ts', 'GROUP_ERROR'], ['error/index.ts', 'ROOT_ERROR'], ['404/index.ts', 'ROOT_NOT_FOUND']]) {
-    await write('src/pages/' + file, `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    await write('src/pages/' + file, `import { Cossack, Page, html } from '@cossackframework/core';
       @Page() export default class Boundary extends Cossack{render(){return html\`<p>${marker}</p>\`;}}
     `);
   }

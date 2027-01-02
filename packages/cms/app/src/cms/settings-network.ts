@@ -1,6 +1,5 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
+import { Client, ClientState, Component, Cossack, html, type TemplateResult, component } from '@cossackframework/core';
 import { Checkbox, Field, Input, NativeSelect } from '@cossackframework/ui';
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { isCmsError, type Principal } from '@cossackframework/cms';
 import type { CmsNetwork, NetworkSettings } from '@cossackframework/cms/server';
 import type { SiteExportPolicy } from '@cossackframework/cms/server/internal';

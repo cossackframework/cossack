@@ -4,7 +4,7 @@ import { parseSync } from 'vite';
 import { buildRoutesManifest, classifyRoute, computeRouteIds, filePathToHttpRoute, type RoutesManifest } from './route-ids.js';
 import { scanPageSources } from './plugin-sources.js';
 import { mountedPackages, servedFile, servedSpecifier } from './package-mounts.js';
-import { httpHandlerAnswersGet, isHttpHandlerProgram } from './page-inspection.js';
+import { hasDefaultExport, httpHandlerAnswersGet, isHttpHandlerProgram } from './page-inspection.js';
 
 export const ROUTES_MODULE_ID = 'virtual:cossack-routes';
 export const ROUTES_SOURCE_PATH = '.cossack/routes.ts';
@@ -55,18 +55,23 @@ export function scanPagesDir(
   return { pageKeys: pageKeys.sort(), layoutKeys: layoutKeys.sort(), markdownKeys: markdownKeys.sort() };
 }
 
-const handlerSyntax = new Map<string, { size: number; mtimeMs: number; handler: boolean; get: boolean }>();
+const moduleFacts = new Map<string, { size: number; mtimeMs: number; handler: boolean; get: boolean; page: boolean }>();
+
+function factsOf(file: string) {
+  const { size, mtimeMs } = statSync(file);
+  const cached = moduleFacts.get(file);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached;
+  const facts = { size, mtimeMs, ...pageModule(readFileSync(file, 'utf8')) };
+  moduleFacts.set(file, facts);
+  return facts;
+}
 
 export function discoverHttpHandlers(projectRoot: string, pageKeys: readonly string[], sources: Record<string, string> = {}, options: { get?: boolean } = {}): string[] {
   const handlers: string[] = [];
   for (const key of pageKeys) {
     if (!key.endsWith('.ts') || classifyRoute(filePathToHttpRoute(key)) !== 'page') continue;
-    const file = resolve(projectRoot, (sources[key] ?? key).slice(1));
-    const { size, mtimeMs } = statSync(file);
-    const cached = handlerSyntax.get(file);
-    const syntax = cached && cached.size === size && cached.mtimeMs === mtimeMs ? cached : { size, mtimeMs, ...handlerSource(readFileSync(file, 'utf8')) };
-    handlerSyntax.set(file, syntax);
-    if (options.get ? syntax.get : syntax.handler) handlers.push(key);
+    const facts = factsOf(resolve(projectRoot, (sources[key] ?? key).slice(1)));
+    if (options.get ? facts.get : facts.handler) handlers.push(key);
   }
   return handlers;
 }
@@ -76,16 +81,36 @@ export function discoverGetHandlers(projectRoot: string, includeMarkdown = false
   return discoverHttpHandlers(projectRoot, pageKeys, sources, { get: true });
 }
 
-function handlerSource(code: string): { handler: boolean; get: boolean } {
+function pageModule(code: string): { handler: boolean; get: boolean; page: boolean } {
   try {
     const result = parseSync('page.ts', code);
-    if (result.errors?.length) return { handler: false, get: false };
-    return { handler: isHttpHandlerProgram(result.program), get: httpHandlerAnswersGet(result.program) };
-  } catch { return { handler: false, get: false }; }
+    if (result.errors?.length) return { handler: false, get: false, page: false };
+    const handler = isHttpHandlerProgram(result.program);
+    return { handler, get: httpHandlerAnswersGet(result.program), page: !handler && hasDefaultExport(result.program) };
+  } catch { return { handler: false, get: false, page: false }; }
+}
+
+/** The path that a page such as `src/pages/about.ts` must have, or null. `path` is its path in the project. */
+export function folderOfFlatPage(path: string, code: string): string | null {
+  return isFlatPath(path) && pageModule(code).page ? path.replace(/\.ts$/, '/index.ts') : null;
+}
+
+const isFlatPath = (path: string) => /^\/?src\/(?:plugins\/[^/]+\/)?pages\/.+\.ts$/.test(path) && !/(?:^|\/)(?:index|layout|loading)\.ts$|\.(?:d|test|spec)\.ts$/.test(path)
+  && classifyRoute(filePathToHttpRoute(path.replace(/^\/?src\/(?:plugins\/[^/]+\/)?/, '/src/'))) !== 'api';
+
+function refuseFlatPages(projectRoot: string, pageKeys: readonly string[], sources: Record<string, string>): void {
+  const moves = pageKeys.flatMap(key => {
+    const path = (sources[key] ?? key).slice(1);
+    return isFlatPath(path) && factsOf(resolve(projectRoot, path)).page ? [`  Move ${path} to ${path.replace(/\.ts$/, '/index.ts')}`] : [];
+  });
+  if (!moves.length) return;
+  throw Object.assign(new Error(`[Cossack] COSSACK_PAGE_FILE_FLAT: a page is the index.ts of a folder, and its relative imports need one more ../ there.\n${moves.join('\n')}`),
+    { code: 'COSSACK_PAGE_FILE_FLAT' });
 }
 
 export function discoverRoutes(projectRoot: string, includeMarkdown = false): RoutesManifest {
   const { pageKeys, layoutKeys, sources, plugins, origins } = scanPageSources(projectRoot, includeMarkdown);
+  refuseFlatPages(projectRoot, pageKeys, sources);
   const handlers = discoverHttpHandlers(projectRoot, pageKeys, sources);
   const manifest = buildRoutesManifest(pageKeys, layoutKeys, computeRouteIds(pageKeys, layoutKeys), { handlers, owners: plugins });
   const pluginSources = Object.fromEntries(Object.entries(sources).filter(([key, source]) => key !== source));
@@ -110,7 +135,7 @@ export function renderRouteSource(manifest: RoutesManifest): string {
   const patterns = Object.fromEntries(manifest.routes.filter(route => route.addressable).map(route => [route.name, route.pattern]));
   const apiModules = manifest.routes.filter(route => route.kind === 'api' && route.addressable)
     .map(route => `  ${JSON.stringify(route.name)}: typeof import(${JSON.stringify(manifest.specifiers?.[route.filePath] ?? '..' + (manifest.sources?.[route.filePath] ?? route.filePath))});`).join('\n');
-  return GENERATED_HEADER + "import { createRouteBuilder } from '@cossackframework/core/routes';\n" +
+  return GENERATED_HEADER + "import { createRouteBuilder } from '@cossackframework/core';\n" +
     `export const routePatterns = ${JSON.stringify(patterns, null, 2)} as const;\n` +
     'export const routes = createRouteBuilder(routePatterns);\n' +
     "import type { ApiMethods, ApiRawInput, ApiOutput } from '@cossackframework/framework/api';\n" +

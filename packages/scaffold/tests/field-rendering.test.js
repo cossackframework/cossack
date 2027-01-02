@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
 import { renderRecipe, resolveRecipe } from '../src/index.js';
-import { Cossack, createForm } from '../../core/dist/index.js';
-import { input } from '../../core/dist/input.js';
+import { Cossack, createForm, input } from '../../core/dist/index.js';
 import { html, component, renderToString } from '../../renderer/dist/index.js';
 import { Field, Input, PasswordInput, Alert, Button } from '../../ui/dist/index.js';
 

@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Combobox, Icon, Textarea } from '@cossackframework/ui';
 import { mentionToken, noteParts, type Note, type NoteRange, type NoteStatus, type NoteThread } from '@cossackframework/cms/internal';
 import { avatar, type Someone } from './collab/presence';

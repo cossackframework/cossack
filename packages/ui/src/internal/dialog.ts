@@ -1,4 +1,4 @@
-import { PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
+import { PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/core';
 import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 
 export type DialogControlProps = Omit<GlobalAttributes<HTMLDialogElement>, 'role' | 'aria-modal' | 'tabindex'> & {

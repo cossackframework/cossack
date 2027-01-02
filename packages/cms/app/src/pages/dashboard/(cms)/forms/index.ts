@@ -1,7 +1,5 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, State, type HeadValue, input, html, component, type TemplateResult } from '@cossackframework/core';
 import { AlertDialog, Badge } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
 import { evaluateRule } from '@cossackframework/cms/internal';
 import { bulkBar, type BulkChoice } from '#app/dashboard/bulk';

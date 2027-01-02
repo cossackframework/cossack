@@ -5,7 +5,7 @@ A notification is a message to one user, by email or in the app. You define temp
 On Cloudflare, `cossack add notifications` creates `src/notifications/index.ts` with an example template, a store, an email provider and the job. It needs the `jobs` feature. `MAIL_FROM` is the sender address. Users receive nothing until their preference in `cossack_notification_preferences` is on.
 
 ```ts
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import {
   createNotificationRuntime, defineNotificationTemplate, notificationHtml,
 } from '@cossackframework/core/notifications';

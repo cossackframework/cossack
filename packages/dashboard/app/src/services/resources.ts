@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { ActionValidationError, ClientVisibleError } from '@cossackframework/core';
-import { validate } from '@cossackframework/core/input';
+import { ActionValidationError, ClientVisibleError, validate } from '@cossackframework/core';
 import type { DashboardResource, ResourceField, ResourceFieldType, ResourceRule } from '@cossackframework/dashboard';
 import { Contains, constraintViolation, In, modelMetadata, type BaseEntity, type EntityMetadata } from '@cossackframework/database';
 import type { PublicUser } from '../auth';

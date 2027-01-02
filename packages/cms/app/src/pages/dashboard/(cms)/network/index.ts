@@ -1,7 +1,6 @@
 import { networkAdminIds } from '#app/cms/network-accounts';
-import { Cossack, Page, server$, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, server$, type HeadValue, html, component } from '@cossackframework/core';
 import { Card, CardBody } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { linkButton, notice, pageHeader } from '#app/cms/ui';
 import { requireNetworkAdmin } from '#app/cms/guards';
 import { network } from '#app/cms/network-ui';

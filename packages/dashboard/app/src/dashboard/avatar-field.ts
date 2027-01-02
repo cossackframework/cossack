@@ -1,4 +1,4 @@
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
+import { html, component, type TemplateResult } from '@cossackframework/core';
 import { Avatar, Button, Field, Input } from '@cossackframework/ui';
 
 export const AVATAR_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif';

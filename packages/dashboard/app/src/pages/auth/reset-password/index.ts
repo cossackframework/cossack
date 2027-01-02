@@ -1,6 +1,5 @@
-import { Cossack, ClientVisibleError, Page, Server, createForm, type HeadValue } from '@cossackframework/core';
+import { Cossack, ClientVisibleError, Page, Server, createForm, type HeadValue, html, component } from '@cossackframework/core';
 import { Field, PasswordInput, Button, Alert } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { resetPassword } from '#app/auth';
 import { resetPasswordInput, type ResetPasswordInput } from '#app/auth-input';
 

@@ -1,7 +1,5 @@
-import { Cossack, createForm, Page, Server, type HeadValue } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { Cossack, createForm, Page, Server, type HeadValue, input, type InputOf, component, html } from '@cossackframework/core';
 import { Alert, Button, Field, Form, Input, Textarea } from '@cossackframework/ui';
-import { component, html } from '@cossackframework/renderer';
 
 const contact = input.object({
     name: input.string({ required: true, minLength: 2, maxLength: 120, message: () => __('Please enter your name') }),

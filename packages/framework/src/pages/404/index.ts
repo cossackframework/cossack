@@ -1,5 +1,4 @@
-import { Cossack, Page, HeadContext, HeadValue } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, HeadContext, HeadValue, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class NotFoundPage extends Cossack {

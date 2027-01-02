@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { DropdownMenu } from '../src/components/DropdownMenu';
 import { ContextMenu } from '../src/components/ContextMenu';
 

@@ -46,14 +46,14 @@ export async function writeWorkerPolicyAcceptance(root) {
   `);
   await write('src/pages/rpc-policy/layout.ts', `
     import {Cossack,Page} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import {PostActions} from '../../services/PostActions';
     @Page({services:[PostActions]}) export default class PolicyLayout extends Cossack {render(){return html\`\${this.children}\`;}}
   `);
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/rpc-policy/${transport}/index.ts`, `
       import {Cossack,Page,Server,Client,ClientState,State,Inject,rpc$} from '@cossackframework/core';
-      import {html} from '@cossackframework/renderer';
+      import { html } from '@cossackframework/core';
       import {PostActions} from '../../../services/PostActions';
       import {policy,lookup,jsonInput,fileInput,save} from '../../../post-policy';
       @Page({transport:'${transport}'}) export default class PolicyPage extends Cossack {
@@ -94,7 +94,7 @@ export async function writeWorkerPolicyAcceptance(root) {
   `);
   await write('src/pages/rpc-policy/record/[id]/index.ts', `
     import {Cossack,Page,State} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import {policy,lookup} from '../../../../post-policy';
     @Page() export default class RecordPage extends Cossack {
       @State() title=''; @State() permissions={read:false,edit:false};

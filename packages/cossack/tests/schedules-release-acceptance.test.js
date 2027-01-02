@@ -31,7 +31,7 @@ return c.json({id:await runtime.runOnce(data.invalid?'invalid':'hourly-record',{
 catch{return c.json({code:'SCHEDULE_DISPATCH_REJECTED'},422);}}});
 export const GET=defineApi({handler:async({c}:any)=>c.json({schedules:createSchedules(c.env).list(),jobs:await createJobs(c.env).inspect()})});`);
   await fs.writeFile(path.join(root, 'schedules-types.ts'), `import {createScheduleRuntime,validateScheduleDefinitions} from '@cossackframework/core/schedules';
-import {createJobRuntime,defineJob,LocalJobAdapter,MemoryJobStore} from '@cossackframework/core/jobs';import {input} from '@cossackframework/core/input';
+import {createJobRuntime,defineJob,LocalJobAdapter,MemoryJobStore} from '@cossackframework/core/jobs';import { input } from '@cossackframework/core';
 const dispatcher=createJobRuntime({namespace:'staging',adapter:new LocalJobAdapter(),store:new MemoryJobStore(),jobs:{record:defineJob({schema:input.object({value:input.string()}),handle(){}})}});
 const literal={name:'hourly',cron:'0 * * * *',job:'record',payload:{value:'ok'},scope:{}} as const;
 const runtime=createScheduleRuntime({schedules:[literal],dispatcher});void runtime.runOnce('hourly',{scheduledTime:0});

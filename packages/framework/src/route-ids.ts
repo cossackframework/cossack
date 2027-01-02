@@ -1,4 +1,5 @@
-import { routeParameters, __textHash, type RouteParameter } from '@cossackframework/core/routes';
+import type { RouteParameter } from '@cossackframework/core';
+import { routeParameters, __textHash } from '@cossackframework/core/routes';
 export { routeParameters };
 
 export const APP_ROUTE_ID = 'cossack_app';

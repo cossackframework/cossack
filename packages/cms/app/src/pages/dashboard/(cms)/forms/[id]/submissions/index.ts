@@ -1,7 +1,5 @@
-import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, Server, Client, type HeadValue, input, html, component, type TemplateResult } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
 import { displayValue, SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms/internal';
 import type { LoadedForm } from '@cossackframework/cms/server/internal';

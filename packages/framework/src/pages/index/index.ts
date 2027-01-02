@@ -1,5 +1,4 @@
-import { Cossack, Page, type HeadContext, type HeadValue } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Cossack, Page, type HeadContext, type HeadValue, component, html } from '@cossackframework/core';
 import { Badge, Card, Icon, Typography } from '@cossackframework/ui';
 import { ArrowRightIcon } from '@cossackframework/solar-icons/arrow-right';
 import { demoCatalog } from '../../demo-catalog.js';

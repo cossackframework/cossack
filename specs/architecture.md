@@ -9,7 +9,7 @@ Libraries never import `framework` or an application. Core and renderer code use
 | Package | Role |
 | --- | --- |
 | `core` | Base class, decorators, state, RPC clients, input schemas, and the portable models for jobs, schedules, notifications, storage, workflows and hooks. |
-| `renderer` | `html` templates, SSR, hydration, directives, scoped CSS. |
+| `renderer` | `html` templates, SSR, hydration, directives, scoped CSS. Core exports the part that applications use, and `removed-exports.ts` in `framework` refuses the second path. |
 | `framework` | Router, transports, Vite plugins, client navigation, config, cache, SSG, Durable Objects. |
 | `node-adapter` | Hono server, WebSocket runtime, static assets, local storage, email. It depends on core only. |
 | `auth` | Sessions, passwords, OAuth, passkeys, two-factor, Turnstile, resource policies. It depends on neither framework nor database. |
@@ -82,6 +82,7 @@ Core imports the private `#cossack-environment` entry. Its browser condition set
 
 ## Routes
 
+- A page is `<name>/index.ts`. `discoverRoutes` refuses another TypeScript file with a default export below `src/pages`, except for an endpoint. A Markdown page can be a flat file.
 - `core/routes` builds URLs. The ID of a page or layout is a hash of its path, so it stays the same between builds. `framework/route-ids` owns route identity, layout ancestry and 404 selection. The Node-only `route-codegen` scans files for Vite and the CLI and writes `.cossack/routes.ts`.
 - A module is an endpoint when it exports `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. Each handler has the mark `Symbol.for('cossack.endpoint')`, which `defineApi`, `defineMcp` and the handlers of `auth` set and `RateLimit` keeps. `framework/endpoint` refuses an unmarked handler, a default function and a class without `render()` at registration. The build and `cossack check` report the cases that the source shows (`findEndpointMistake`).
 - `core/removed-methods` lists the lifecycle methods that no longer exist, with their replacement.
@@ -104,7 +105,7 @@ Core imports the private `#cossack-environment` entry. Its browser condition set
 
 ### Server input and authorization
 
-Before an action runs, the dispatcher checks that it is in the class's server-method metadata, applies its rate limit, parses input with the `core/input` schema and runs `@Server({ authorize })`. Only `true` grants access. A native call of the same method on the server skips these gates, so internal callers must check for themselves.
+Before an action runs, the dispatcher checks that it is in the class's server-method metadata, applies its rate limit, parses input with its `input` schema and runs `@Server({ authorize })`. Only `true` grants access. A native call of the same method on the server skips these gates, so internal callers must check for themselves.
 
 `auth` owns `createResourcePolicy()`. If a record can change between the check and the write, the write must repeat the ownership condition.
 
@@ -150,7 +151,7 @@ SSR renders in passes until no `server$` field is pending. `ServerRenderPass` ke
 
 ### URL state and navigation
 
-`core/url-state` parses and builds typed query state for pages. RPC methods get query values as arguments, because their own URL is the transport's.
+`core/src/shared/url-state.ts` parses and builds typed query state for pages. RPC methods get query values as arguments, because their own URL is the transport's.
 
 `framework/src/client/navigation-owner.ts` and `client/app.ts` own navigation:
 

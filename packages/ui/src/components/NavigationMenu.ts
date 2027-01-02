@@ -1,5 +1,4 @@
-import { html, component, repeat, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
-import { Client, Cossack, Component } from '@cossackframework/core';
+import { Client, Cossack, Component, html, component, repeat, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, AnchorAttributes, ControlEvent } from '../native-attributes';
 import { Icon } from '../icons/Icon';
 import { AltArrowDownIcon as altArrowDownIcon } from '@cossackframework/solar-icons/alt-arrow-down';

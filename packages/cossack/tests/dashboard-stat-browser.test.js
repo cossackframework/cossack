@@ -37,7 +37,8 @@ it.each(['package','ejected'])('renders the %s metric list with native values, e
     await fs.writeFile(path.join(root,'index.html'),`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app">${minifyHtml(renderToString(template(),{hydrate:true}))}</main><script type="module" src="/main.js"></script></body></html>`);
     await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};`);
     await fs.writeFile(path.join(root,'main.js'),`
-import './style.css';import {html,component,hydrate,render,ifDefined} from '@cossackframework/renderer';
+import './style.css';import { html, component, ifDefined } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {DashboardStat} from '${kind==='package'?'@cossackframework/ui/blocks':'./DashboardStat.ts'}';
 import {ArrowRightIcon} from '@cossackframework/solar-icons/arrow-right';
 const makeStats=${makeStats.toString()},baseStats=Object.freeze(makeStats(ArrowRightIcon).map(item=>Object.freeze(item)));

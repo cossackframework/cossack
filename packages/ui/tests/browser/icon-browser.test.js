@@ -25,7 +25,8 @@ it('draws sprite icons as <use> on the client, with the href bound', async () =>
     for (const name of ['renderer', 'core', 'ui']) await fs.symlink(path.join(repository, 'packages', name), path.join(scope, name), 'dir');
     await fs.writeFile(path.join(root, 'index.html'), `<html><head><meta charset="utf-8"></head><body><main id="app">${minifyHtml(renderToString(template(), { hydrate: true }))}</main><script type="module" src="/main.js"></script></body></html>`);
     await fs.writeFile(path.join(root, 'main.js'), `
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Icon} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app');let props={};
 window.update=patch=>{props={...props,...patch};render(template(props),container);};
@@ -75,8 +76,8 @@ it('binds attributes of a nested svg template in a component without fetching th
     for (const name of ['renderer', 'core', 'ui']) await fs.symlink(path.join(repository, 'packages', name), path.join(scope, name), 'dir');
     await fs.writeFile(path.join(root, 'index.html'), `<html><head><meta charset="utf-8"></head><body><main id="app">${minifyHtml(renderToString(template(), { hydrate: true }))}</main><script type="module" src="/main.js"></script></body></html>`);
     await fs.writeFile(path.join(root, 'main.js'), `
-import {html,svg,hydrate,render,component} from '@cossackframework/renderer';
-import {Cossack,Component} from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
+import { Cossack, Component, html, svg, component } from '@cossackframework/core';
 ${define}
 const template=${templateSource},container=document.querySelector('#app');let props={};
 window.update=patch=>{props={...props,...patch};render(template(props),container);};

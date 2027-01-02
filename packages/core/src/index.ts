@@ -11,7 +11,12 @@ export type { ServerUploadOptions, UploadStream } from './shared/upload-stream';
 export { isRealtimeComponent, realtimeComponentId } from './shared/realtime-owner';
 export { focusFirst, focusLast, focusNext, focusTrap, getTabbable } from './shared/focus-trap';
 export { connectStore, createStore, type ReactiveStore } from './shared/reactive-store';
-export { css, CSSResult, html, nothing, svg, TemplateResult, unsafeCSS, type CSSResultGroup, type SVGTemplateResult } from '@cossackframework/renderer';
+export {
+    bind, cache, component, createContext, css, CSSResult, escapeHtml, guard, html, ifDefined, isTemplateResult, join, key, live, nothing, preventDefault,
+    repeat, svg, TemplateResult, unsafeCSS, unsafeHTML, BindResult, CacheResult, type Context, type CSSResultGroup, GuardResult,
+    IfDefinedResult, KeyResult, LiveResult, PreventDefaultResult, type ReactiveController, type ReactiveControllerHost,
+    type RefCallback, RepeatResult, type SVGTemplateResult, UnsafeHTMLResult,
+} from '@cossackframework/renderer';
 export { createRouteBuilder, RouteUrlError, type RouteBuilder, type RouteParameter, type RouteParameters } from './shared/routes';
 export {
     Cossack, type BootstrapOptions, type CossackBoundaryInfo, type CossackOptions, type CossackRuntimeInfo, type SerializedComponentState,

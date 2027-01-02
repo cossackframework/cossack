@@ -1,7 +1,5 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, State, type HeadValue, input, component, html, type TemplateResult } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody } from '@cossackframework/ui';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { hasPermission, isCmsError, PERMISSIONS, type RichTextDoc, type ThemePresets } from '@cossackframework/cms';
 import { findBlock, flattenBlocks, updateBlock } from '@cossackframework/cms/internal';

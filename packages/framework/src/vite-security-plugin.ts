@@ -2441,7 +2441,7 @@ function refuseRemovedImports(code: string, id: string): void {
   const found = findRemovedImports(code);
   if (!found.length) return;
   const places = found.map(({ message, offset }) => `  ${id.split(/[?#]/)[0]}:${code.slice(0, offset).split('\n').length} ${message}`);
-  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: an import does not exist any more.\n${places.join('\n')}`);
+  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: an import has another name or path now.\n${places.join('\n')}`);
 }
 
 function typeAnnotationText(code: string, returnType: any): string | undefined {

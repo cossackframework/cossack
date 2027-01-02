@@ -1,4 +1,4 @@
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { expect, it, vi } from 'vitest';
 vi.mock('cloudflare:workers',()=>({WorkflowEntrypoint:class {constructor(_ctx:unknown,protected env:unknown){}}}));
 import {createCloudflareWorkflowProvider} from '../src/workflows/provider';

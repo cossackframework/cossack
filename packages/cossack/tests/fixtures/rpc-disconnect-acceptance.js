@@ -18,9 +18,9 @@ export default [async(c:any,next:any)=>{const key=c.req.header('X-Disconnect-Cas
 @Server()async hold(key:string,mode='hold'){return action(key,mode,getRequestContext()!.req.raw.signal);}
 onDispose(){const c=getRequestContext();const key=c?.req.header('X-Disconnect-Case');if(key){record(key).serviceDisposed++;record(key).cleanupContext.push({kind:'service',key,path:c!.req.path,aborted:c!.req.raw.signal.aborted});}}
 }`);
-  await write('src/pages/disconnect/layout.ts', `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';import {DisconnectService} from '../../services/DisconnectService';
+  await write('src/pages/disconnect/layout.ts', `import { Cossack, Page, html } from '@cossackframework/core';import {DisconnectService} from '../../services/DisconnectService';
 @Page({services:[DisconnectService]})export default class DisconnectLayout extends Cossack{render(){return html\`\${this.children}\`;}}`);
-  for (const transport of ['http', 'sse']) await write(`src/pages/disconnect/${transport}/index.ts`, `import {Cossack,Page,Server,Inject,getRequestContext} from '@cossackframework/core';import {html} from '@cossackframework/renderer';import {DisconnectService} from '../../../services/DisconnectService';import {record,action} from '../../../disconnect-audit';
+  for (const transport of ['http', 'sse']) await write(`src/pages/disconnect/${transport}/index.ts`, `import { Cossack, Page, Server, Inject, getRequestContext, html } from '@cossackframework/core';import {DisconnectService} from '../../../services/DisconnectService';import {record,action} from '../../../disconnect-audit';
 @Page({transport:'${transport}'})export default class DisconnectPage extends Cossack{
 @Inject(DisconnectService)service!:DisconnectService;private key='';
 @Server()async hold(key:string,mode='hold'){this.key=key;return action(key,mode,getRequestContext()!.req.raw.signal);}

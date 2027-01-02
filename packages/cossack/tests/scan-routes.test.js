@@ -180,7 +180,7 @@ describe('effective route metadata (RT-07)', () => {
     expect(extractRouteParams('/posts/:id?')).toEqual([{ name: 'id', catchAll: false, optional: true }]);
     write('src/pages/posts/[[id]]/index.ts', "@Page({ transport: 'http' })\nexport default class Posts {}");
     write('src/pages/posts/layout.ts', 'export default class PostsLayout {}');
-    write('src/pages/notes/[[id]].ts', "@Page({ transport: 'http' })\nexport default class Notes {}");
+    write('src/pages/notes/[[id]]/index.ts', "@Page({ transport: 'http' })\nexport default class Notes {}");
     write('src/pages/notes/index.ts', "@Page({ transport: 'http' })\nexport default class NotesIndex {}");
     const model = await buildEffectiveRouteModel(project());
     expect(model.pages.find(page => page.route === '/posts/:id?')).toMatchObject({
@@ -189,10 +189,10 @@ describe('effective route metadata (RT-07)', () => {
     });
     expect(model.pages.map(page => page.route)).toEqual(expect.arrayContaining(['/notes', '/notes/:id?']));
 
-    write('src/pages/posts/[id].ts', "@Page({ transport: 'http' })\nexport default class Post {}");
+    write('src/pages/posts/[id]/index.ts', "@Page({ transport: 'http' })\nexport default class Post {}");
     await expect(buildEffectiveRouteModel(project())).rejects.toThrow(/Duplicate page route/);
-    fs.rmSync(path.join(project(), 'src/pages/posts/[id].ts'));
-    write('src/pages/docs/[[...slug]].ts', 'export default class Docs {}');
+    fs.rmSync(path.join(project(), 'src/pages/posts/[id]/index.ts'));
+    write('src/pages/docs/[[...slug]]/index.ts', 'export default class Docs {}');
     await expect(buildEffectiveRouteModel(project())).rejects.toMatchObject({ code: 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' });
   });
 

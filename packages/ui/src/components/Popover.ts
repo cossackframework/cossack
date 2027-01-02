@@ -1,5 +1,4 @@
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component, Client, createRef, type RefObject } from "@cossackframework/core";
+import { Cossack, Component, Client, createRef, type RefObject, html } from "@cossackframework/core";
 import type { ButtonAttributes, GlobalAttributes } from "../native-attributes";
 
 export type PopoverContentProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-modal'>;

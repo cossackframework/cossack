@@ -49,10 +49,6 @@
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"
     },
-    "./input": {
-      "types": "./dist/input.d.ts",
-      "import": "./dist/input.js"
-    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
@@ -72,10 +68,6 @@
     "./runtime-capabilities": {
       "types": "./dist/shared/runtime-capabilities.d.ts",
       "import": "./dist/shared/runtime-capabilities.js"
-    },
-    "./url-state": {
-      "types": "./dist/shared/url-state.d.ts",
-      "import": "./dist/shared/url-state.js"
     },
     "./routes": {
       "types": "./dist/shared/routes.d.ts",

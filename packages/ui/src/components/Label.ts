@@ -1,6 +1,5 @@
 import type { LabelAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type LabelProps = LabelAttributes & {
     /** ID of the form control. */

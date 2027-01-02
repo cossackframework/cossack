@@ -1,6 +1,6 @@
 /** To make a theme, copy this directory to `src/plugins/<your-theme>/` and rename it in `plugin.json`.
 Then activate it under Appearance → Themes. */
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import { presetStyle, type LayoutContext } from '@cossackframework/cms';
 import { accentStyle, measureStyle, typographyCss } from '../parts/options';
 
