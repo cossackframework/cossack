@@ -1,5 +1,8 @@
+const DEFERRED_DATA = 'Load the data with `server$(…, { initial, defer: true })` and read its state with `this.resourceStatus$(…)`.';
 const REMOVED_METHODS: Readonly<Record<string, string>> = {
     get: 'A page reads data with server$() and uses init() for guards and redirects. An HTTP endpoint exports `GET = defineApi(…)` from `@cossackframework/framework/api`.',
+    clientInit: DEFERRED_DATA,
+    loadingTemplate: DEFERRED_DATA,
 };
 const accepted = new WeakSet<Function>();
 

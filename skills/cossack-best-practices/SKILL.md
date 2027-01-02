@@ -34,7 +34,7 @@ cossack docs --package @cossackframework/core --symbols --symbol Storage --json 
 | No decorator, otherwise (also `init()`) | Server | No | No, the call throws |
 
 - Mark every handler `@Client()` or `@Server()`. Do not depend on the default.
-- `render`, `head`, `onMount`, `onCleanup`, `clientInit` and `loadingTemplate` need no decorator.
+- `render`, `head`, `onMount` and `onCleanup` need no decorator.
 - Arguments and client state come from the visitor. In each `@Server()` method, validate them (`@Server({ input })`), read the user from `this.user`, and check access to the record.
 - Never put secrets in `@Client()`, `@Shared()`, field initializers, or helpers that those call.
 
@@ -62,6 +62,8 @@ export const GET = defineApi({ handler: async ({ c }) => c.json(await User.find(
 
 Export `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. A plain function, a default export or a class is an error.
 
+A handler with a required `input.body` accepts only JSON, so a form on another site cannot call it. A `POST` handler without `input.body`, or with an optional one, that trusts the session cookie must check `Sec-Fetch-Site` or `Origin`.
+
 For read-only data that `render()` shows, use `server$` instead. See `references/server-client-rpc.md` and `references/server-functions.md`.
 
 ## Use the built-in feature
@@ -74,7 +76,7 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 | Cache | `cache.remember(key, ttlMs, fn)` in server code | `cache.md` |
 | Validation | One schema for `@Server({ input })`, forms and API routes | `validation.md` |
 | Forms | `createForm(this, schema, { values, action: this.save })` | `forms.md` |
-| Loading state | `this.loading.method`, `loading.ts`, `loadingTemplate()` | `loading.md` |
+| Loading state | `this.loading.method`, `loading.ts`, `server$` with `defer: true` | `loading.md` |
 | Images | `Image({ src, width, height, alt })` from core | |
 | DOM element | `@Ref()`, not `querySelector` | `directives.md` |
 | Setup in the browser | `onMount()`, and `onCleanup()` to release | `tasks.md` |
@@ -142,7 +144,7 @@ html`
 ## Common mistakes
 
 - A component as a tag, such as `<${Card}>`. Write `${component(Card, { ... }, children)}`.
-- `init()` with `@State` for read-only data. Use `server$`.
+- `init()` with `@State` for data that `render()` only shows. Use `server$`. `init()` is for guards, redirects and state that the user edits.
 - Models or `cache` in `@Client()`, `@Shared()` or `render()`. Use them in `@Server()` methods and `server$` loaders.
 - A form without `post() { return this.form.post(); }`. It then needs JavaScript.
 - `window` or `document` in `@Task`. It also runs during SSR. Use `@ClientTask` or `onMount()`.

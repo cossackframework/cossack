@@ -108,7 +108,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } }).code;
   const decorator = () => () => {};
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(),
+    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(), server$: loader => loader(),
       Page: decorator, State: decorator, ClientState: decorator,
       Client: decorator, Server: decorator };
     if (name === '@cossackframework/core/input') return { input };

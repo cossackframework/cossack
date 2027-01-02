@@ -1,4 +1,4 @@
-import { Cossack, Page, State, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, server$, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { PERMISSIONS, type FieldGroupTarget } from '@cossackframework/cms';
@@ -10,23 +10,21 @@ interface Row { id: string; title: string; description: string; placement: strin
 
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class FieldGroupsPage extends Cossack {
-    @State() rows: Row[] = [];
-
-    head(): HeadValue {
-        return { title: __('Field groups') };
-    }
-
-    async init() {
+    rows = server$(async (): Promise<Row[]> => {
         const cms = this.c.get('cms');
         const labels = new Map<string, string>([
             ...cms.collections.all().map(collection => [`collection:${collection.name}`, collection.label] as const),
             ...cms.taxonomies.declarations.map(taxonomy => [`taxonomy:${taxonomy.name}`, taxonomy.label] as const),
         ]);
         const label = (target: FieldGroupTarget) => target.kind === 'users' ? __('Users') : target.kind === 'menus' ? __('Menu items') : 'name' in target ? labels.get(`${target.kind}:${target.name}`) ?? target.name : target.kind;
-        this.rows = (await cms.fieldGroups.all()).map(group => ({
+        return (await cms.fieldGroups.all()).map(group => ({
             id: group.id, title: group.title, description: group.description ?? '', placement: group.placement ?? 'main',
             fields: flattenGroupFields(group.blocks).length, targets: group.targets.map(label),
         }));
+    }, { initial: [] });
+
+    head(): HeadValue {
+        return { title: __('Field groups') };
     }
 
     render() {

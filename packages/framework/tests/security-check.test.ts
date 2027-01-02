@@ -130,13 +130,51 @@ it.each([
   expect(diagnostics[0]!.message).not.toContain(root);
 });
 
+it.each(['clientInit', 'loadingTemplate'])('refuses %s() and names server$', async name => {
+  file('src/pages/index.ts', page(`  ${name}() {}`));
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics).toMatchObject([{ code: 'COSSACK_METHOD_REMOVED', severity: 'error', line: 9, message: expect.stringMatching(/server\$.*defer: true.*resourceStatus\$/) }]);
+});
+
+const rows = '  @core.State() rows: string[] = [];\n';
+it.each([
+  ['a query', rows + '  async init() { this.rows = await load(this.c.req.param("id"), this.user); }'],
+  ['a @Server() init()', rows + '  @Server() async init() { const all = await load(); this.rows = all.map((row: string) => { return row; }); }'],
+])('suggests server$ for state that only init() fills: %s', async (_name, members) => {
+  file('src/pages/index.ts', page(members));
+  expect(await mistakes()).toEqual([['COSSACK_INIT_LOADS_DATA', 'warning', 10]]);
+});
+
+it.each([
+  ['a guard', rows + '  async init() { if (!this.user) return; this.rows = await load(); }'],
+  ['a redirect', rows + '  async init() { this.rows = await load(); if (!this.rows.length) this.redirect("/"); }'],
+  ['an error', rows + '  async init() { if (!this.user) throw new Error(); this.rows = await load(); }'],
+  ['a permission check', rows + '  async init() { await requireOwner(this.c); this.rows = await load(); }'],
+  ['a header', rows + '  async init() { this.c.header("x", "1"); this.rows = await load(); }'],
+  ['other work', rows + '  async init() { await this.refresh(); this.rows = await load(); }\n  @Server() refresh() {}'],
+  ['a state that depends on another', rows + '  @core.State() page = 1;\n  async init() { this.rows = await load(this.page); }'],
+  ['state that the user edits', rows + '  async init() { this.rows = await load(); }\n  @Client() add() { this.rows.push("x"); }'],
+  ['state that the template edits', rows + '  async init() { this.rows = await load(); }\n  row = () => bind(this, "rows");'],
+  ['state that a server method reads', rows + '  async init() { this.rows = await load(); }\n  @Server() count() { return this.rows.length; }'],
+  ['state of a channel', '  @core.State({ channel: "a" }) rows: string[] = [];\n  async init() { this.rows = await load(); }'],
+  ['a dynamic name', rows + '  async init() { this.rows = await load(); }\n  @Client() change(name: string) { (this as any)[name] = []; (this as any).x; this[name] = []; }'],
+])('says nothing about init() with %s', async (_name, members) => {
+  file('src/pages/index.ts', page(members));
+  expect(await mistakes()).toEqual([]);
+});
+
+it('says nothing about init() of a stateful page', async () => {
+  file('src/pages/index.ts', page(rows + '  async init() { this.rows = await load(); }').replace('@Page()', "@Page({ transport: 'websocket', stateful: true })"));
+  expect(await mistakes()).toEqual([]);
+});
+
 it('accepts endpoints, and a layout without render()', async () => {
   file('src/pages/api/a.ts', "import { defineApi } from '@cossackframework/framework/api';\nimport { mine } from '@/mine';\nexport const GET = defineApi({ handler: () => new Response() });\nexport const POST = mine(() => 1);");
   file('src/pages/layout.ts', "import { Cossack } from '@cossackframework/core';\nexport default class Root extends Cossack {}");
   expect(await mistakes()).toEqual([]);
 });
 
-it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async name => {
+it.each(['head', 'onMount'])('refuses @Server() on %s()', async name => {
   file('src/pages/index.ts', page(`  @Server() ${name}() {}`));
   const { diagnostics } = await findBrowserCodeProblems(root);
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });

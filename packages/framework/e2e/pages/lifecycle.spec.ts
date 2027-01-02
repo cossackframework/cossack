@@ -4,7 +4,7 @@ import { waitForHydration } from '../fixtures/helpers';
 const ITEMS = ['Cossack', 'Hono', 'Cloudflare', 'Durable Objects'];
 
 test.describe('Lifecycle Page', () => {
-  test('SSR skips init() and responds with the loadingTemplate', async ({ request }) => {
+  test('the server sends the page before its slow data', async ({ request }) => {
     const response = await request.get('/lifecycle');
     expect(response.ok()).toBe(true);
     const html = await response.text();
@@ -12,7 +12,7 @@ test.describe('Lifecycle Page', () => {
     expect(html).not.toContain('Data Loaded!');
   });
 
-  test('clientInit() fetches data via RPC after hydration', async ({ page }) => {
+  test('the browser loads the data after hydration', async ({ page }) => {
     await page.goto('/lifecycle');
     await waitForHydration(page);
 
@@ -23,7 +23,7 @@ test.describe('Lifecycle Page', () => {
     }
   });
 
-  test('re-running init() shows the loadingTemplate again, then the data', async ({ page }) => {
+  test('a refresh shows the loading UI again, then the data', async ({ page }) => {
     await page.goto('/lifecycle');
     await waitForHydration(page);
     const refresh = page.getByRole('button', { name: /Refresh Data/ });

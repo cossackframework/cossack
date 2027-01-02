@@ -53,7 +53,7 @@ A computed getter runs on each read, so do not change state in it.
 
 ## Client-only fields
 
-Field initializers also run during server rendering, so the initial value of a client-only field can appear in the HTML. Read browser APIs in `onMount` or `clientInit`. For modules that only work in the browser, use a [`.client.ts` file](./reactive-store.md).
+Field initializers also run during server rendering, so the initial value of a client-only field can appear in the HTML. Read browser APIs in `onMount`. For modules that only work in the browser, use a [`.client.ts` file](./reactive-store.md).
 
 ## Keep large fields out of calls
 

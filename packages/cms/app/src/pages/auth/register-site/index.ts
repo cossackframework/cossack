@@ -1,4 +1,4 @@
-import { ActionValidationError, ClientVisibleError, Cossack, createForm, isClientVisibleError, Page, Server, State } from '@cossackframework/core';
+import { ActionValidationError, ClientVisibleError, Cossack, createForm, isClientVisibleError, Page, Server, server$, State } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Alert, Button, Field, Input, PasswordInput, Turnstile } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -26,20 +26,17 @@ export default class RegisterSitePage extends Cossack {
         values: { siteName: '', subdomain: '', name: '', email: '', password: '', turnstile: '' },
     });
 
-    @State() closed = false;
-    @State() suffix = '';
     @State() sent = false;
     @State() error = '';
-    @State() botKey: string | null = null;
-    @State() signedInAs: string | null = null;
 
-    async init() {
-        this.closed = !(await siteRegistrationOpen());
-        this.botKey = botCheckKey();
-        this.signedInAs = (this.c.get('user') as PublicUser | undefined)?.email ?? null;
+    site = server$(async () => {
+        const closed = !(await siteRegistrationOpen());
         const network = networkFor(this.c.env as CmsBindings);
-        if (!this.closed) this.suffix = (await network.settings()).subdomainSuffix || network.subdomainSuffix || 'localhost';
-    }
+        return {
+            closed, botKey: botCheckKey(), signedInAs: (this.c.get('user') as PublicUser | undefined)?.email ?? null,
+            suffix: closed ? '' : (await network.settings()).subdomainSuffix || network.subdomainSuffix || 'localhost',
+        };
+    }, { initial: { closed: false, botKey: null, signedInAs: null, suffix: '' } });
 
     post() {
         return this.form.post();
@@ -86,7 +83,7 @@ export default class RegisterSitePage extends Cossack {
     }
 
     render() {
-        if (this.closed) return html`
+        if (this.site.closed) return html`
             <h1 class="mb-3 text-xl font-semibold text-foreground">${__('Register a site')}</h1>
             ${component(Alert, {}, __('Site registration is closed on this network.'))}
             <p class="mt-6 text-center text-sm text-muted-foreground"><a href="/auth/login" class="text-primary font-medium hover:underline">${__('Sign in')}</a></p>`;
@@ -99,25 +96,25 @@ export default class RegisterSitePage extends Cossack {
             <form ...=${this.form.attributes} class="space-y-4" data-register-site>
                 ${component(Field, { label: __('Site name'), field: this.form.field('siteName'),
                     control: attributes => component(Input, { ...attributes, type: 'text', required: true, maxlength: 120 }) })}
-                ${component(Field, { label: __('Site address'), field: this.form.field('subdomain'), hint: `${__('Lowercase letters, digits and hyphens.')} ${__('Your site will be at')} ${this.form.values.subdomain || 'name'}.${this.suffix}`,
+                ${component(Field, { label: __('Site address'), field: this.form.field('subdomain'), hint: `${__('Lowercase letters, digits and hyphens.')} ${__('Your site will be at')} ${this.form.values.subdomain || 'name'}.${this.site.suffix}`,
                     control: attributes => html`<div class="flex items-center gap-2">
                         ${component(Input, { ...attributes, type: 'text', required: true, maxlength: 40, pattern: '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?', autocapitalize: 'off', spellcheck: 'false' })}
-                        <span class="shrink-0 text-sm text-muted-foreground">.${this.suffix}</span>
+                        <span class="shrink-0 text-sm text-muted-foreground">.${this.site.suffix}</span>
                     </div>` })}
-                ${this.signedInAs ? html`<p class="text-sm text-muted-foreground" data-signed-in-as>${__('Signed in as')} <span class="font-medium text-foreground">${this.signedInAs}</span>. ${__('The site will be yours.')}</p>` : html`
+                ${this.site.signedInAs ? html`<p class="text-sm text-muted-foreground" data-signed-in-as>${__('Signed in as')} <span class="font-medium text-foreground">${this.site.signedInAs}</span>. ${__('The site will be yours.')}</p>` : html`
                 ${component(Field, { label: __('Your name'), field: this.form.field('name'),
                     control: attributes => component(Input, { ...attributes, type: 'text', autocomplete: 'name' }) })}
                 ${component(Field, { label: __('Email'), field: this.form.field('email'),
                     control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true }) })}
                 ${component(Field, { label: __('Password'), field: this.form.field('password'), hint: __('At least 8 characters. Have an account? Enter its email and password.'),
                     control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password', required: true, minlength: 8 }) })}`}
-                ${this.botKey ? component(Turnstile, { id: 'register-site-verify', siteKey: this.botKey, action: 'register', label: __('Bot protection'),
+                ${this.site.botKey ? component(Turnstile, { id: 'register-site-verify', siteKey: this.site.botKey, action: 'register', label: __('Bot protection'),
                     // Cloudflare accepts a token once.
                     resetKey: this.form.error, responseFieldName: 'turnstile', onTokenChange: token => this.form.setValue('turnstile', token) }) : null}
                 ${this.form.error || this.error ? component(Alert, { variant: 'destructive' }, this.form.error || this.error) : null}
                 ${component(Button, { type: 'submit', block: true }, __('Create site'))}
             </form>
-            ${this.signedInAs ? html`<p class="mt-6 text-center text-sm text-muted-foreground">
+            ${this.site.signedInAs ? html`<p class="mt-6 text-center text-sm text-muted-foreground">
                 ${__('Another account?')}
                 <button type="button" class="text-primary font-medium hover:underline" @click=${() => this.signOut()} data-sign-out>${__('Sign out')}</button>
             </p>` : html`<p class="mt-6 text-center text-sm text-muted-foreground">

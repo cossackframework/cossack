@@ -113,6 +113,24 @@ describe('declared native API contracts', () => {
         await failure(await app(endpoint).fetch(request(undefined, '?' + Array.from({ length: 1025 }, (_, i) => 'k' + i + '=v').join('&'))), 413, 'COSSACK_API_INPUT_TOO_LARGE');
     });
 
+    it.each([
+        ['a form', { body: 'name=a', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 415, 415],
+        ['JSON as text', { body: '{"name":"a"}', headers: { 'Content-Type': 'text/plain' } }, 415, 415],
+        ['an upload form', { body: new FormData(), headers: {} }, 415, 415],
+        ['a body without a type', { body: new TextEncoder().encode('{"name":"a"}'), headers: {} }, 415, 415],
+        ['no body', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 400, 200],
+    ] as [string, RequestInit, number, number][])('answers %s, with a required and an optional body schema', async (_, init, required, optional) => {
+        const name = input.object({ name: input.string() });
+        const status = async (body: typeof name | ReturnType<typeof name.optional>) => {
+            const handler = vi.fn(() => new Response('ok'));
+            const response = await app(defineApi({ input: { body }, handler })).fetch(request(undefined, '', init));
+            expect(handler).toHaveBeenCalledTimes(response.status === 200 ? 1 : 0);
+            return response.status;
+        };
+        expect(await status(name)).toBe(required);
+        expect(await status(name.optional())).toBe(optional);
+    });
+
     it('denies authorization before mutation and maps authentication markers without their private message', async () => {
         const handler = vi.fn(() => new Response());
         const endpoint = defineApi({ authorize: () => false, handler });

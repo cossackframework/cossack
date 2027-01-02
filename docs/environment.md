@@ -5,19 +5,14 @@ description: "Read Cloudflare bindings and secrets through this.env."
 
 # Environment Bindings
 
-`this.env` holds the environment of the server: Cloudflare bindings (D1, KV, R2), variables and secrets. It exists only on the server. In the browser it is `undefined`, so read it in `init()` or a `@Server()` method.
+`this.env` holds the environment of the server: Cloudflare bindings (D1, KV, R2), variables and secrets. It exists only on the server. In the browser it is `undefined`, so read it in a `server$` loader or a `@Server()` method.
 
 ```typescript
-import { Cossack, Page, State, html } from '@cossackframework/core';
+import { Cossack, Page, server$, html } from '@cossackframework/core';
 
 @Page()
 export default class DataPage extends Cossack {
-    @State()
-    data: string | null = null;
-
-    async init() {
-        this.data = await this.env.MY_KV_NAMESPACE.get('some-key');
-    }
+    data = server$(() => this.env.MY_KV_NAMESPACE.get('some-key'), { initial: null });
 
     render() {
         return html`<div>Data: ${this.data}</div>`;

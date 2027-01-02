@@ -28,20 +28,16 @@ Do not put your API routes under `/api/cms/`. The CMS uses that prefix for its o
 
 ```ts
 // src/pages/custom-route/index.ts
-import { Cossack, Page, Server, State } from '@cossackframework/core';
+import { Cossack, Page, Server, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
 export default class CustomRoute extends Cossack {
-  @State() site = '';
-  @State() titles: string[] = [];
-
-  async init() {
-    const cms = this.c.get('cms');
-    this.site = String(await cms.settings.get('general.siteTitle'));
-    const posts = await cms.resource('cms/posts').list({ limit: 10 }, { principal: this.c.get('principal') });
-    this.titles = posts.records.map(record => String(record.title));
-  }
+  site = server$(async () => String(await this.c.get('cms').settings.get('general.siteTitle')), { initial: '' });
+  titles = server$(async () => {
+    const posts = await this.c.get('cms').resource('cms/posts').list({ limit: 10 }, { principal: this.c.get('principal') });
+    return posts.records.map(record => String(record.title));
+  }, { initial: [] });
 
   @Server()
   async count(): Promise<number> {

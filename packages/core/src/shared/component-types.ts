@@ -89,7 +89,7 @@ export interface BootstrapOptions {
   runtime?: CossackRuntimeInfo;
   page?: string;
   skipInit?: boolean;
-  /** Do not run `onMount()` and `clientInit()` yet. */
+  /** Do not run `onMount()` yet. */
   deferMount?: boolean;
   stageNavigation?: boolean;
 }
