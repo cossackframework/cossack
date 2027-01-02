@@ -10,7 +10,7 @@ export interface TemplateHelpers {
     cossackNonce: string;
 }
 
-export const STATE_ELEMENT_ID = 'cossack-state';
+const STATE_ELEMENT_ID = 'cossack-state';
 
 /** The name of the client entry changes with every file that it imports, also with the files that it loads later. */
 export function clientBuild(manifest: Record<string, any> | undefined): string | undefined {
@@ -71,10 +71,10 @@ const renderTagChildren = (tag: HeadTag): string => {
     return escapeHtml(children);
 };
 
-export const escapeRawScript = (text: string): string =>
+const escapeRawScript = (text: string): string =>
     text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '\\x3C!--');
 
-export const escapeRawStyle = (text: string): string =>
+const escapeRawStyle = (text: string): string =>
     text.replace(/<\/(style)/gi, '<\\/$1');
 
 export const renderRoot = (props: RenderRootProps) => {

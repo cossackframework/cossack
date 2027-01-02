@@ -20,7 +20,7 @@ describe('CommandSpec validation (CLI-02)', () => {
     flags: { port: { type: 'string' }, verbose: { type: 'boolean', aliases: ['v'] } },
   });
 
-  it('accepts declared flags, aliases, and global flags', () => {
+  it('accepts declared flags and global flags', () => {
     expect(spec.validate(['x'], { port: '3000', verbose: true, force: true, json: true })).toEqual([]);
   });
 
@@ -37,7 +37,7 @@ describe('CommandSpec validation (CLI-02)', () => {
     expect(spec.validate(['x'], { port: '' })[0]).toMatchObject({ code: 'COSSACK_OPTION_VALUE_REQUIRED' });
     expect(spec.validate(['x'], { port: ['3000', '8080'] })[0]).toMatchObject({ code: 'COSSACK_OPTION_REPEATED' });
     expect(spec.validate(['x'], { 'x-typo': 'oops' })[0]).toMatchObject({ code: 'COSSACK_OPTION_UNKNOWN' });
-    expect(spec.validate(['x'], { force: true, f: true })).toEqual([]);
+    expect(spec.validate(['x'], { verbose: true, v: true })).toEqual([]);
   });
 
   it('rejects missing and extra positionals with stable codes', () => {
@@ -124,11 +124,10 @@ describe('command integration', () => {
 });
 
 describe('flag parsing edge cases (CLI-02 acceptance)', () => {
-  it('aliases resolve to their canonical flag', () => {
+  it('reads a boolean option before a positional argument', () => {
     const { args, flags } = parseFlags(['--yes', 'target']);
     expect(flags.yes).toBe(true);
-    const { flags: aliased } = parseFlags(['-f']);
-    expect(aliased.force).toBe(true);
+    expect(args).toEqual(['target']);
   });
 
   it('repeated string values collect in order', () => {

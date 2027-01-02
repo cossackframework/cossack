@@ -1,14 +1,15 @@
 import type { QueryResult } from "../adapter/types.js";
 import type { BaseEntity } from "./base-entity.js";
-import type { EntityMetadata, EntityTarget } from "../metadata/types.js";
+import type { ColumnMetadata, EntityMetadata, EntityTarget } from "../metadata/types.js";
 import type { ORM } from "../orm.js";
 import { matchesEveryRow, MutationQueryBuilder, SelectQueryBuilder } from "../query/builder.js";
 import { ConfigurationError } from "../errors.js";
+import { refuseRemovedMethods } from "./removed-methods.js";
 import { SQLFragment } from "../sql/fragment.js";
 import { loadRelations, planFind } from "../query/relations.js";
 import {
   IsNotNull, IsNull, type ColumnKey, type CreateValues, type DeleteOptions, type EntityShape, type FindOperator, type FindQuery,
-  type FindWhere, type LoadedRow, type NewRow, type OrderDirection, type ReadOptions, type RowOf, type WithRelations,
+  type FindWhere, type LoadedRow, type NewRow, type OrderDirection, type ReadOptions, type WithRelations,
 } from "../query/types.js";
 
 export class ModelManager<T extends BaseEntity> {
@@ -59,10 +60,6 @@ export class ModelManager<T extends BaseEntity> {
     return values[0] ?? null;
   }
 
-  findBy(where: FindWhere<T>): Promise<readonly RowOf<T>[]> {
-    return this.find({ where }) as Promise<readonly RowOf<T>[]>;
-  }
-
   count(where?: FindWhere<T>, options: ReadOptions = {}): Promise<number> {
     const builder = this.query();
     if (where) builder.where(where);
@@ -104,7 +101,14 @@ export class ModelManager<T extends BaseEntity> {
   }
 
   async delete(where: FindWhere<T> | readonly FindWhere<T>[], options: DeleteOptions = {}): Promise<QueryResult> {
-    if (!options.force && this.deleteDateColumn()) return this.softDelete(where);
+    const column = options.force ? undefined : this.deleteDateColumn();
+    if (column) {
+      return new MutationQueryBuilder(
+        this.orm, this.metadata, "update",
+        [{ [column.propertyName]: new Date() } as Partial<EntityShape<T>>],
+        this.onlyDeleted(where, column, false) as FindWhere<T>,
+      ).execute();
+    }
     return new MutationQueryBuilder(this.orm, this.metadata, "delete", undefined, where as FindWhere<T>).execute();
   }
 
@@ -120,21 +124,13 @@ export class ModelManager<T extends BaseEntity> {
     return new MutationQueryBuilder(this.orm, this.metadata, "delete", undefined, undefined, undefined, { all: true }).execute();
   }
 
-  async softDelete(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult> {
-    const column = this.requireDeleteDateColumn("softDelete");
-    return new MutationQueryBuilder(
-      this.orm, this.metadata, "update",
-      [{ [column.propertyName]: new Date() } as Partial<EntityShape<T>>],
-      this.onlyDeleted(where, false) as FindWhere<T>,
-    ).execute();
-  }
-
   async restore(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult> {
-    const column = this.requireDeleteDateColumn("restore");
+    const column = this.deleteDateColumn();
+    if (!column) throw new ConfigurationError(`${this.metadata.modelName}.restore() requires a @DeleteDateColumn().`);
     return new MutationQueryBuilder(
       this.orm, this.metadata, "update",
       [{ [column.propertyName]: null } as Partial<EntityShape<T>>],
-      this.onlyDeleted(where, true) as FindWhere<T>,
+      this.onlyDeleted(where, column, true) as FindWhere<T>,
     ).execute();
   }
 
@@ -142,18 +138,12 @@ export class ModelManager<T extends BaseEntity> {
     return this.metadata.columns.find((column) => column.deleteDate);
   }
 
-  private requireDeleteDateColumn(operation: string) {
-    const column = this.deleteDateColumn();
-    if (!column) throw new ConfigurationError(`${this.metadata.modelName}.${operation}() requires a @DeleteDateColumn().`);
-    return column;
-  }
-
   private onlyDeleted(
     where: FindWhere<T> | readonly FindWhere<T>[] | SQLFragment,
+    column: ColumnMetadata,
     deleted: boolean,
   ): FindWhere<T> | readonly FindWhere<T>[] | SQLFragment {
-    const operation = deleted ? "restore" : "softDelete";
-    const column = this.requireDeleteDateColumn(operation);
+    const operation = deleted ? "restore" : "delete";
     if (matchesEveryRow(where)) {
       throw new ConfigurationError(`${this.metadata.modelName}.${operation}() with an empty where would affect every row; name the rows to ${operation}.`);
     }
@@ -181,6 +171,8 @@ export class ModelManager<T extends BaseEntity> {
     return new MutationQueryBuilder(this.orm, this.metadata, "update", [values], undefined, undefined, { all: true }).execute();
   }
 }
+
+refuseRemovedMethods(ModelManager.prototype, (model) => model.metadata.modelName);
 
 function isFindOperator(value: unknown): value is FindOperator<unknown> {
   return typeof value === "object" && value !== null && !(value instanceof Date) && typeof (value as { operator?: unknown }).operator === "string";

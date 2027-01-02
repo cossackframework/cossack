@@ -9,7 +9,7 @@ description: 'Reveal elements when they scroll into view, including elements add
 
 ## Usage
 
-Call it in your global `App` component. Import it from `@cossackframework/framework/scroll-reveal`, not from the `client` barrel, because `cossack ssg` cannot load that barrel.
+Call it in your global `App` component. Import it from `@cossackframework/framework/scroll-reveal`, not from the `client` barrel, because the static build cannot load that barrel.
 
 ```typescript
 import { Cossack, Page } from '@cossackframework/core';

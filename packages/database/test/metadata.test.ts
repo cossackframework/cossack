@@ -133,3 +133,10 @@ describe("metadata", () => {
     await orm.close();
   });
 });
+
+it("names the replacement of a removed decorator form", () => {
+  const entity = Entity as unknown as (name: string) => ClassDecorator;
+  expect(() => entity("people")).toThrow('@Entity("people") is now @Entity({ tableName: "people" }).');
+  const column = Column as unknown as (options: object) => PropertyDecorator;
+  expect(() => column({ type: "uuid", primary: true })).toThrow('write @PrimaryColumn({ type: "uuid" })');
+});

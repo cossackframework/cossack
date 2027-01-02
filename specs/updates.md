@@ -7,6 +7,7 @@ How a project moves from one release to the next without work, and what each rel
 `cossack upgrade` resolves the tag. For a newer release it installs that release's `cossack` in a temporary folder and runs `cossack upgrade <dir> --tag <exact version>` with the same options (`packages/cossack/src/upgrade-handoff.js`). A bug in an installed CLI can then be fixed by the next release.
 
 - Every release must accept the arguments of `handoffArguments()` and print one JSON result with `--json`. An installed 1.0.0 keeps passing them. A test checks this.
+- The scripts of `package.json` get the current names of commands and options (`packages/cossack/src/removed-names.js`).
 - The version decides, not a flag: the fetched CLI has the target's version, so it does not hand over again.
 - For an older release named by its exact version, the installed CLI does the work, because it knows both releases.
 
@@ -25,7 +26,7 @@ How a project moves from one release to the next without work, and what each rel
 `pnpm test:upgrade` (`scripts/test-upgrade.mjs`) packs the workspace as two releases that come after the last published one, and serves them beside npm from a local registry. It creates a dashboard and a CMS project with the published CLI, adds and edits files, saves data, and upgrades twice.
 
 - The first upgrade is the real one: published release to workspace. The second goes through the workspace's installed CLI, and its release adds a column to `users`.
-- An upgrade may change only `package.json` and `pnpm-workspace.yaml`. Type check, build, pages and saved data must work after each one.
+- An upgrade may change only `package.json` and `pnpm-workspace.yaml`. A script with removed command names must work after it. Type check, build, pages and saved data must work after each one.
 - `movePackagedTables()` makes the one manual change of 1.0.0. Remove it when the last published release has `@cossackframework/database/tables`.
 
 ## The public API is written down

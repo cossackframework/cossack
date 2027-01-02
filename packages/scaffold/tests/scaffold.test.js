@@ -172,7 +172,6 @@ describe('recipe resolution', () => {
     expect(JSON.parse(files.get('tsconfig.json').content.toString()).include).toContain('.cossack/config.d.ts');
     expect(files.get('.gitignore').content.toString()).toContain('.cossack/config.d.ts');
     if (adapter === 'cloudflare') {
-      expect(pkg.scripts['build:ssg']).toBe('vite build');
       expect(pkg.devDependencies.cf).toBe(dependencyVersions.cf);
       expect(pkg.devDependencies).not.toHaveProperty('wrangler');
       expect(pkg.scripts.deploy).toBe('cossack deploy');

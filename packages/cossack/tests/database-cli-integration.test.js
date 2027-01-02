@@ -59,10 +59,10 @@ function execute(root, argv) {
 
 describe('database CLI JSON contract', () => {
   it.each([
-    ['migration:plan', '--mode=staging', '--target=remote'],
+    ['migration', 'plan', '--mode=staging', '--target=remote'],
     ['schema', 'diff'],
     ['seeder', 'run', '--dry-run'],
-    ['seed', 'list'],
+    ['seeder', 'list'],
   ])('returns one result through the actual CLI with noisy configuration: %j', async (...argv) => {
     const root = await fixture();
     const { stdout, stderr, exitCode } = await execute(root, [...argv, '--json']);
@@ -78,7 +78,7 @@ describe('database CLI JSON contract', () => {
     ['migration', 'typo'],
     ['schema', 'typo'],
     ['seeder', 'typo'],
-    ['migration', 'plan', '--remote=maybe'],
+    ['migration', 'plan', '--target=maybe'],
     ['unknown-command'],
   ])('returns JSON diagnostics for invalid actions/options: %j', async (...argv) => {
     const { stdout, stderr, exitCode } = await execute(await fixture(false), [...argv, '--json']);

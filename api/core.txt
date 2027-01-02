@@ -1056,7 +1056,6 @@ interface PreparedJob
 class TransientJobError extends Error
   constructor()
 function createCloudflareJobAdapter(binding: JobQueueBinding): JobAdapter
-const createD1JobStore: typeof createSqlJobStore
 function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptions<J>): { dispatch: <K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions) => Promise<string>; prepare: <K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions) => Promise<PreparedJob>; deliver: (prepared: readonly Pick<PreparedJob, 'key'>[] | Pick<PreparedJob, 'key'>) => Promise<JobDelivery>; deliverPending: (config?: { limit?: number; olderThanMs?: number }) => Promise<JobDelivery>; consume: (raw: unknown, attempt?: number) => Promise<JobResult>; queue: (batch: { readonly messages: readonly JobQueueMessage[] }) => Promise<void>; inspect: (config?: Parameters<JobStore['inspect']>[0]) => Promise<readonly JobInspection[]> }
 function createSqlJobOutbox(database: JobStateDatabase): JobOutbox
 function createSqlJobStore(database: JobStateDatabase): JobStore
@@ -1206,11 +1205,9 @@ interface NotificationStore
 interface NotificationTemplate<T>
   render(data: T): NotificationContent | Promise<NotificationContent>
   schema: NotificationSchema<T>
-const createD1NotificationStore: typeof createSqlNotificationStore
 function createNotificationRuntime<T extends NotificationRegistry>(options: NotificationRuntimeOptions<T>): NotificationRuntime<T>
 function createSqlNotificationStore(database: NotificationStateDatabase): NotificationStore
 function defineNotificationTemplate<T>(template: NotificationTemplate<T>): NotificationTemplate<T>
-function escapeNotificationHtml(value: string): NotificationHtml
 function isNotificationDeliveryError(error: unknown): error is NotificationDeliveryError
 function notificationHtml(strings: TemplateStringsArray, ...values: readonly (string | number | boolean | null | undefined)[]): NotificationHtml
 const notificationStateSchema: "CREATE TABLE IF NOT EXISTS cossack_notifications (\n id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL,\n channel TEXT NOT NULL CHECK(channel IN ('email','in-app')), record_json TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('queued','provider-accepted','failed','unknown','delivered')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, attempt INTEGER NOT NULL DEFAULT 0,\n is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)), code TEXT, message_id TEXT,\n token TEXT, lease_until INTEGER NOT NULL DEFAULT 0, sending TEXT CHECK(sending IN ('none','provider'))\n);\nCREATE INDEX IF NOT EXISTS cossack_notifications_inbox ON cossack_notifications(tenant_id,user_id,channel,status,created_at,id);"
@@ -1388,7 +1385,6 @@ function createLocalWorkflowProvider<T, E extends WorkflowEvents, Env>(definitio
 function createWorkflowClient<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, provider: WorkflowProvider, options: { namespace: string; authorize?: (operation: 'invoke' | 'inspect' | 'event' | 'pause' | 'resume' | 'terminate', identity: WorkflowIdentity) => void | Promise<void> }): { invoke(input: T, invocation: { key: string; scope?: WorkflowScope }): Promise<WorkflowIdentity>; inspect(identity: WorkflowIdentity): Promise<WorkflowInspection>; sendEvent<K extends keyof E & string>(identity: WorkflowIdentity, type: K, payload: WorkflowValue<E[K]>): Promise<void>; pause(identity: WorkflowIdentity): Promise<void>; resume(identity: WorkflowIdentity): Promise<void>; terminate(identity: WorkflowIdentity): Promise<void> }
 function defineWorkflow<T, E extends WorkflowEvents, Env = unknown>(definition: WorkflowDefinition<T, E, Env>): WorkflowDefinition<T, E, Env>
 function executeWorkflow<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, envelope: WorkflowEnvelope, driver: WorkflowDriver, env: Env): Promise<unknown>
-function validateWorkflowIdentity(identity: WorkflowIdentity, definition: { name: string; version: number }, namespace?: string): Promise<WorkflowIdentity>
 function workflowData(value: unknown): unknown
 
 # Used by the exports

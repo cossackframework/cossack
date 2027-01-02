@@ -69,8 +69,6 @@ export function createSqlJobStore(database: JobStateDatabase): JobStore {
     };
 }
 
-export const createD1JobStore = createSqlJobStore;
-
 /** Create this table in the database that holds the application's data. */
 export const jobOutboxSchema = `CREATE TABLE IF NOT EXISTS cossack_job_outbox (
     key TEXT PRIMARY KEY, envelope TEXT NOT NULL,

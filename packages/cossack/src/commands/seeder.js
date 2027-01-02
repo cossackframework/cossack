@@ -6,7 +6,7 @@ export async function seederCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.seeder, args, ctx, seederHelp)) return 0;
   if (!validateCommand(commandSpecs.seeder, args, ctx)) return 1;
   const [action, ...rest] = args;
-  return runORMToolingCommand(['seed', action, ...rest], ctx);
+  return runORMToolingCommand(['seeder', action, ...rest], ctx);
 }
 
 export function seederHelp() {

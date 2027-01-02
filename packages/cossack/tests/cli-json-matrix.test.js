@@ -191,7 +191,8 @@ describe('finite command success / failure / dry-run matrix', () => {
     expect(failed.diagnostics[0].code).toBe('COSSACK_LOCALE_DEFAULT');
   }, 30_000);
 
-  it.each(['build', 'ssg'])('%s isolates successful project output', async command => {
+  it('build isolates successful project output', async () => {
+    const command = 'build';
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@cossackframework/node-adapter': '^0.9.0' } }));
     const tools = path.join(root, 'tools');
     await fs.mkdir(tools);
@@ -405,7 +406,8 @@ describe('lifecycle process event contract', () => {
     expect(await fs.readFile(path.join(root, 'arguments.txt'), 'utf8')).toBe('dev --mode staging');
   });
 
-  it.each(['build', 'ssg'])('%s --mode reaches Vite and is reported', async command => {
+  it('build --mode reaches Vite and is reported', async () => {
+    const command = 'build';
     await installedVite('require("node:fs").writeFileSync("arguments.txt", process.argv.slice(2).join(" "));');
     const data = envelope(await execute([command, '--mode', 'staging', '--json']), command);
     expect(data.data).toMatchObject({ exitCode: 0, mode: 'staging' });

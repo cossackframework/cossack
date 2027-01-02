@@ -62,10 +62,10 @@ Run `cossack <command> --help` for the options of a command. The
 
 | Option | Description |
 | --- | --- |
-| `--force`, `-f` | Overwrite existing files / skip confirmation. |
+| `--force` | Overwrite existing files / skip confirmation. |
 | `--dry-run` | Show the planned changes without writing files. |
 | `--help`, `-h` | Show help. |
-| `--version`, `-V` | Print the CLI version. |
+| `--version` | Print the CLI version. |
 
 ## Examples
 
@@ -74,10 +74,10 @@ Run `cossack <command> --help` for the options of a command. The
 cossack create my-app --preset=minimal --yes
 
 # Generate code
-cossack g page dashboard --head --title "Dashboard"
-cossack g page hello --no-index          # -> src/pages/hello.ts (flat, no folder)
-cossack g component UserCard
-cossack g migration create_posts
+cossack generate page dashboard --head --title "Dashboard"
+cossack generate page hello --no-index          # -> src/pages/hello.ts (flat, no folder)
+cossack generate component UserCard
+cossack generate migration create_posts
 
 # Add features
 cossack add database --database d1

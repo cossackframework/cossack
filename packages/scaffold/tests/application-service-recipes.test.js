@@ -71,7 +71,7 @@ it('notifications render the actual ledger schema, EMAIL binding, explicit scope
     const module = await moduleFrom(await read(root, 'src/notifications/index.ts'), {
       '@cossackframework/core/input': { input: { object: value => value, string: value => value } },
       '@cossackframework/core/notifications': { createNotificationRuntime: options => options, defineNotificationTemplate: value => value, notificationHtml() {} },
-      '@cossackframework/framework/notifications': { createD1NotificationStore: database => database, createCloudflareNotificationEmailProvider: binding => binding },
+      '@cossackframework/framework/notifications': { createSqlNotificationStore: database => database, createCloudflareNotificationEmailProvider: binding => binding },
       '../jobs': { createJobs: () => ({ async dispatch(...args) { jobs.push(args); } }) },
     });
     const options = module.createNotifications(env); expect(options.email).toEqual({ provider: env.EMAIL, from: env.MAIL_FROM });

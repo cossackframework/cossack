@@ -36,12 +36,12 @@ import roles from './roles.seeder';
 export const seeds = [roles] as const;
 ```
 
-Run seeders with `cossack seeder` or its alias `cossack seed`:
+Run seeders with `cossack seeder`:
 
 ```sh
 cossack seeder list
 cossack seeder run
-cossack seed run --only roles
+cossack seeder run --only roles
 ```
 
 `--only` takes comma-separated names.

@@ -67,7 +67,7 @@ it('provider inspection shares JSON/check contracts and never executes configura
 });
 
 describe('adapter, image, upgrade, and Studio machine contracts', () => {
-  it.each(['build', 'ssg'])('%s keeps the output one result and gives the error of the tool', async command => {
+  it('build keeps the output one result and gives the error of the tool', async () => {
     const toolDir = path.join(tmp, 'tools');
     await fs.mkdir(toolDir);
     await fs.writeFile(path.join(toolDir, 'vite'), '#!/usr/bin/env node\n' +
@@ -76,13 +76,12 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     await fs.mkdir(viteRoot, { recursive: true });
     await fs.writeFile(path.join(viteRoot, 'package.json'), JSON.stringify({ name: 'vite', version: '7.0.0', bin: { vite: './vite.js' } }));
     await fs.copyFile(path.join(toolDir, 'vite'), path.join(viteRoot, 'vite.js'));
-    const result = await runCli([command, '--json', ...(command === 'ssg' ? ['--base-url', 'https://private-value.test'] : [])],
+    const result = await runCli(['build', '--json'],
       { env: { ...process.env, PATH: `${toolDir}${path.delimiter}${process.env.PATH}` } });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe('');
-    expect(result.stdout).not.toContain('https://private-value.test');
     const envelope = parseEnvelope(result.stdout);
-    expect(envelope.diagnostics).toContainEqual(expect.objectContaining({ code: command === 'build' ? 'COSSACK_BUILD_FAILED' : 'COSSACK_SSG_BUILD_FAILED', message: expect.stringContaining('tool-error') }));
+    expect(envelope.diagnostics).toContainEqual(expect.objectContaining({ code: 'COSSACK_BUILD_FAILED', message: expect.stringContaining('tool-error') }));
     expect(envelope.data).not.toHaveProperty('output');
   });
 
@@ -428,8 +427,8 @@ describe('routes and inspection', () => {
 
 describe('generate', () => {
   it('a second run without --force fails with a coded diagnostic and writes nothing new', async () => {
-    await runCli(['g', 'c', 'CartBadge']);
-    const duplicate = await runCli(['g', 'c', 'CartBadge', '--json']);
+    await runCli(['generate', 'component', 'CartBadge']);
+    const duplicate = await runCli(['generate', 'component', 'CartBadge', '--json']);
     expect(duplicate.code).toBe(1);
     const result = parseEnvelope(duplicate.stdout);
     expect(result.ok).toBe(false);
@@ -441,10 +440,10 @@ describe('generate', () => {
   });
 
   it('unknown types and missing names fail with codes before effects', async () => {
-    const unknown = await runCli(['g', 'widget', 'x', '--json']);
+    const unknown = await runCli(['generate', 'widget', 'x', '--json']);
     expect(unknown.code).toBe(1);
     expect(parseEnvelope(unknown.stdout).diagnostics[0].code).toBe('COSSACK_GENERATE_TYPE_UNKNOWN');
-    const missing = await runCli(['g', 'component', '--json']);
+    const missing = await runCli(['generate', 'component', '--json']);
     expect(missing.code).toBe(1);
     expect(parseEnvelope(missing.stdout).diagnostics[0].code).toBe('COSSACK_ARGUMENT_MISSING');
     const absent = await runCli(['delete', 'component', 'Missing', '--json']);

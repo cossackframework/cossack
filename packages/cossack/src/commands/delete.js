@@ -9,18 +9,7 @@ import {
 } from '../names.js';
 import { exists, findProjectRoot, removeIfEmptyDir } from '../fs-utils.js';
 
-const TYPE_ALIASES = {
-  page: 'page',
-  p: 'page',
-  component: 'component',
-  c: 'component',
-  layout: 'layout',
-  l: 'layout',
-  middleware: 'middleware',
-  m: 'middleware',
-  service: 'service',
-  s: 'service',
-};
+const TYPES = ['page', 'component', 'layout', 'middleware', 'service'];
 
 const PAGE_EXTS = ['.ts', '.md', '.mdx'];
 
@@ -36,18 +25,17 @@ export async function deleteCommand(args, ctx) {
 }
 
 async function deleteCommandInner(args, ctx) {
-  const [typeArg, nameArg] = args;
-  const type = TYPE_ALIASES[typeArg];
+  const [type, nameArg] = args;
 
-  if (!type) {
+  if (!TYPES.includes(type)) {
     throw Object.assign(
-      new Error(`Unknown delete type: ${typeArg}. Valid: page(p) component(c) layout(l) middleware(m) service(s)`),
+      new Error(`Unknown delete type: ${type}. Valid: ${TYPES.join(', ')}.`),
       { code: 'COSSACK_DELETE_TYPE_UNKNOWN' },
     );
   }
   if (!nameArg) {
     throw Object.assign(
-      new Error(`Missing name. Usage: cossack delete ${typeArg} <name>`),
+      new Error(`Missing name. Usage: cossack delete ${type} <name>`),
       { code: 'COSSACK_ARGUMENT_MISSING' },
     );
   }
@@ -126,9 +114,9 @@ function resolveCandidates(type, raw, root) {
 }
 
 export function deleteHelp() {
-  return commandSpecs.delete.help(`cossack delete <type> <name>   (alias: d)
+  return commandSpecs.delete.help(`cossack delete <type> <name>
 
 Delete a generated page/component/layout/middleware/service.
 
-Types: page(p) component(c) layout(l) middleware(m) service(s)`);
+Types: page, component, layout, middleware, service`);
 }

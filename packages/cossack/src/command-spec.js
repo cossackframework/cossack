@@ -2,16 +2,16 @@ import path from 'node:path';
 import { diagnosticCode, diagnosticMessage, writeResult } from './output.js';
 
 export const GLOBAL_FLAGS = {
-  force: { type: 'boolean', aliases: ['f'], repeated: 'last', description: 'Overwrite owned files / skip confirmation.' },
+  force: { type: 'boolean', repeated: 'last', description: 'Overwrite owned files / skip confirmation.' },
   'dry-run': { type: 'boolean', repeated: 'last', description: 'Preview effects without applying changes.' },
   json: { type: 'boolean', repeated: 'last', description: 'Emit versioned JSON without prompts.' },
   help: { type: 'boolean', aliases: ['h'], repeated: 'last', description: 'Show command help.' },
 };
 
 export class CommandSpec {
-  constructor({ name, aliases = [], flags = {}, globals = Object.keys(GLOBAL_FLAGS),
+  constructor({ name, flags = {}, globals = Object.keys(GLOBAL_FLAGS),
     positionals = [], minPositionals = 0, forwardsArgs = false, variadic = false, subcommands, check }) {
-    Object.assign(this, { name, aliases, flags, globals, positionals, minPositionals, forwardsArgs, variadic, subcommands, check });
+    Object.assign(this, { name, flags, globals, positionals, minPositionals, forwardsArgs, variadic, subcommands, check });
   }
 
   definitions(args, all = false) {
@@ -120,7 +120,7 @@ export class CommandSpec {
 
 export function showCommandHelp(spec, args, ctx, help) {
   if (typeof help !== 'function' || !(ctx.flags?.help === true || ctx.flags?.h === true ||
-      ['help', '--help', '-h'].includes(args[0]))) return false;
+      ['--help', '-h'].includes(args[0]))) return false;
   if (ctx.flags?.json === true) writeResult(spec.name, { data: { help: help() } });
   else console.log(help());
   return true;

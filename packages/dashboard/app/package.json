@@ -19,7 +19,7 @@
     "dev": "node scripts/sync.mjs && node --env-file-if-exists=.env scripts/dev.js",
     "build": "node scripts/sync.mjs && vite build",
     "start": "node --env-file-if-exists=.env dist/server/index.js",
-    "migrate": "cossack migrate up",
+    "migrate": "cossack migration up",
     "typecheck": "node scripts/sync.mjs && cossack typecheck"
   },
   "dependencies": {

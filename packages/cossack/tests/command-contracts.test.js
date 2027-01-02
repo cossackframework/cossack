@@ -70,22 +70,17 @@ describe('metadata-backed command validation', () => {
     }
   });
 
-  it('canonicalizes aliases and rejects contradictions without exposing values', () => {
-    expect(parseFlags(['app', '-f=false', '-y', '--adapter=node'], commandSpecs.create).flags)
+  it('reads boolean options, and the last value wins', () => {
+    expect(parseFlags(['app', '--force=false', '--yes', '--adapter=node'], commandSpecs.create).flags)
       .toMatchObject({ force: false, yes: true, adapter: 'node' });
-    expect(() => parseFlags(['app', '--force=false', '-f'], commandSpecs.create))
-      .toThrow('Conflicting values');
-    expect(() => parseFlags(['database', '--database=d1', '--dialect=postgres'], commandSpecs.add))
-      .toThrow('Conflicting values');
     expect(parseFlags(['app', '--force', '--force=false'], commandSpecs.create).flags.force).toBe(false);
-    expect(parseFlags(['app', '--force', '-f'], commandSpecs.create).flags.force).toBe(true);
+    expect(parseFlags(['app', '--force=false', '--force'], commandSpecs.create).flags.force).toBe(true);
   });
 
   it('allows repeated list options but rejects repeated scalar options', () => {
     expect(parseFlags(['app', '--features=ui', '--features=auth'], commandSpecs.create).flags.features).toEqual(['ui', 'auth']);
     expect(() => parseFlags(['app', '--adapter=node', '--adapter=cloudflare'], commandSpecs.create)).toThrow('one value');
-    expect(parseFlags(['plan', '--local', '--remote=false'], commandSpecs.migration).flags)
-      .toMatchObject({ local: true, remote: false });
+    expect(() => parseFlags(['plan', '--target=local', '--target=remote'], commandSpecs.migration)).toThrow('one value');
   });
 
   it('preserves inline flag-looking values and treats everything after -- as positional', () => {
@@ -98,13 +93,13 @@ describe('metadata-backed command validation', () => {
   it.each([
     ['create', ['app', '--adapter=node', '--database=d1'], 'COSSACK_TARGET_INCOMPATIBLE'],
     ['adapter', ['node', '--database=d1'], 'COSSACK_TARGET_INCOMPATIBLE'],
-    ['migration', ['up', '--local', '--remote'], 'COSSACK_OPTION_CONFLICT'],
-    ['migration', ['plan', '--local', '--target=remote'], 'COSSACK_OPTION_CONFLICT'],
+    ['migration', ['plan', '--target=staging'], 'COSSACK_OPTION_INVALID'],
+    ['migration', ['up', '--remote'], 'COSSACK_NAME_REMOVED'],
     ['migration', ['up', '--direction=down'], 'COSSACK_OPTION_UNKNOWN'],
     ['migration', ['status', 'ignored'], 'COSSACK_ARGUMENT_UNEXPECTED'],
     ['schema', ['check', '--output=models.ts'], 'COSSACK_OPTION_UNKNOWN'],
     ['seeder', ['list', '--only=secret-seeder'], 'COSSACK_OPTION_UNKNOWN'],
-    ['studio', ['--driver=postgres', '--remote'], 'COSSACK_TARGET_INCOMPATIBLE'],
+    ['studio', ['--driver=postgres', '--target=remote'], 'COSSACK_TARGET_INCOMPATIBLE'],
     ['lang', ['publish', 'ignored'], 'COSSACK_ARGUMENT_UNEXPECTED'],
     ['lang', ['add', '../escape'], 'COSSACK_LOCALE_INVALID'],
     ['lang', ['add', 'es', '--locale=de'], 'COSSACK_OPTION_CONFLICT'],
@@ -147,12 +142,6 @@ describe('metadata-backed command validation', () => {
       expect(await fs.readdir(root)).toEqual(['package.json']);
     });
 
-  it.each(['g', 'd', 'migrate', 'seed', 'v'])('%s resolves its canonical command before validation', async alias => {
-    const result = await dispatchCaptured([alias, '--unknown-option=value', '--json']);
-    expect(result.code).toBe(1);
-    expect(JSON.parse(result.stdout).command).toBe(Object.entries(COMMANDS).find(([, def]) => def.aliases.includes(alias))[0]);
-  });
-
   it.each([
     ['migration', 'up', '--direction=down'],
     ['seeder', 'list', '--only=TestSeeder'],
@@ -179,7 +168,9 @@ describe('metadata-backed command validation', () => {
 
   it.each([
     [['version', '--json', '--json=invalid'], 'version', 'COSSACK_OPTION_INVALID'],
-    [['migrate', 'up', '--direction=down', '--json'], 'migration', 'COSSACK_OPTION_UNKNOWN'],
+    [['migration', 'up', '--direction=down', '--json'], 'migration', 'COSSACK_OPTION_UNKNOWN'],
+    [['migrate', 'up', '--json'], 'migration', 'COSSACK_NAME_REMOVED'],
+    [['-V', '--json'], 'version', 'COSSACK_NAME_REMOVED'],
   ])('real subprocess smoke: %j fails validation through the JSON runner', async (argv, command, code) => {
     const result = await run(argv);
     expect(result.code).toBe(1);

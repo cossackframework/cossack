@@ -109,7 +109,7 @@ the `DB` binding in `cloudflare.config.ts`:
 
 ```sh
 pnpm exec cf d1 create --name my-cossack-app-db
-pnpm cossack migration up --remote
+pnpm cossack migration up --target remote
 ```
 
 <!-- /@cossack:d1 -->
