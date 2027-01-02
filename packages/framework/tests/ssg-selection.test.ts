@@ -28,7 +28,7 @@ it('reports every route as skipped when no page has ssg', async () => {
   expect(await select({
     'src/pages/index.ts': page(''),
     'src/pages/live/index.ts': page("{ transport: 'sse', ssg: false }"),
-    'src/pages/hook/index.ts': "export const POST = c => c.text('ok');",
+    'src/pages/hook/index.ts': "import { defineApi } from '@cossackframework/framework/api';\nexport const POST = defineApi({ handler: ({ c }) => c.text('ok') });",
     'src/pages/404/index.ts': page('options', 'const options = {};'),
   })).toEqual(expect.arrayContaining([expect.objectContaining({ routePath: '/', sourceFile: '/src/pages/index.ts', status: 'skipped',
     diagnostic: expect.objectContaining({ code: 'COSSACK_SSG_NOT_SELECTED' }) })]));

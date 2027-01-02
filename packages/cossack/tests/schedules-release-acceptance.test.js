@@ -22,13 +22,14 @@ async function writeAcceptance(root) {
         context.onCleanup(async()=>{await env.JOB_STATE.prepare('INSERT OR IGNORE INTO cossack_schedule_cleanup (key) VALUES (?)').bind(context.key).run();});`));
   await fs.appendFile(path.join(root, 'src/jobs/migrations/0001_job_state.sql'), '\nCREATE TABLE cossack_schedule_cleanup (key TEXT PRIMARY KEY);\n');
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/api/schedules-test.ts'), `import {createSchedules} from '../../schedules/index';
+  await fs.writeFile(path.join(root, 'src/pages/api/schedules-test.ts'), `import { defineApi } from '@cossackframework/framework/api';
+import {createSchedules} from '../../schedules/index';
 import {createJobs} from '../../jobs';import {createScheduleRuntime,validateScheduleDefinitions} from '@cossackframework/core/schedules';
-export const POST=async(c:any)=>{const data=await c.req.json();
+export const POST=defineApi({handler:async({c}:any)=>{const data=await c.req.json();
 try {const runtime=data.invalid?createScheduleRuntime({schedules:validateScheduleDefinitions([{name:'invalid',cron:'0 * * * *',job:'record',payload:{value:''},scope:{tenantId:'system',actorId:'scheduler'}}]),dispatcher:createJobs(c.env)}):createSchedules(c.env);
 return c.json({id:await runtime.runOnce(data.invalid?'invalid':'hourly-record',{scheduledTime:data.time})});}
-catch{return c.json({code:'SCHEDULE_DISPATCH_REJECTED'},422);}};
-export const GET=async(c:any)=>c.json({schedules:createSchedules(c.env).list(),jobs:await createJobs(c.env).inspect()});`);
+catch{return c.json({code:'SCHEDULE_DISPATCH_REJECTED'},422);}}});
+export const GET=defineApi({handler:async({c}:any)=>c.json({schedules:createSchedules(c.env).list(),jobs:await createJobs(c.env).inspect()})});`);
   await fs.writeFile(path.join(root, 'schedules-types.ts'), `import {createScheduleRuntime,validateScheduleDefinitions} from '@cossackframework/core/schedules';
 import {createJobRuntime,defineJob,LocalJobAdapter,MemoryJobStore} from '@cossackframework/core/jobs';import {input} from '@cossackframework/core/input';
 const dispatcher=createJobRuntime({namespace:'staging',adapter:new LocalJobAdapter(),store:new MemoryJobStore(),jobs:{record:defineJob({schema:input.object({value:input.string()}),handle(){}})}});

@@ -9,14 +9,15 @@ export const SOURCE_MAP_MARKER = 'CF08_PRIVATE_NATIVE_SOURCE_MAP_FAILURE';
 export async function writeProductionSourceMapFixture(root) {
   const token = randomUUID();
   const relative = 'src/pages/api/source-map-fault.ts';
-  const source = `function triggerSourceMapFault(): never {
+  const source = `import { defineApi } from '@cossackframework/framework/api';
+function triggerSourceMapFault(): never {
   throw new Error('${SOURCE_MAP_MARKER}');
 }
-export const GET = (c: any) => {
+export const GET = defineApi({ handler: ({ c }: any) => {
   if (c.req.header('x-test-private-stack') !== '${token}') triggerSourceMapFault();
   try { triggerSourceMapFault(); }
   catch (error) { return c.json({ stack: (error as Error).stack }); }
-};
+} });
 `;
   await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true });
   await fs.writeFile(path.join(root, relative), source);

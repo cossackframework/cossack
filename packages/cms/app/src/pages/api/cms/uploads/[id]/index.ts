@@ -1,7 +1,7 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError, writeAllowed } from '#app/cms/content-api';
 
-export const PUT = async (c: Context) => {
+export const PUT = defineApi({ timeoutMs: Infinity, maxBodyBytes: Infinity, handler: async ({ c }) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
     const cms = c.get('cms');
@@ -11,4 +11,4 @@ export const PUT = async (c: Context) => {
         await cms.files.receive(c.req.param('id') ?? '', c.req.raw.body, { principal: c.get('principal'), signal: c.req.raw.signal });
         return c.body(null, 204);
     } catch (error) { return apiError(c, error); }
-};
+} });

@@ -98,6 +98,21 @@
     ],
     "description": "Create a new Cossack component"
   },
+  "Cossack API Route": {
+    "prefix": "capi",
+    "scope": "typescript",
+    "body": [
+      "import { defineApi } from '@cossackframework/framework/api';",
+      "",
+      "export const ${1|GET,POST,PUT,PATCH,DELETE|} = defineApi({",
+      "  handler: async ({ c }) => {",
+      "    return c.json({ ${2:ok: true} });",
+      "  },",
+      "});",
+      ""
+    ],
+    "description": "Create an HTTP endpoint"
+  },
   "Cossack Middleware": {
     "prefix": "cmiddleware",
     "scope": "typescript",

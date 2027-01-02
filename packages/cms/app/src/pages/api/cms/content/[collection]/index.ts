@@ -1,11 +1,10 @@
-import type { Context } from 'hono';
-import { answer, apiHeaders } from '#app/cms/content-api';
+import { apiHeaders, cmsRead, cmsWrite } from '#app/cms/content-api';
 import { entriesList, entryCreate } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, async () => {
-    const page = await entriesList(c, c.req.param('collection') ?? '', c.req.query());
+export const GET = cmsRead(async ({ c, params }) => {
+    const page = await entriesList(c, params.collection, c.req.query());
     apiHeaders(c);
     return page;
 });
 
-export const POST = (c: Context) => answer(c, body => entryCreate(c, c.req.param('collection') ?? '', body), { write: true, status: 201 });
+export const POST = cmsWrite(({ c, params, body }) => entryCreate(c, params.collection, body), { status: 201 });

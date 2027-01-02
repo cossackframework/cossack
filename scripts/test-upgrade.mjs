@@ -147,19 +147,19 @@ export default class UpgradeNotesPage extends Cossack {
   render() { return html\`<main>\${greeting('upgrade')} notes=\${this.count}</main>\`; }
 }
 `,
-  'src/pages/api/upgrade-data.ts': `import type { Context } from 'hono';
+  'src/pages/api/upgrade-data.ts': `import { defineApi } from '@cossackframework/framework/api';
 import { sql } from '@cossackframework/database';
 import { Note, User } from '@/models';
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ handler: async ({ c }) => {
   await User.insert({ id: 'kept', email: 'kept@example.com', createdAt: new Date() });
   await Note.insert({ id: 'n1', body: 'kept' });
   return c.json({ saved: true });
-};
-export const GET = async (c: Context) => {
+} });
+export const GET = defineApi({ handler: async ({ c }) => {
   if (c.req.query('probe')) await sql\`UPDATE users SET upgrade_probe = \${'new column'} WHERE id = \${'kept'}\`;
   return c.json({ user: await User.findOne({ where: { id: 'kept' } }), note: await Note.findOne({ where: { id: 'n1' } }) });
-};
+} });
 `,
   'src/services/greeting.ts': "export const greeting = (name: string) => `Hello ${name}`;\n",
   'src/models/Note.ts': `import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';

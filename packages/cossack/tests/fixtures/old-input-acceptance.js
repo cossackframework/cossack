@@ -11,7 +11,7 @@ export async function writeOldInputAcceptance(root, repository) {
   await fs.writeFile(path.join(root, 'src/pages/guidance-old-input/index.ts'), example.source);
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/old-input-origin.ts'),
-    `import type { Context } from 'hono';\nexport const GET = (c: Context) => c.json({ origin: new URL(c.req.url).origin });\n`);
+    `import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: ({ c }) => c.json({ origin: new URL(c.req.url).origin }) });\n`);
   await fs.mkdir(path.join(root, 'src/pages/old-input-rpc'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/old-input-rpc/index.ts'), `
 import { Cossack, Page, Server, flash, flashInput } from '@cossackframework/core';

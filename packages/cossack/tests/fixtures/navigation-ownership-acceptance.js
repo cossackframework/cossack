@@ -88,11 +88,9 @@ export async function writeNavigationOwnershipAcceptance(root) {
     }
   `);
   await write('src/pages/api/ownership-audit.ts', `
-    import {Cossack,Page} from '@cossackframework/core';import {disposalAudit} from '../../OwnershipProbe';
-    @Page({transport:'http'}) export default class OwnershipAudit extends Cossack {
-      get(){const traces=new Set((this.c.req.query('traces')??'').split(','));
-        return this.c.json(disposalAudit.filter(entry=>traces.has(entry.trace)));}
-    }
+    import { defineApi } from '@cossackframework/framework/api';import {disposalAudit} from '../../OwnershipProbe';
+    export const GET=defineApi({handler:({c})=>{const traces=new Set((c.req.query('traces')??'').split(','));
+      return c.json(disposalAudit.filter(entry=>traces.has(entry.trace)));}});
   `);
   await write('src/App.ts', `
     import {Cossack,Page,ClientStore,Client} from '@cossackframework/core';
@@ -157,13 +155,13 @@ export async function writeNavigationOwnershipAcceptance(root) {
     import {Page} from '@cossackframework/core';import Owner from './index';
     @Page({transport:'sse',scope:c=>'space:'+(c.req.query('space')??'one')}) export default class Stream extends Owner {}
   `);
-  await write('src/pages/api/inherited.ts', `
-    import {Cossack,Page} from '@cossackframework/core';
-    class BaseApi extends Cossack {
-      async get(){return this.c.json({handler:'inherited-get'});}
+  await write('src/pages/inherited/index.ts', `
+    import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    class BasePage extends Cossack {
       async post(){return this.c.json({handler:'inherited-post'});}
+      render(){return html\`<p>inherited-render</p>\`;}
     }
-    @Page({transport:'http'}) export default class InheritedApi extends BaseApi {}
+    @Page({transport:'http'}) export default class InheritedPage extends BasePage {}
   `);
   await write('src/pages/other/layout.ts', `
     import {Page} from '@cossackframework/core';
@@ -242,11 +240,10 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     }
     expect(rpcSnapshots[0].before.request).not.toBe(rpcSnapshots[1].before.request);
     expect(rpcSnapshots[0].before.marker).not.toBe(rpcSnapshots[1].before.marker);
-    for (const method of ['GET','POST']) {
-      const response = await page.request.fetch(origin+'/api/inherited', {method});
-      expect(response.status()).toBe(200);
-      expect(await response.json()).toEqual({handler:'inherited-'+method.toLowerCase()});
-    }
+    expect(await (await page.request.get(origin+'/inherited')).text()).toContain('inherited-render');
+    const inherited = await page.request.post(origin+'/inherited', {headers:{origin}});
+    expect(inherited.status()).toBe(200);
+    expect(await inherited.json()).toEqual({handler:'inherited-post'});
     await page.goto(origin+'/owner?viewer=alice&space=one&revision=1');
     await browserExpect.poll(() => page.evaluate(() => window.__cossackReady)).toBe(true);
     await fill('private'); const first = await ids();

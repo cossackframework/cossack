@@ -14,7 +14,7 @@ The browser handles the link itself if:
 - the user holds a modifier key or uses another mouse button
 - a click handler calls `preventDefault()`
 
-A link to a functional API route, such as `/feed.xml`, loads as a document.
+A link to an API route, such as `/feed.xml`, loads as a document.
 
 Two attributes change the navigation:
 

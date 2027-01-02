@@ -102,16 +102,16 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
 
     await json(['migration', 'up', '--local']);
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-    await fs.writeFile(path.join(root, 'src/pages/api/migration-acceptance.ts'), `import type { Context } from 'hono';
+    await fs.writeFile(path.join(root, 'src/pages/api/migration-acceptance.ts'), `import { defineApi } from '@cossackframework/framework/api';
 import { User, Session } from '../../models';
-export const POST = async (c: Context) => {
+export const POST = defineApi({ handler: async ({ c }) => {
   const id = crypto.randomUUID(); const publicId = crypto.randomUUID(); const now = new Date();
   await User.insert({ id, email: id + '@example.test', name: 'Acceptance', passwordHash: null, avatar: null, meta: null, createdAt: now });
   await Session.insert({ id: crypto.randomUUID(), publicId, userId: id, kind: 'auth', data: { checked: true }, meta: null, location: null, userAgent: null, ipAddress: null, createdAt: now, expiresAt: new Date(now.getTime() + 60000) });
   const user = await User.findOne({ where: { id } });
   const session = await Session.findOne({ where: { publicId } });
   return c.json({ userFound: user?.id === id, sessionFound: session?.publicId === publicId && session.userId === id, users: await User.count(), sessions: await Session.count() });
-};
+} });
 `);
     await json(['config', '--generate']);
     await command(root, tool('cf', 'bin/cf'), ['workers', 'types', '--quiet'], environment);

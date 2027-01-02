@@ -90,7 +90,7 @@ it('reads the bindings of the build mode from cloudflare.config.ts', async () =>
 
 it('accepts discovered named HTTP handler modules without component decorators', async () => {
   await expect(buildFixture('node', 'http', [], {},
-    'export const POST = factory(); export async function GET(c) { return c.json({ ok: true }); }', undefined, 'src/pages/api/chat.ts')).resolves.toBeDefined();
+    "export const POST = factory(); export const GET = factory();", undefined, 'src/pages/api/chat.ts')).resolves.toBeDefined();
 });
 
 it.each(['node'] as const)('rejects durable state before bundling on %s but allows process-local pages', async runtime => {
@@ -172,7 +172,5 @@ it('requires the Durable Object binding for realtime layouts and realtime compon
 });
 it('accepts discovered HTTP handler modules outside /api', async () => {
   await expect(buildFixture('node', 'http', [], {},
-    "export async function GET(c) { return c.text('<rss/>'); }", undefined, 'src/pages/feed.xml/index.ts')).resolves.toBeDefined();
-  await expect(buildFixture('node', 'http', [], {},
-    'export default (c) => c.text("ok");', undefined, 'src/pages/webhooks/crm/index.ts')).resolves.toBeDefined();
+    "export const GET = factory();", undefined, 'src/pages/feed.xml/index.ts')).resolves.toBeDefined();
 });

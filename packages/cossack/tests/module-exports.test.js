@@ -63,10 +63,9 @@ it.each(['registry[key]', 'loadRegistry().Counter', 'registry?.Counter'])(
   });
 
 it.each([
-  'export const POST = factory(); export async function GET(c) { throw new Error(\"must not execute\"); }',
-  'export default async function handler(c) { throw new Error(\"must not execute\"); }',
-  'const handler = c => c.json({ ok: true }); export default handler;',
-])('checks and explains functional HTTP APIs without imposing component requirements: %s', async source => {
+  'import { defineApi } from "@cossackframework/framework/api"; export const POST = factory(); export const GET = defineApi({ handler() { throw new Error("must not execute"); } });',
+  'import { defineMcp } from "@cossackframework/framework/mcp"; const handler = defineMcp({ name: "x", authorize: true, tools: [] }); export { handler as POST };',
+])('checks and explains HTTP endpoints without imposing component requirements: %s', async source => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-http-api-'));
   roots.push(root);
   await fs.writeFile(path.join(root, 'package.json'), '{}');
@@ -80,7 +79,7 @@ it.each([
     methodExtraction: { method: 'not-applicable' }, declarationDispatch: { status: 'not-applicable' } });
   expect(await inspectCommand(['routes', '/api/items'], ctx)).toBe(0);
   const reasons = JSON.parse(output.mock.calls.at(-1)[0]).data.reasons.join(' ');
-  expect(reasons).toContain('Functional HTTP handlers use HTTP routing');
+  expect(reasons).toContain('HTTP endpoints use HTTP routing');
   expect(reasons).not.toContain('No @Page');
   expect(reasons).not.toContain('set by the @Page decorator');
   await fs.writeFile(path.join(root, 'src/pages/not-api.ts'), source);

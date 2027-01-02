@@ -93,6 +93,10 @@
       "types": "./dist/shared/static-assets.d.ts",
       "import": "./dist/shared/static-assets.js"
     },
+    "./removed-methods": {
+      "types": "./dist/shared/removed-methods.d.ts",
+      "import": "./dist/shared/removed-methods.js"
+    },
     "./prebundle-dependencies": {
       "types": "./dist/shared/prebundle-dependencies.d.ts",
       "import": "./dist/shared/prebundle-dependencies.js"

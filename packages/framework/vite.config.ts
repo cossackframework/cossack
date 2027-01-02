@@ -82,6 +82,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@cossackframework/framework/api': path.resolve(import.meta.dirname, './src/api.ts'),
     },
   },
   environments: {

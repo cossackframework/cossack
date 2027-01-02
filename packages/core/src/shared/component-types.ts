@@ -89,8 +89,6 @@ export interface BootstrapOptions {
   runtime?: CossackRuntimeInfo;
   page?: string;
   skipInit?: boolean;
-  /** HTTP method handlers set this, so `get()` does not run before `post()` or twice for a GET. */
-  skipGet?: boolean;
   /** Do not run `onMount()` and `clientInit()` yet. */
   deferMount?: boolean;
   stageNavigation?: boolean;

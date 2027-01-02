@@ -229,7 +229,7 @@ describe('declared native API contracts', () => {
 
     it('snapshots options and rejects malformed declarations without invoking accessors', async () => {
         const getter = vi.fn(); expect(() => defineApi(Object.defineProperty({}, 'handler', { get: getter }) as any)).toThrow('configuration'); expect(getter).not.toHaveBeenCalled();
-        for (const config of [{ timeoutMs: 0 }, { timeoutMs: Infinity }, { maxBodyBytes: -1 }, { input: { headers: input.string() } },
+        for (const config of [{ timeoutMs: 0 }, { timeoutMs: -Infinity }, { maxBodyBytes: -1 }, { input: { headers: input.string() } },
             { queryArrays: ['x'] }, { input: null }, { queryArrays: null }, { input: { body: {} } }, { output: {} }, { authorize: true }]) {
             expect(() => defineApi({ handler: () => new Response(), ...config } as any)).toThrow('configuration');
         }

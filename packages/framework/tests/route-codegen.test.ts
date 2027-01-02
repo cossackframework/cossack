@@ -135,12 +135,12 @@ describe('functional handlers outside /api', () => {
     const root = project();
     write(root, 'src/pages/index.ts');
     write(root, 'src/pages/about/index.ts', "import { Cossack } from '@cossackframework/core';\nexport default class About extends Cossack {}");
-    write(root, 'src/pages/feed.xml/index.ts', "export const GET = () => new Response('<rss/>');");
+    write(root, 'src/pages/feed.xml/index.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: () => new Response('<rss/>') });");
     write(root, 'src/pages/downloads/[file]/index.ts', "throw new Error('never executed');\nexport default async (c: any) => c.text(c.req.param('file'));");
     write(root, 'src/pages/webhooks/crm/index.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const POST = defineApi({ handler: () => new Response() });");
     write(root, 'src/pages/intro.md', '# Intro');
     write(root, 'src/plugins/crm/plugin.json', JSON.stringify({ name: 'crm', version: '1.0.0' }));
-    write(root, 'src/plugins/crm/pages/webhooks/stripe/index.ts', 'export const POST = async () => new Response(null, { status: 204 });');
+    write(root, 'src/plugins/crm/pages/webhooks/stripe/index.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const POST = defineApi({ handler: () => new Response(null, { status: 204 }) });");
     const generated = generateRoutes(root, { includeMarkdown: true });
     const kinds = Object.fromEntries(generated.manifest.routes.map(route => [route.name, route.kind]));
     expect(kinds).toEqual({ '/': 'page', '/about': 'page', '/intro': 'page', '/feed.xml': 'api', '/downloads/[file]': 'api', '/webhooks/crm': 'api', '/webhooks/stripe': 'api' });
@@ -156,7 +156,7 @@ describe('functional handlers outside /api', () => {
 
   it('follows a module whose exports change shape', () => {
     const root = project();
-    const file = write(root, 'src/pages/hook/index.ts', 'export const POST = () => new Response();');
+    const file = write(root, 'src/pages/hook/index.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const POST = defineApi({ handler: () => new Response() });");
     expect(generateRoutes(root).manifest.routes[0]).toMatchObject({ name: '/hook', kind: 'api' });
     writeFileSync(file, "import { Cossack } from '@cossackframework/core';\nexport default class Hook extends Cossack { POST() { return 'a method, not an export'; } }");
     expect(generateRoutes(root).manifest.routes[0]).toMatchObject({ name: '/hook', kind: 'page' });

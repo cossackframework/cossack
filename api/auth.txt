@@ -7,7 +7,7 @@ class AuthError extends Error
   toJSON(): { code: "COSSACK_AUTH_CONFIGURATION_INVALID" | "COSSACK_AUTH_CREDENTIAL_LOOKUP_FAILED" | "COSSACK_AUTH_CREDENTIAL_MAPPING_FAILED" | "COSSACK_AUTH_CREDENTIAL_UPDATE_FAILED" | "COSSACK_AUTH_PASSWORD_HASH_FAILED" | "COSSACK_AUTH_PASSWORD_INVALID" | "COSSACK_AUTH_PASSWORD_VERIFY_FAILED" | "COSSACK_AUTH_SESSION_CREATE_FAILED" | "COSSACK_AUTH_SESSION_EXTRACTION_FAILED" | "COSSACK_AUTH_SESSION_READ_FAILED" | "COSSACK_AUTH_SESSION_REVOKE_FAILED" | "COSSACK_AUTH_SESSION_ROTATE_FAILED" | "COSSACK_AUTH_SESSION_VALIDATION_FAILED" | "COSSACK_AUTH_USER_RESOLUTION_FAILED"; stage: "configuration" | "credential-lookup" | "credential-mapping" | "credential-update" | "password-hash" | "password-input" | "password-verify" | "session-create" | "session-extract" | "session-read" | "session-revoke" | "session-rotate" | "session-validate" | "user-resolve"; message: string }
 type AuthErrorCode = keyof typeof diagnostics
 type AuthErrorStage = typeof diagnostics[AuthErrorCode][0]
-type AuthKit<User> = { middleware: MiddlewareHandler<{ Variables: { user?: User; 'cossack.realtimeIdentity'?: unknown; 'cossack.captureRealtimeIdentity'?: () => Promise<AuthRealtimeIdentity> } }>; createLoginHandler: (options: LoginHandlerOptions<User>) => MiddlewareHandler; createSession?: SessionCreator<User> }
+type AuthKit<User> = { middleware: MiddlewareHandler<{ Variables: { user?: User; 'cossack.realtimeIdentity'?: unknown; 'cossack.captureRealtimeIdentity'?: () => Promise<AuthRealtimeIdentity> } }>; createLoginHandler: (options: LoginHandlerOptions<User>) => EndpointHandler; createSession?: SessionCreator<User> }
 interface AuthProvider<User>
   createSession?: (user: User, c: Context) => Promise<{ headers: Headers }>
   extractSessionId: (c: Context) => string | undefined | Promise<string | undefined>
@@ -97,8 +97,8 @@ type OAuthErrorCallback = (err: import('./errors').OAuthError, c: Context) => Pr
 type OAuthErrorCode = keyof typeof failures
 type OAuthErrorStage = typeof failures[OAuthErrorCode][0]
 interface OAuthKit
-  callback: (provider: string, opts: { onUser: OAuthUserCallback; onError?: OAuthErrorCallback; successRedirect?: string }) => MiddlewareHandler
-  redirect: (provider: string) => MiddlewareHandler
+  callback: (provider: string, opts: { onUser: OAuthUserCallback; onError?: OAuthErrorCallback; successRedirect?: string }) => EndpointHandler
+  redirect: (provider: string) => EndpointHandler
 interface OAuthProviderConfig<TProviderOpts = Record<string, unknown>>
   clientId: string
   clientSecret: string
@@ -256,6 +256,7 @@ function verifyPasskeyRegistration(config: PasskeyConfig, response: Registration
 
 # Used by the exports
 
+type EndpointHandler = (c: Context<any, any, any>) => Promise<Response>
 type Lookup<Resource, Input> = (input: Input, options: ResourceLookupContext) => Resource | undefined | null | Promise<Resource | undefined | null>
 interface OAuthConfigOptions
   cookie?: OAuthCookieOptions
