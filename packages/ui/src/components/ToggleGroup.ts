@@ -94,10 +94,9 @@ export class ToggleGroup extends Cossack<ToggleGroupProps> {
         indicator.hidden = !active;
         if (!active) return;
         this.placed = this.placement();
-        indicator.style.cssText = (this.props.orientation === 'vertical'
+        indicator.style.cssText = this.props.orientation === 'vertical'
             ? `top:${active.offsetTop}px;height:${active.offsetHeight}px;left:4px;right:4px;`
-            : `left:${active.offsetLeft}px;width:${active.offsetWidth}px;top:4px;bottom:4px;`)
-            + 'background:var(--color-background, #fff);border-radius:0.25rem;box-shadow:0 1px 2px rgb(0 0 0 / 0.06);';
+            : `left:${active.offsetLeft}px;width:${active.offsetWidth}px;top:4px;bottom:4px;`;
     }
     render() {
         const { items = [], type = 'single', label, orientation = 'horizontal', disabled, value: _value, defaultValue: _default, onValueChange: _change, '@keydown': supplied, ...rest } = this.props;
@@ -125,15 +124,15 @@ export class ToggleGroup extends Cossack<ToggleGroupProps> {
             if (!event.defaultPrevented) this.keydown(event as KeyboardEvent);
         };
         return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} role="group" aria-label=${label} tabindex="-1"
-            class=${classMap({ 'cs-toggle-group relative inline-flex gap-1 rounded-md bg-muted p-1': true, 'items-center': orientation === 'horizontal', 'flex-col items-stretch': orientation === 'vertical' })}
+            class=${classMap({ 'cs-toggle-group': true, 'cs-toggle-group--vertical': orientation === 'vertical', 'cs-toggle-group--multiple': type === 'multiple' })}
             ...=${{ ...rest, '@keydown': supplied instanceof PreventDefaultResult ? preventDefault(keydown, { novalidate: supplied.novalidate }) : keydown }}>
             ${repeat(items, item => item.value, item => html`<button type="button" data-value=${item.value} ?disabled=${!!disabled || !!item.disabled}
                 aria-pressed=${selected.includes(item.value)} aria-label=${item.ariaLabel} tabindex=${roving === item.value ? 0 : -1}
-                class=${classMap({ 'cs-toggle-group__item relative z-10 text-sm font-medium transition-colors border-none cursor-pointer outline-none px-3 py-1.5 rounded-sm focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50 disabled:cursor-not-allowed': true, 'text-foreground': selected.includes(item.value), 'text-muted-foreground hover:text-foreground': !selected.includes(item.value), 'bg-background shadow-sm': selected.includes(item.value) && type === 'multiple', 'bg-transparent': !selected.includes(item.value) || type === 'single' })}
+                class="cs-toggle-group__item"
                 @focus=${() => { this.focusedValue = item.value; }}
                 @blur=${() => { const generation = this.generation; queueMicrotask(() => { if (generation === this.generation && !this.groupRef.value?.contains(this.groupRef.value.ownerDocument.activeElement)) this.focusedValue = undefined; }); }}
                 @click=${() => this.toggle(item.value)}>${item.label ?? item.value}</button>`)}
-            ${type === 'single' ? html`<span ref=${(element: Element) => { this.indicator = element as HTMLSpanElement; }} aria-hidden="true" class="cs-toggle-group__indicator absolute z-0 rounded-sm transition-all duration-300 ease-in-out motion-reduce:transition-none"></span>` : null}
+            ${type === 'single' ? html`<span ref=${(element: Element) => { this.indicator = element as HTMLSpanElement; }} aria-hidden="true" class="cs-toggle-group__indicator"></span>` : null}
         </div>`;
     }
     onCleanup() { this.generation++; this.resize?.disconnect(); this.resize = undefined; this.observed = []; this.placed = ''; this.groupRef.value = undefined; this.indicator = undefined; this.repairFocus = undefined; }

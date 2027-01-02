@@ -94,18 +94,18 @@ export class Combobox extends Cossack<ComboboxProps> {
             '@keydown': compose<ControlEvent<HTMLInputElement, KeyboardEvent>>(event => this.keydown(event), rest['@keydown']),
             '@blur': compose<ControlEvent<HTMLInputElement, FocusEvent>>(() => this.close(), rest['@blur']),
         };
-        return html`<div class="cs-combobox relative inline-block w-full">
+        return html`<div class="cs-combobox">
             <input ref=${(element: Element) => this.connect(element as HTMLInputElement)}
                 id=${id} type="text" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
                 aria-expanded=${String(this.expanded)} aria-controls=${listId}
                 aria-activedescendant=${active ? optionId(active) : undefined}
                 autocomplete="off" .value=${live(this.search ?? this.selected?.label ?? '')}
                 placeholder=${placeholder} ?disabled=${disabled} ?readonly=${readonly} ?required=${required} form=${form}
-                class="cs-combobox__input w-full rounded-md border border-input bg-background text-foreground text-sm px-3 py-2 outline-none transition-colors shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50 disabled:cursor-not-allowed"
+                class="cs-combobox__input"
                 ...=${{ ...rest, ...events }} />
             <input type="hidden" name=${name} form=${form} ?disabled=${disabled} .value=${this.selected?.value ?? ''} />
             <div ref=${(element: Element) => { this.popup = element as HTMLElement; }} id=${listId} role="listbox" popover="auto"
-                class="cs-combobox__list bg-popover text-popover-foreground border rounded-md shadow-lg p-1 overflow-y-auto"
+                class="cs-combobox__list"
                 style="position:fixed;margin:0;max-height:200px;"
                 @toggle=${(event: Event) => {
                     if ((event as ToggleEvent).newState === 'closed' && this.popup && !this.popup.matches(':popover-open')) this.close();
@@ -113,16 +113,11 @@ export class Combobox extends Cossack<ComboboxProps> {
                 ${filtered.length ? repeat(filtered, option => option.value, option => html`<div
                     id=${optionId(option)} role="option" aria-selected=${String(active ? option.value === active.value : option.value === this.selected?.value)}
                     aria-disabled=${String(!!option.disabled)}
-                    class=${classMap({
-                        'cs-combobox__option w-full text-left px-3 py-1.5 text-sm rounded-sm transition-colors': true,
-                        'bg-accent text-accent-foreground': option.value === active?.value,
-                        'hover:bg-accent hover:text-accent-foreground cursor-pointer': !option.disabled,
-                        'opacity-50 cursor-not-allowed': !!option.disabled,
-                    })}
+                    class=${classMap({ 'cs-combobox__option': true, 'cs-combobox__option--active': option.value === active?.value })}
                     @mousedown=${(event: MouseEvent) => event.preventDefault()}
                     @click=${() => this.select(option.value)}
                     @mouseenter=${() => { if (!option.disabled) this.activeValue = option.value; }}
-                >${option.label}</div>`) : html`<div role="status" class="px-3 py-2 text-sm text-muted-foreground">${emptyLabel}</div>`}
+                >${option.label}</div>`) : html`<div role="status" class="cs-combobox__empty">${emptyLabel}</div>`}
             </div>
         </div>`;
     }

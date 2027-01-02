@@ -1,2 +1,38 @@
 @layer components {
+    .cs-radio-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .cs-radio-group[aria-orientation="horizontal"] {
+        flex-direction: row;
+        gap: 1rem;
+    }
+    .cs-radio-group__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+    }
+    .cs-radio-group__item:has(> input:disabled) {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-radio-group__input {
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid var(--input);
+        color: var(--primary);
+        accent-color: var(--primary);
+    }
+    .cs-radio-group__input:focus-visible {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-radio-group__input:disabled { cursor: not-allowed; }
 }

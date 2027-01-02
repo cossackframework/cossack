@@ -108,7 +108,7 @@ const ICON_STYLE_PREVIEW = ['star', 'heart', 'bell', 'settings', 'chat-round-lin
 function iconStyleControl(row: SettingRow, value: SettingValue | undefined, attributes: FieldControlAttributes, set: (value: SettingValue) => void): TemplateResult {
     const style = isIconStyle(value) ? value : 'line';
     return html`<div class="flex flex-wrap items-center gap-3">
-        ${component(NativeSelect, { ...attributes, class: 'w-auto min-w-40', disabled: value === null, '@change': (event: Event) => set((event.target as HTMLSelectElement).value) }, html`
+        ${component(NativeSelect, { ...attributes, inline: true, class: 'min-w-40', disabled: value === null, '@change': (event: Event) => set((event.target as HTMLSelectElement).value) }, html`
             ${row.choices.map(choice => html`<option value=${choice.value} ?selected=${choice.value === value}>${__(choice.label)}</option>`)}`)}
         <div class="flex flex-wrap items-center gap-3 text-foreground" role="img" aria-label=${`${__('Preview')}: ${row.choices.find(choice => choice.value === style)?.label ?? style}`} data-icon-style=${style}>
             ${ICON_STYLE_PREVIEW.map(name => html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="size-6" focusable="false" aria-hidden="true"><use href=${iconHref(name, style) ?? ''}></use></svg>`)}

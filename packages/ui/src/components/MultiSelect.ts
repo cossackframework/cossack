@@ -1,4 +1,4 @@
-import { html, classMap, live, repeat, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
+import { html, live, repeat, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
 import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
@@ -119,13 +119,13 @@ export class MultiSelect extends Cossack<MultiSelectProps> {
                 if (!this.shownError) this.errorText = event.currentTarget.validationMessage;
             }, rest['@invalid']),
         };
-        return html`<div class="cs-multiselect relative w-full">
-            <div class="cs-multiselect__field flex flex-wrap items-center gap-1.5 min-h-9 w-full rounded-md border border-input bg-background px-2 py-1 transition-[color,box-shadow] shadow-xs focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]">
+        return html`<div class="cs-multiselect">
+            <div class="cs-multiselect__field">
                 ${repeat(this.selected, value => value, value => lockedValues.includes(value)
-                    ? html`<span data-locked class="cs-multiselect__tag inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary text-sm text-secondary-foreground">${value}</span>`
-                    : html`<span class="cs-multiselect__tag inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary text-sm text-secondary-foreground">
+                    ? html`<span data-locked class="cs-multiselect__tag">${value}</span>`
+                    : html`<span class="cs-multiselect__tag">
                     ${value}<button type="button" ?disabled=${disabled || readonly} aria-label=${removeLabel(value)}
-                        data-tag=${value} class="cs-multiselect__tag-remove inline-flex items-center justify-center size-5 rounded-sm hover:text-foreground text-muted-foreground cursor-pointer border-none bg-transparent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 disabled:cursor-not-allowed"
+                        data-tag=${value} class="cs-multiselect__tag-remove"
                         @click=${(event: ControlEvent<HTMLButtonElement, MouseEvent>) => this.remove(value, event)}><span aria-hidden="true">×</span></button>
                 </span>`)}
                 <input ref=${(element: Element) => this.connect(element as HTMLInputElement)} id=${id} type="text" role="combobox"
@@ -133,21 +133,20 @@ export class MultiSelect extends Cossack<MultiSelectProps> {
                     aria-activedescendant=${active?.id} aria-required=${String(required)} aria-invalid=${String(!!this.shownError)} aria-describedby=${describedBy}
                     autocomplete="off" .value=${live(this.search)} placeholder=${placeholder} ?disabled=${disabled} ?readonly=${readonly}
                     ?required=${required && this.selected.length === 0} form=${form}
-                    class="cs-multiselect__input flex-1 min-w-[80px] rounded-sm border border-dashed border-input bg-transparent px-1 outline-none text-sm text-foreground placeholder:text-muted-foreground focus:border-solid focus:border-ring focus:ring-ring/50 focus:ring-[3px] py-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="cs-multiselect__input"
                     ...=${{ ...rest, ...events }} />
             </div>
             ${repeat(this.selected, value => value, value => html`<input type="hidden" name=${name} form=${form} ?disabled=${disabled} .value=${value} />`)}
-            ${this.shownError ? html`<div id=${errorId} role="alert" class="text-sm text-destructive">${this.shownError}</div>` : null}
+            ${this.shownError ? html`<div id=${errorId} role="alert" class="cs-multiselect__error">${this.shownError}</div>` : null}
             <div ref=${(element: Element) => { this.popup = element as HTMLElement; }} id=${`${id}-listbox`} role="listbox" popover="auto"
-                class="cs-multiselect__dropdown bg-popover text-popover-foreground border rounded-md shadow-lg p-1 overflow-y-auto"
+                class="cs-multiselect__dropdown"
                 style="position:fixed;margin:0;max-height:200px;"
                 @toggle=${(event: Event) => {
                     if ((event as ToggleEvent).newState === 'closed' && this.open && this.popup && !this.popup.matches(':popover-open')) this.close();
                 }}>
-                ${!candidates.length || this.atMax ? html`<div role="status" class="px-3 py-2 text-sm text-muted-foreground">${this.atMax ? this.limitMessage : emptyLabel}</div>`
+                ${!candidates.length || this.atMax ? html`<div role="status" class="cs-multiselect__empty">${this.atMax ? this.limitMessage : emptyLabel}</div>`
                 : repeat(candidates, item => item.value, item => html`<div id=${item.id} role="option" aria-selected=${String(item.value === active?.value)}
-                    class=${classMap({ 'cs-multiselect__option w-full text-left px-3 py-1.5 text-sm rounded-sm cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground': true,
-                        'bg-accent text-accent-foreground': item.value === active?.value })}
+                    class="cs-multiselect__option"
                     @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.add(item.value)}
                     @mouseenter=${() => { this.activeValue = item.value; }}>${item.create ? createLabel(item.value) : item.value}</div>`)}
             </div>

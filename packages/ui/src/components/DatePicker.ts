@@ -59,17 +59,17 @@ export class DatePicker extends Cossack<DatePickerProps> {
         };
         const events = { '@input': supplied instanceof PreventDefaultResult ? preventDefault(inputListener, { novalidate: supplied.novalidate }) : inputListener };
         const expanded = this.open && !disabled && !readonly;
-        return html`<div class="cs-datepicker relative inline-flex w-full items-center gap-1">
+        return html`<div class="cs-datepicker">
             <input ref=${(element: Element) => this.connect(element as HTMLInputElement)} id=${id} type="date" name=${name} form=${form}
                 min=${min} max=${max} ?required=${required} ?disabled=${disabled} ?readonly=${readonly} .value=${live(this.currentValue)}
-                class="cs-datepicker__input min-w-0 flex-1 rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm shadow-xs focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 disabled:cursor-not-allowed"
+                class="cs-datepicker__input"
                 ...=${{ ...rest, ...events }} />
             <button ref=${(element: Element) => { this.trigger = element as HTMLButtonElement; }} type="button" ?disabled=${disabled || readonly}
                 aria-label=${this.currentValue ? `${openLabel}: ${dateLabel(this.currentValue, locale)}` : openLabel} aria-haspopup="dialog" aria-controls=${`${id}-popup`} aria-expanded=${String(expanded)}
-                class="cs-datepicker__trigger shrink-0 rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm shadow-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 disabled:cursor-not-allowed"
+                class="cs-datepicker__trigger"
                 @click=${() => this.toggle()}>${openLabel}</button>
             <div ref=${(element: Element) => { this.popup = element as HTMLElement; }} id=${`${id}-popup`} role="dialog" aria-label=${calendarLabel} popover="auto"
-                class="cs-datepicker__panel bg-popover text-popover-foreground rounded-lg border shadow-lg max-h-[90vh] overflow-auto"
+                class="cs-datepicker__panel"
                 style="position:fixed;margin:0;padding:0;"
                 @keydown=${(event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); void this.close(true); } }}
                 @focusout=${(event: FocusEvent) => { const target = event.relatedTarget as Node | null; if (target && !this.popup?.contains(target) && target !== this.trigger) void this.close(false); }}

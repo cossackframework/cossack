@@ -1,2 +1,16 @@
 @layer components {
+    .cs-label {
+        display: inline-block;
+        color: var(--foreground);
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1;
+        user-select: none;
+    }
+    .cs-label--muted { color: var(--muted-foreground); }
+    /* `peer` is a class of the application, on a control before the label. */
+    .peer:disabled ~ .cs-label {
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
 }

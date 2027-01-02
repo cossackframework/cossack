@@ -1,2 +1,33 @@
 @layer components {
+    .cs-code-editor {
+        overflow: hidden;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-code-editor--framed {
+        min-height: 8rem;
+        border: 1px solid var(--input);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--background);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+    .cs-code-editor--framed:focus-within {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-code-editor__error {
+        padding: 0.5rem 0.75rem;
+        color: var(--destructive);
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+    .cs-code-editor__text {
+        padding: 0.5rem 0.75rem;
+        color: var(--foreground);
+        font-size: 0.8125rem;
+        line-height: 1.5rem;
+        overflow-wrap: break-word;
+        white-space: pre-wrap;
+    }
 }
