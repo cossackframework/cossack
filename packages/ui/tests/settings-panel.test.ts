@@ -48,5 +48,5 @@ it.each([
 ])('rejects invalid ownership or row contracts %j', props => expect(() => instance(props).render()).toThrow('SettingsPanel'));
 
 it('pads its section cards, which have no slots', () => {
-    expect(renderToString(instance().render())).toMatch(/class="cs-card[^"]*\bp-6\b/);
+    expect(renderToString(instance().render())).toMatch(/class="cs-card[^"]*\bcs-card--padding-default\b/);
 });

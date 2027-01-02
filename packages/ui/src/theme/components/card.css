@@ -1,2 +1,38 @@
 @layer components {
+    .cs-card {
+        border-width: 1px;
+        border-radius: calc(var(--radius) + 4px);
+        background-color: var(--card);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: var(--card-foreground);
+    }
+    .cs-card--padding-sm { padding: 1rem; }
+    .cs-card--padding-default { padding: 1.5rem; }
+    .cs-card--padding-lg { padding: 2rem; }
+
+    .cs-card--hoverable { transition: box-shadow 150ms ease, translate 150ms ease; }
+    @media (hover: hover) {
+        .cs-card--hoverable:hover {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            translate: 0 -0.125rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .cs-card--hoverable:hover { translate: none; }
+    }
+
+    .cs-card-header,
+    .cs-card-body,
+    .cs-card-footer { padding: 1.5rem; }
+    .cs-card-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+    .cs-card-footer {
+        display: flex;
+        align-items: center;
+    }
+    .cs-card-header + :is(.cs-card-body, .cs-card-footer),
+    .cs-card-body + .cs-card-footer { padding-top: 0; }
 }

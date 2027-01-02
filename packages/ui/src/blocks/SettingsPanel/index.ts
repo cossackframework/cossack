@@ -160,25 +160,25 @@ export class SettingsPanel extends Cossack<SettingsPanelProps> {
                 }
             }, 0);
         }
-        return html`<div id=${id} tabindex="-1" ref=${this.connectRoot} class="cs-settings-panel w-full max-w-2xl mx-auto flex flex-col gap-6" ...=${root}>
+        return html`<div id=${id} tabindex="-1" ref=${this.connectRoot} class="cs-settings-panel" ...=${root}>
             ${repeat<SettingsSection>(sections, section => section.id, section => {
                 const titleId = `${id}-section-${encodeURIComponent(section.id)}`;
                 return html`<section aria-labelledby=${titleId}>
-                    ${component(Card, { padding: 'default', class: 'min-w-0' }, html`
-                        <h3 id=${titleId} class="text-base font-semibold text-card-foreground break-words">${section.title}</h3>
-                        ${section.description ? html`<p class="text-sm text-muted-foreground mt-1">${section.description}</p>` : null}
+                    ${component(Card, { padding: 'default', class: 'cs-settings-panel__card' }, html`
+                        <h3 id=${titleId} class="cs-settings-panel__title">${section.title}</h3>
+                        ${section.description ? html`<p class="cs-settings-panel__description">${section.description}</p>` : null}
                         ${repeat<SettingsRow>(section.rows, row => row.key, row => {
                             const fieldId = this.controlId(row.key), labelId = `${fieldId}-label`, hintId = `${fieldId}-hint`;
                             const unavailable = disabled || row.disabled;
-                            return html`<div data-setting-row=${row.key} class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 border-b last:border-b-0 border-border">
-                                <div class="min-w-0 flex-1 break-words">
-                                    <div class="flex items-center flex-wrap gap-2">
-                                        ${row.type === 'button' ? html`<span id=${labelId} class="text-sm font-medium">${row.label}</span>` : html`<label id=${labelId} for=${fieldId} class="text-sm font-medium">${row.label}</label>`}
+                            return html`<div data-setting-row=${row.key} class="cs-settings-panel__row">
+                                <div class="cs-settings-panel__text">
+                                    <div class="cs-settings-panel__label-row">
+                                        ${row.type === 'button' ? html`<span id=${labelId} class="cs-settings-panel__label">${row.label}</span>` : html`<label id=${labelId} for=${fieldId} class="cs-settings-panel__label">${row.label}</label>`}
                                         ${row.badge ? component(Badge, { variant: 'secondary' }, row.badge) : null}
                                     </div>
-                                    ${row.hint ? html`<p id=${hintId} class="text-xs text-muted-foreground mt-0.5">${row.hint}</p>` : null}
+                                    ${row.hint ? html`<p id=${hintId} class="cs-settings-panel__hint">${row.hint}</p>` : null}
                                 </div>
-                                <div class="min-w-0 sm:w-48 sm:shrink-0">
+                                <div class="cs-settings-panel__control">
                                     ${row.type === 'button' ? component(Button, {
                                         id: fieldId, type: 'button', variant: row.variant ?? 'outline', size: 'sm', disabled: unavailable,
                                         'aria-describedby': `${labelId}${row.hint ? ` ${hintId}` : ''}`,

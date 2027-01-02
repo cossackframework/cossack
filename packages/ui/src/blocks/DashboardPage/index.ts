@@ -11,40 +11,28 @@ export interface PageHeaderOptions {
 }
 
 export function pageHeader(title: string, options: PageHeaderOptions = {}): TemplateResult {
-    return html`<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    return html`<div class="cs-dashboard-page__header">
         <div>
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="text-2xl font-bold text-foreground">${title}</h1>
+            <div class="cs-dashboard-page__title-row">
+                <h1 class="cs-dashboard-page__title">${title}</h1>
                 ${options.titleActions ?? null}
             </div>
-            ${options.description ? html`<p class="mt-1 text-sm text-muted-foreground">${options.description}</p>` : null}
+            ${options.description ? html`<p class="cs-dashboard-page__description">${options.description}</p>` : null}
         </div>
-        ${options.actions ? html`<div class="flex flex-wrap items-center gap-2">${options.actions}</div>` : null}
+        ${options.actions ? html`<div class="cs-dashboard-page__actions">${options.actions}</div>` : null}
     </div>`;
 }
 
-const LINK_BUTTON = {
-    primary: 'bg-primary text-primary-foreground hover:opacity-90',
-    outline: 'border border-border text-foreground hover:bg-muted',
-} as const;
-
-export type LinkButtonVariant = keyof typeof LINK_BUTTON;
+export type LinkButtonVariant = 'primary' | 'outline';
 
 export function linkButton(label: string, href: string, variant: LinkButtonVariant = 'primary', options: { size?: 'sm' | 'md' } = {}): TemplateResult {
-    const size = options.size === 'sm' ? 'px-3 py-1.5 text-sm' : 'px-4 py-2 text-sm';
-    return html`<a href=${href} class=${`inline-flex items-center justify-center rounded-md font-medium no-underline transition-colors ${size} ${LINK_BUTTON[variant]}`}>${label}</a>`;
+    return html`<a href=${href} class=${`cs-dashboard-page__link cs-dashboard-page__link--${variant}${options.size === 'sm' ? ' cs-dashboard-page__link--sm' : ''}`}>${label}</a>`;
 }
 
 export type NoticeTone = 'info' | 'success' | 'warning' | 'error';
 
-const NOTICE = {
-    info: { variant: 'default', text: 'text-foreground' },
-    success: { variant: 'success', text: 'text-success-text' },
-    warning: { variant: 'warning', text: 'text-warning-text' },
-    error: { variant: 'destructive', text: 'text-destructive' },
-} as const;
+const VARIANTS = { info: 'default', success: 'success', warning: 'warning', error: 'destructive' } as const;
 
 export function notice(text: string, tone: NoticeTone = 'info'): TemplateResult {
-    const { variant, text: color } = NOTICE[tone];
-    return component(Alert, { variant, announcement: tone === 'error' ? 'assertive' : 'polite', 'data-notice': tone }, html`<span class=${color}>${text}</span>`);
+    return component(Alert, { variant: VARIANTS[tone], announcement: tone === 'error' ? 'assertive' : 'polite', 'data-notice': tone }, text);
 }

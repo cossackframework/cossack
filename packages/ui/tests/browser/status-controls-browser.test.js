@@ -75,7 +75,7 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await browserExpect(progress).toHaveAttribute('data-state','indeterminate');
     const bar = progress.locator('.cs-progress__bar');
     expect(await bar.evaluate(el => getComputedStyle(el,'::after').animationName)).toBe('cs-shimmer');
-    expect(await spinner.evaluate(el => getComputedStyle(el).animationName)).toBe('spin');
+    expect(await spinner.evaluate(el => getComputedStyle(el).animationName)).toBe('cs-spin');
     expect(await spinner.evaluate(el => el.namespaceURI)).toBe('http://www.w3.org/2000/svg');
     expect(await spinner.evaluate(el => getComputedStyle(el).width)).toBe('24px');
     await outside.focus();
@@ -113,9 +113,9 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await browserExpect(spinner).not.toHaveAttribute('role');
     await browserExpect(spinner.locator('title')).toHaveText('');
     await page.emulateMedia({reducedMotion:'reduce'});
-    expect(await spinner.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+    expect(await spinner.evaluate(el => getComputedStyle(el).animationIterationCount)).toBe('1');
     expect(await bar.evaluate(el => getComputedStyle(el,'::after').animationName)).toBe('none');
-    expect(await bar.evaluate(el => getComputedStyle(el).transitionProperty)).toBe('none');
+    expect(await bar.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('1e-05s');
     await page.evaluate(() => window.unmount());
     expect(await page.getByRole('progressbar').count()).toBe(0);
     await page.evaluate(() => window.fresh());

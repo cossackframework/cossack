@@ -1,4 +1,4 @@
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 import type { GlobalAttributes, TableCellAttributes, TableHeadAttributes } from "../native-attributes";
@@ -16,18 +16,9 @@ export class Table extends Cossack<TableProps> {
         const { striped = false, wrapperProps, ...rest } = this.props;
         if (typeof striped !== "boolean") throw new Error("Table striped must be a boolean.");
 
-        const wrapperClasses = classMap({
-            "cs-table": true,
-            "cs-table--striped": striped,
-            "w-full overflow-auto rounded-lg border bg-card text-card-foreground": true,
-        });
-
         return html`
-            <div class=${wrapperClasses} ...=${wrapperProps}>
-                <table class=${classMap({
-                    "cs-table__element w-full caption-bottom text-sm [&>thead]:bg-muted/50 [&_th]:px-4 [&_th]:py-3 [&_th]:text-left [&_td]:px-4 [&_td]:py-3 [&_tr]:border-b": true,
-                    "[&>tbody>tr:nth-child(even)]:bg-muted/50": striped,
-                })} ...=${rest}>
+            <div class=${`cs-table${striped ? " cs-table--striped" : ""}`} ...=${wrapperProps}>
+                <table class="cs-table__element" ...=${rest}>
                     ${this.children}
                 </table>
             </div>
@@ -38,7 +29,7 @@ export class Table extends Cossack<TableProps> {
 @Component()
 export class TableHeader extends Cossack<GlobalAttributes<HTMLTableSectionElement>> {
     render() {
-        return html`<thead class="cs-table__header [&_tr]:border-b bg-muted/50" ...=${this.props}>${this.children}</thead>`;
+        return html`<thead class="cs-table__header" ...=${this.props}>${this.children}</thead>`;
     }
 }
 
@@ -52,20 +43,20 @@ export class TableBody extends Cossack<GlobalAttributes<HTMLTableSectionElement>
 @Component()
 export class TableRow extends Cossack<GlobalAttributes<HTMLTableRowElement>> {
     render() {
-        return html`<tr class="cs-table__row border-b transition-colors motion-reduce:transition-none hover:bg-muted/50" ...=${this.props}>${this.children}</tr>`;
+        return html`<tr class="cs-table__row" ...=${this.props}>${this.children}</tr>`;
     }
 }
 
 @Component()
 export class TableHead extends Cossack<TableHeadAttributes> {
     render() {
-        return html`<th class="cs-table__head h-10 px-4 text-left align-middle font-medium text-muted-foreground" ...=${this.props}>${this.children}</th>`;
+        return html`<th class="cs-table__head" ...=${this.props}>${this.children}</th>`;
     }
 }
 
 @Component()
 export class TableCell extends Cossack<TableCellAttributes> {
     render() {
-        return html`<td class="cs-table__cell px-4 py-3" ...=${this.props}>${this.children}</td>`;
+        return html`<td class="cs-table__cell" ...=${this.props}>${this.children}</td>`;
     }
 }
