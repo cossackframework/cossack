@@ -1,0 +1,37 @@
+@layer components {
+    .cs-alert-dialog::backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+        transition-property: opacity, overlay, display;
+        transition-duration: 200ms;
+        transition-timing-function: ease;
+        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
+        transition-behavior: allow-discrete;
+    }
+    @starting-style { .cs-alert-dialog::backdrop { opacity: 0; } }
+    .cs-alert-dialog:not([open])::backdrop { opacity: 0; }
+    .cs-alert-dialog {
+        transition-property: opacity, overlay, display;
+        transition-duration: 200ms;
+        transition-timing-function: ease;
+        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
+        transition-behavior: allow-discrete;
+    }
+    .cs-alert-dialog:not([open]) { opacity: 0; }
+    @starting-style { .cs-alert-dialog[open] { opacity: 0; } }
+    .cs-alert-dialog[open] {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .cs-alert-dialog__panel {
+        animation: cs-panel-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 200ms ease, transform 200ms ease;
+    }
+    @starting-style {
+        .cs-alert-dialog__panel {
+            animation: none;
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+        }
+    }
+}

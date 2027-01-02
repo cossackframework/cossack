@@ -1,0 +1,21 @@
+@property --cs-sidebar-fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cs-sidebar-fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@layer components {
+    .cs-sidebar__nav {
+        scrollbar-color: var(--muted-foreground) transparent;
+        overscroll-behavior: contain;
+    }
+    @supports (animation-timeline: scroll()) {
+        .cs-sidebar__nav {
+            mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cs-sidebar-fade-top), #000 calc(100% - var(--cs-sidebar-fade-bottom)), transparent 100%);
+            animation: cs-sidebar-fade linear both;
+            animation-timeline: scroll(self);
+        }
+    }
+    @keyframes cs-sidebar-fade {
+        0% { --cs-sidebar-fade-top: 0px; --cs-sidebar-fade-bottom: 2rem; }
+        8% { --cs-sidebar-fade-top: 2rem; }
+        92% { --cs-sidebar-fade-bottom: 2rem; }
+        100% { --cs-sidebar-fade-top: 2rem; --cs-sidebar-fade-bottom: 0px; }
+    }
+}

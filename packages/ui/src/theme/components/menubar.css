@@ -1,0 +1,20 @@
+@layer components {
+    .cs-menu-popover {
+        transition-property: opacity, transform, overlay, display;
+        transition-duration: 180ms;
+        transition-timing-function: ease;
+        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
+        transition-behavior: allow-discrete;
+        transform-origin: top center;
+    }
+    @starting-style {
+        .cs-menu-popover:popover-open {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.96);
+        }
+    }
+    .cs-menu-popover:not(:popover-open) {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+    }
+}

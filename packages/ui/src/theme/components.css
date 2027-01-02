@@ -1,225 +1,79 @@
-/* Styles of the components. They are in a layer below `utilities`, so a class from the application always wins. */
-@layer components {
-    .cs-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        box-sizing: border-box;
-        height: 2.25rem;
-        margin: 0;
-        padding: 0.5rem 1rem;
-        border: 0 solid var(--border);
-        border-radius: calc(var(--radius) - 2px);
-        background-color: var(--primary);
-        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-        color: var(--primary-foreground);
-        font: inherit;
-        font-size: 0.875rem;
-        font-weight: 500;
-        line-height: 1.25rem;
-        letter-spacing: inherit;
-        white-space: nowrap;
-        user-select: none;
-        transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
-    }
-    .cs-button--secondary {
-        background-color: var(--secondary);
-        color: var(--secondary-foreground);
-    }
-    .cs-button--destructive {
-        border-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-        background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-        box-shadow: none;
-        color: var(--destructive);
-    }
-    .cs-button--outline {
-        border-width: 1px;
-        border-color: var(--input);
-        background-color: transparent;
-        color: inherit;
-    }
-    .cs-button--ghost,
-    .cs-button--link {
-        background-color: transparent;
-        box-shadow: none;
-        color: inherit;
-    }
-    .cs-button--link {
-        color: var(--primary);
-        text-underline-offset: 4px;
-    }
-
-    .cs-button--sm {
-        gap: 0.375rem;
-        height: 2rem;
-        padding: 0 0.75rem;
-    }
-    .cs-button--lg {
-        height: 2.5rem;
-        padding: 0 1.5rem;
-    }
-    .cs-button--icon {
-        width: 2.25rem;
-        padding: 0;
-    }
-    .cs-button--block { width: 100%; }
-
-    .cs-button svg {
-        flex-shrink: 0;
-        width: 1rem;
-        height: 1rem;
-    }
-    .cs-button:has(> svg) { padding-inline: 0.75rem; }
-    .cs-button--sm:has(> svg) { padding-inline: 0.625rem; }
-    .cs-button--lg:has(> svg) { padding-inline: 1rem; }
-    .cs-button--icon:has(> svg) { padding-inline: 0; }
-
-    @media (hover: hover) {
-        .cs-button:hover { background-color: color-mix(in oklab, var(--primary) 90%, transparent); }
-        .cs-button--secondary:hover { background-color: color-mix(in oklab, var(--secondary) 80%, transparent); }
-        .cs-button--destructive:hover { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
-        .cs-button--outline:hover,
-        .cs-button--ghost:hover {
-            background-color: var(--accent);
-            color: var(--accent-foreground);
-        }
-        .cs-button--link:hover {
-            background-color: transparent;
-            text-decoration-line: underline;
-        }
-    }
-
-    .cs-input {
-        box-sizing: border-box;
-        width: 100%;
-        min-width: 0;
-        height: 2.25rem;
-        margin: 0;
-        padding: 0.25rem 0.75rem;
-        border: 1px solid var(--border);
-        border-radius: calc(var(--radius) - 2px);
-        background-color: transparent;
-        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-        color: inherit;
-        font: inherit;
-        /* iOS zooms in on a focused field with text below 16px. */
-        font-size: 1rem;
-        line-height: 1.5;
-        letter-spacing: inherit;
-    }
-    .cs-input--sm {
-        height: 2rem;
-        padding: 0 0.5rem;
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-    }
-    .cs-input--lg {
-        height: 2.5rem;
-        padding: 0 1rem;
-    }
-    @media (width >= 48rem) {
-        .cs-input {
-            font-size: 0.875rem;
-            line-height: 1.25rem;
-        }
-    }
-    .cs-input--error { border-color: var(--destructive); }
-    .cs-input::placeholder {
-        color: var(--muted-foreground);
-        opacity: 1;
-    }
-    .cs-input::file-selector-button {
-        display: inline-flex;
-        margin: 0;
-        margin-inline-end: 4px;
-        padding: 0;
-        border: 0;
-        background-color: transparent;
-        color: var(--foreground);
-        font: inherit;
-        font-size: 0.875rem;
-        font-weight: 500;
-        line-height: 1.25rem;
-    }
-
-    /* The ring is an outline, so a shadow class from the application cannot remove it. */
-    .cs-button:focus-visible,
-    .cs-input:focus-visible {
-        border-color: var(--ring);
-        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
-        outline-offset: 0;
-    }
-    .cs-button--destructive:focus-visible {
-        border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
-        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-    }
-    .cs-input--error:focus-visible { outline-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
-    .cs-button[aria-invalid="true"],
-    .cs-input[aria-invalid="true"] {
-        border-color: var(--destructive);
-        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-    }
-    .cs-button:disabled,
-    .cs-input:disabled {
-        opacity: 0.5;
-        pointer-events: none;
-    }
-    .cs-input:disabled { cursor: not-allowed; }
-
-    .cs-modal {
-        max-width: none;
-        max-height: none;
-        margin: auto;
-        padding: 0;
-        border: 0;
-        overflow: hidden;
-        overscroll-behavior: contain;
-        background-color: transparent;
-        transition-property: opacity, overlay, display;
-        transition-duration: 200ms;
-        transition-timing-function: ease;
-        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-        transition-behavior: allow-discrete;
-    }
-    .cs-modal[open] {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .cs-modal::backdrop {
-        overflow: hidden;
-        overscroll-behavior: contain;
-        background-color: rgb(0 0 0 / 0.5);
-        transition-property: opacity, overlay, display;
-        transition-duration: 200ms;
-        transition-timing-function: ease;
-        transition-behavior: allow-discrete;
-    }
-    .cs-modal:not([open]),
-    .cs-modal:not([open])::backdrop { opacity: 0; }
-    @starting-style {
-        .cs-modal[open],
-        .cs-modal::backdrop { opacity: 0; }
-    }
-    .cs-modal__panel {
-        box-sizing: border-box;
-        width: 100%;
-        max-width: 32rem;
-        padding: 1.5rem;
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        background-color: var(--popover);
-        box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-        color: var(--popover-foreground);
-        animation: cs-panel-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
-        transition: opacity 200ms ease, transform 200ms ease;
-    }
-    @starting-style {
-        .cs-modal__panel {
-            animation: none;
-            opacity: 0;
-            transform: scale(0.92) translateY(10px);
-        }
-    }
-}
+/* One file for each component. They are in a layer below `utilities`, so a class from the application always wins. */
+@import "./components/shared.css";
+@import "./components/accordion.css";
+@import "./components/alert.css";
+@import "./components/alert-dialog.css";
+@import "./components/aspect-ratio.css";
+@import "./components/attachment.css";
+@import "./components/avatar.css";
+@import "./components/avatar-group.css";
+@import "./components/badge.css";
+@import "./components/breadcrumb.css";
+@import "./components/bubble.css";
+@import "./components/button.css";
+@import "./components/button-group.css";
+@import "./components/calendar.css";
+@import "./components/card.css";
+@import "./components/carousel.css";
+@import "./components/checkbox.css";
+@import "./components/code-editor.css";
+@import "./components/collapsible.css";
+@import "./components/color-picker.css";
+@import "./components/combobox.css";
+@import "./components/command.css";
+@import "./components/context-menu.css";
+@import "./components/copy-field.css";
+@import "./components/data-table.css";
+@import "./components/date-picker.css";
+@import "./components/drawer.css";
+@import "./components/dropdown-menu.css";
+@import "./components/empty.css";
+@import "./components/field.css";
+@import "./components/form.css";
+@import "./components/hover-card.css";
+@import "./components/icon.css";
+@import "./components/icon-picker.css";
+@import "./components/input.css";
+@import "./components/input-group.css";
+@import "./components/input-otp.css";
+@import "./components/item.css";
+@import "./components/kbd.css";
+@import "./components/label.css";
+@import "./components/marker.css";
+@import "./components/menubar.css";
+@import "./components/message.css";
+@import "./components/message-scroller.css";
+@import "./components/modal.css";
+@import "./components/multi-select.css";
+@import "./components/native-select.css";
+@import "./components/navigation-menu.css";
+@import "./components/pagination.css";
+@import "./components/password-input.css";
+@import "./components/popover.css";
+@import "./components/progress.css";
+@import "./components/radio-group.css";
+@import "./components/resizable.css";
+@import "./components/scroll-area.css";
+@import "./components/segment-bar.css";
+@import "./components/separator.css";
+@import "./components/sheet.css";
+@import "./components/sidebar.css";
+@import "./components/skeleton.css";
+@import "./components/slider.css";
+@import "./components/spinner.css";
+@import "./components/switch.css";
+@import "./components/table.css";
+@import "./components/tabs.css";
+@import "./components/textarea.css";
+@import "./components/toast.css";
+@import "./components/toggle.css";
+@import "./components/toggle-group.css";
+@import "./components/tooltip.css";
+@import "./components/typography.css";
+@import "./components/auth-form.css";
+@import "./components/command-palette.css";
+@import "./components/dashboard-page.css";
+@import "./components/dashboard-shell.css";
+@import "./components/dashboard-stat.css";
+@import "./components/list-page.css";
+@import "./components/settings-panel.css";

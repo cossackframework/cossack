@@ -1,0 +1,9 @@
+@layer components {
+    .cs-switch__thumb {
+        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+            translate 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cs-switch__track {
+        transition: background-color 200ms ease, border-color 200ms ease;
+    }
+}
