@@ -23,25 +23,25 @@ export async function createUrlStateBackend() {
 export async function writeUrlStateAcceptance(root, backendOrigin) {
   const directory = path.join(root, 'src/pages/list'); await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(path.join(root, 'src/NestedDraft.ts'), `
-    import {Cossack,ClientStore,ClientState,Client} from '@cossackframework/core';
+    import {Cossack,ClientState,Client} from '@cossackframework/core';
     import {html,component,cache} from '@cossackframework/renderer';
     class Leaf extends Cossack {
       props={slot:''};
-      @ClientStore() draft={text:''};
+      @ClientState() draft={text:''};
       @ClientState() file:File|undefined=undefined;
       @Client() onMount(){
         const events=(window as any).__nestedMounts??=[];
         events.push({slot:this.props.slot,text:this.draft.text,file:this.file?.name??''});
-        if(this.props.slot==='cache-a' && !(window as any).__lateCachedDraft){const draft=this.draft;(window as any).__lateCachedDraft=()=>{draft.text='obsolete hidden owner';};}
+        if(this.props.slot==='cache-a' && !(window as any).__lateCachedDraft){(window as any).__lateCachedDraft=()=>{this.draft={text:'obsolete hidden owner'};};}
       }
-      render(){return html\`<input id=\${this.props.slot+'-leaf'} .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+      render(){return html\`<input id=\${this.props.slot+'-leaf'} .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         <input type="file" id=\${this.props.slot+'-file'} @change=\${(event:Event)=>{this.file=(event.target as HTMLInputElement).files?.[0];}}>
         <span id=\${this.props.slot+'-filename'}>\${this.file?.name??''}</span>\`;}
     }
     export class NestedDraft extends Cossack {
       props={slot:''};
-      @ClientStore() draft={text:''};
-      render(){return html\`<aside><input id=\${this.props.slot+'-outer'} .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+      @ClientState() draft={text:''};
+      render(){return html\`<aside><input id=\${this.props.slot+'-outer'} .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         \${component(Leaf,{slot:this.props.slot})}</aside>\`;}
     }
     export class CachedDraft extends Cossack {
@@ -96,20 +96,20 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
     export const filters=defineUrlState({search:url.string(),page:url.integer({default:1,min:1}),sort:url.enum(['name','price']),tags:url.array(url.string())});
   `);
   await fs.writeFile(path.join(directory, 'layout.ts'), `
-    import {Cossack,CossackService,Page,Service,State,Inject,ClientStore,server$} from '@cossackframework/core';
+    import {Cossack,CossackService,Page,Service,State,Inject,ClientState,server$} from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';
     import {filters} from '../../filters';
     import {NestedDraft} from '../../NestedDraft';
     @Service() class DraftService extends CossackService { @State() text=''; }
     @Page({transport:'http',services:[DraftService]}) export default class Layout extends Cossack {
       @Inject(DraftService) service!:DraftService;
-      @ClientStore() draft={text:''};
+      @ClientState() draft={text:''};
       summary=server$(async(search:string,page:number)=>{
         const response=await fetch(${JSON.stringify(backendOrigin)}+'/layout?'+new URLSearchParams({search,page:String(page)}));
         if(!response.ok)throw new Error('layout backend failed');return response.text();
       },{initial:'',deps:()=>[this.urlState(filters).search,this.urlState(filters).page] as const});
       render(){return html\`<section><p id="layout-summary">\${this.summary}</p>
-        <input id="layout-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+        <input id="layout-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         <input id="service-draft" .value=\${this.service.text} @input=\${(event:Event)=>{this.service.text=(event.target as HTMLInputElement).value;}}>
         \${component(NestedDraft,{slot:'layout-child'})}\${this.children}</section>\`;}
     }
@@ -127,7 +127,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
     }
   `);
   await fs.writeFile(path.join(directory, 'index.ts'), `
-    import {Cossack,Page,Client,ClientState,ClientStore,PreventNavigation,server$} from '@cossackframework/core';
+    import {Cossack,Page,Client,ClientState,PreventNavigation,server$} from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';
     import {filters} from '../../filters';
     import {NestedDraft,CachedDraft} from '../../NestedDraft';
@@ -138,7 +138,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
       @ClientState() revision=0;
       @PreventNavigation() prevent(){this.guardChecks++;return this.blocked;}
       @ClientState() file:File|undefined=undefined;
-      @ClientStore() draft={text:''};
+      @ClientState() draft={text:''};
       get filters(){return this.urlState(filters);}
       items=server$(async(search:string,page:number,sort:'name'|'price',tags:readonly string[])=>{
         const response=await fetch(${JSON.stringify(backendOrigin)}+'/page?'+new URLSearchParams({search,page:String(page),sort,tags:tags.join(',')}));
@@ -154,9 +154,9 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
       @Client() leave(){return this.navigate('/plain');}
       @Client() async renderFailure(){this.outcome=(await this.updateUrlState(filters,{search:'render-failing'})).outcome;}
       @Client() async retireFailure(){this.outcome=(await this.navigate('/retire')).outcome;}
-      @Client() rememberDraft(){const draft=this.draft;(window as any).__lateDraftWrite=()=>{draft.text='obsolete owner';};}
+      @Client() rememberDraft(){(window as any).__lateDraftWrite=()=>{this.draft={text:'obsolete owner'};};}
       render(){return html\`<main id="rows"><p id="query-values">\${JSON.stringify(this.filters)}</p><p id="query-items">\${this.items}</p>
-        <input id="page-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+        <input id="page-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         <input id="draft-file" type="file" @change=\${(event:Event)=>{this.file=(event.target as HTMLInputElement).files?.[0];}}><span id="file-name">\${this.file?.name??''}</span>
         <button id="page-only" @click=\${this.pageOnly}>Page</button><button id="search-only" @click=\${this.searchOnly}>Search</button>
         <button id="fail-query" @click=\${this.fail}>Fail</button><button id="toggle-guard" @click=\${()=>{this.blocked=!this.blocked;}}>Guard</button>

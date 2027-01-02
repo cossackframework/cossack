@@ -35,7 +35,7 @@ test.describe('Blocks Pages', () => {
     await expect(page.getByText('Alice Johnson')).toBeVisible({ timeout: 15000 });
   });
 
-  test('dashboard table filters via search (bind + Store)', async ({ page }) => {
+  test('dashboard table filters via search (bind + State)', async ({ page }) => {
     await page.goto('/blocks/dashboard');
     await waitForHydration(page);
     await expect(page.getByText('5 transactions')).toBeVisible();

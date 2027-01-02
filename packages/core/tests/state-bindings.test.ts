@@ -6,7 +6,7 @@ vi.mock('../src/shared/environment', () => ({
 }));
 
 import { Cossack } from '../src/shared/cossack';
-import { State, Store } from '../src/shared/decorators';
+import { State } from '../src/shared/decorators';
 import {
   setFlashStoreGetter,
   __resetFlashForTests,
@@ -57,11 +57,11 @@ class BindingsComponent extends Cossack {
   @State({ flash: 'errMsg' }) errorAlias: string | undefined;
   @State({ old: true }) name = '';
   @State({ old: 'address.street' }) street = '';
-  @Store({ old: true }) address: AddressShape = { street: '', city: '', state: '' };
+  @State({ old: true }) address: AddressShape = { street: '', city: '', state: '' };
   @State() untouched = 'default';
 }
 
-describe('auto-bind flash/old into @State / @Store', () => {
+describe('auto-bind flash/old into @State', () => {
   let store: FlashStore;
 
   beforeEach(() => {
@@ -100,7 +100,7 @@ describe('auto-bind flash/old into @State / @Store', () => {
     expect(comp.street).toBe('123 Main');
   });
 
-  it('binds a whole @Store from old input (`@Store({ old: true })`)', async () => {
+  it('binds a whole object from old input', async () => {
     const comp = await bootstrapWith({ address: { street: '123 Main', city: 'Town', state: 'CA' } });
     expect(comp.address).toEqual({ street: '123 Main', city: 'Town', state: 'CA' });
   });

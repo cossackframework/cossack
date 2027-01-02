@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
-import { Cossack, Store, State } from '../src/internal';
+import { Cossack, State } from '../src/internal';
 import { callState } from '../src/shared/call-state';
 import { beginOptimisticCall } from '../src/shared/optimistic-state';
 import { createStateApplier, snapshotTransportState } from '../src/shared/rpc-state';
@@ -38,7 +38,6 @@ describe('locked state in the browser', () => {
 
     it('refuses a field that is locked and not sent', () => {
         expect(() => { class Wrong extends Cossack { @State({ locked: true, send: false }) id = 1; render() { return null as never; } } return Wrong; }).toThrow(/locked/);
-        expect(() => { class Wrong extends Cossack { @Store({ locked: true, send: false }) data = {}; render() { return null as never; } } return Wrong; }).toThrow(/locked/);
     });
 
     it('refuses locked state in a service', () => {

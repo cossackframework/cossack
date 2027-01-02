@@ -21,7 +21,7 @@ A layout declares services in `@Page({ services: [...] })` and owns their lifeti
 
 ## State
 
-A layout serializes its services as `services: { "<slot>": state }` beside its `public` state. The slot is the index in the declaration, because class names differ between the minified client and the server. Only `@State` and `@Store` fields hydrate. Unknown keys are ignored.
+A layout serializes its services as `services: { "<slot>": state }` beside its `public` state. The slot is the index in the declaration, because class names differ between the minified client and the server. Only `@State` fields hydrate. Unknown keys are ignored.
 
 A change notifies every component that injected the instance. When navigation keeps a layout, its live services stay, and the new page's SSR state for them is ignored.
 

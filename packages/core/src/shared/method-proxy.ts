@@ -656,7 +656,7 @@ export function isRpcCallableAction(constructor: unknown, action: unknown): acti
     return false;
 }
 
-/** Keep only `@State` and `@Store` fields, so a request cannot set `user` or framework fields. */
+/** Keep only `@State` fields, so a request cannot set `user` or framework fields. */
 export function sanitizeClientState(
     constructor: unknown,
     state: unknown
@@ -664,13 +664,12 @@ export function sanitizeClientState(
     const clean: Record<string, unknown> = {};
     if (!state || typeof state !== 'object') return clean;
 
-    const { state: publicState, store } = collectReactiveMetadata(constructor);
-    const allowed = new Set([...Object.keys(publicState), ...Object.keys(store)]);
+    const { publicKeys } = collectReactiveMetadata(constructor);
 
     const source = state as Record<string, unknown>;
     for (const key of Object.keys(source)) {
         if (key === '__proto__' || key === 'prototype' || key === 'constructor') continue;
-        if (allowed.has(key)) clean[key] = source[key];
+        if (publicKeys.includes(key)) clean[key] = source[key];
     }
     return clean;
 }

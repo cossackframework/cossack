@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server, State, Store } from '@cossackframework/core';
+import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 
@@ -16,13 +16,13 @@ const hailFile = () => ({ type: 'FeatureCollection', features: 'x'.repeat(600 * 
 class StormPage extends Cossack {
     @State() note = '';
     @State({ send: false }) storm: { type: string; features: string } | null = null;
-    @Store({ send: false }) layers = { names: [] as string[] };
+    @State({ send: false }) layers = { names: [] as string[] };
     async init() { this.storm = hailFile(); }
     @Server() impacted(stormRowId: number, page: number) { return { stormRowId, page, storm: this.storm }; }
     @Server() rename(note: string) { this.note = note; }
     @Server() reload() { this.storm = { type: 'FeatureCollection', features: 'fresh' }; }
     @Server() clear() { this.storm = null; }
-    @Server() addLayer(name: string) { this.layers.names.push(name); }
+    @Server() addLayer(name: string) { this.layers = { names: [...this.layers.names, name] }; }
     render() { return html`storm`; }
 }
 

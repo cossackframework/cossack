@@ -1,14 +1,14 @@
-import { Cossack, Page, State, Store, ClientState, ClientStore, Client, Server, server$ } from '@cossackframework/core';
+import { Cossack, Page, State, ClientState, Client, Server, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
 export default class StateMechanisms extends Cossack {
     @State() count = 1;
     @State() profile = { name: 'Ada' };
-    @Store() cart = { lines: [{ quantity: 1, price: 3 }], tags: [] as string[] };
+    @State() cart = { lines: [{ quantity: 1, price: 3 }], tags: [] as string[] };
     @ClientState() selected = 1;
     @ClientState() panelOpen = false;
-    @ClientStore() draft = { tags: ['first'] };
+    @ClientState() draft = { tags: ['first'] };
 
     get total() { return this.cart.lines.reduce((sum, line) => sum + line.quantity * line.price, 0); }
 
@@ -18,10 +18,13 @@ export default class StateMechanisms extends Cossack {
     });
 
     @Client() replaceProfile() { this.profile = { ...this.profile, name: 'Grace' }; }
-    // A shallow mutation does not request a render.
-    @Client() mutateShallow() { this.profile.name = 'Unobserved'; }
-    @Client() addLine() { this.cart.lines[0].quantity++; this.cart.tags.push('edited'); }
-    @Client() editDraft() { this.draft.tags.push('next'); this.panelOpen = true; }
+    @Client() editCart() {
+        this.cart = {
+            lines: this.cart.lines.map((line, index) => index === 0 ? { ...line, quantity: line.quantity + 1 } : line),
+            tags: [...this.cart.tags, 'edited'],
+        };
+    }
+    @Client() editDraft() { this.draft = { tags: [...this.draft.tags, 'next'] }; this.panelOpen = true; }
     @Client() nextRecord() { this.selected++; }
     @Server() saveCount() { this.count++; return this.count; }
     @Client() async submit() { await this.saveCount(); }
@@ -37,8 +40,7 @@ export default class StateMechanisms extends Cossack {
           <span data-testid="panel-open">${String(this.panelOpen)}</span>
           <span data-testid="record-label">${this.record.label}</span>
           <button @click=${this.replaceProfile}>Replace profile</button>
-          <button @click=${this.mutateShallow}>Mutate shallow state</button>
-          <button @click=${this.addLine}>Edit nested cart</button>
+          <button @click=${this.editCart}>Edit cart</button>
           <button @click=${this.editDraft}>Edit local draft</button>
           <button @click=${this.nextRecord}>Next record</button>
           <button @click=${this.submit}>Save count</button>
