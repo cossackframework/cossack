@@ -297,6 +297,7 @@ function changeSettings({ source, edits, note }) {
   walk(source, node => {
     if (ts.isImportSpecifier(node) && !imported.has(node.name.text)) local.add(node.name.text);
     if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)) local.add(node.name.text);
+    if ((ts.isParameter(node) || ts.isBindingElement(node)) && node.name.getText(source) === 'binding') local.add('binding');
   });
   const clauses = [];
   walk(source, node => {

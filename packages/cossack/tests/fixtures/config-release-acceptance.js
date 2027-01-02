@@ -38,19 +38,18 @@ export default ({env}:{env:EnvFunction})=>{
   await write('src/pages/config-release/index.ts', `
 import {Cossack,Page,State,Server} from '@cossackframework/core';
 import {html} from '@cossackframework/renderer';
-import {config,requireConfigVariable} from '@cossackframework/framework/config';
 @Page({transport:'http'})export default class ConfigReleasePage extends Cossack {
   @State()ready=false;@State()profile='';@State()limit=0;@State()flag=false;@State()count=0;
   private token='';private source='';
   async init(){
     (globalThis as any).__rt24PageCount=((globalThis as any).__rt24PageCount??0)+1;
-    const before=config('release_private.profile');this.token=requireConfigVariable('RT24_PRIVATE_TOKEN','string');
+    const before=config('release_private.profile');this.token=env('RT24_PRIVATE_TOKEN');
     this.source=config('release_private.source');await new Promise(resolve=>setTimeout(resolve,30));
     this.profile=config('release_private.profile');this.limit=config('release_private.limit');this.flag=config('release_private.flag');
     this.ready=before===this.profile&&config('release_private.token')===this.token&&this.token.length>0&&this.source.length>0;
   }
   @Server()async increment(){
-    const profile=config('release_private.profile');const token=requireConfigVariable('RT24_PRIVATE_TOKEN','string');
+    const profile=config('release_private.profile');const token=env('RT24_PRIVATE_TOKEN');
     await new Promise(resolve=>setTimeout(resolve,30));
     if(profile!==config('release_private.profile')||token!==config('release_private.token'))throw Error('Config scope mismatch');
     this.count++;return {profile,limit:config('release_private.limit'),flag:config('release_private.flag')};
