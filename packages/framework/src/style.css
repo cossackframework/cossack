@@ -3,16 +3,6 @@
 @import "@cossackframework/ui/theme/theme.css";
 
 /*
- * Tailwind v4 does not scan node_modules by default, so the utility classes
- * referenced inside @cossackframework/ui components would never be generated.
- * @source points the scanner at the package's published bundle (dist), which
- * contains every component/icon class string verbatim. The `files` field ships
- * only `dist` and `src/theme` (NOT src/components or src/icons), so this path
- * resolves for both published npm installs and monorepo workspace links.
- */
-@source "../node_modules/@cossackframework/ui/dist";
-
-/*
  * Markdown is compiled with Sugar High. These values belong to the example
  * application's theme: generated Markdown only provides the --sh-* hooks and
  * .sh__line--highlighted class so applications remain free to style them.
