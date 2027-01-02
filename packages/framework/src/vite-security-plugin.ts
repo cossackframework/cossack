@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 import { lineSourceMap } from './server-source-map.js';
 import { parseSync, transformWithOxc } from 'vite';
+import { findRemovedImports } from './removed-exports.js';
 import { readFileSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, isAbsolute, join, posix, resolve as resolvePath } from 'node:path';
@@ -247,6 +248,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
   };
   const secure = plugin.transform as (this: unknown, code: string, id: string) => { code: string; map: unknown };
   plugin.transform = function (code, id) {
+    if (shouldProcessFile(id)) refuseRemovedImports(code, id);
     if (this.environment?.name !== 'client') code = dropClientModuleImports(code, id);
     const result = secure.call(this, code, id);
     return (servedOf(id) && shouldProcessFile(id) ? compileServed(id, result) : result) as ReturnType<typeof compileServed>;
@@ -2319,7 +2321,7 @@ function unknownNames(cls: any, program: any, className: string, methods: AstMet
     const track = optionValue(decoratorArgument(decorator), 'track');
     for (const item of track?.type === 'ArrayExpression' ? track.elements : []) {
       const path = textOf(item);
-      if (path !== undefined && !fields.includes(path.split('.')[0])) mistakes.push({ code: 'COSSACK_TASK_FIELD_UNKNOWN', severity: 'error', offset: item.start,
+      if (path !== undefined && !fields.includes(path)) mistakes.push({ code: 'COSSACK_TASK_FIELD_UNKNOWN', severity: 'error', offset: item.start,
         message: `The task ${className}.${name}() tracks '${path}', which is not a state field, so no change of it starts the task.${listed(fields, 'Write one of these fields, or add @State() to the field')}` });
     }
   }
@@ -2402,7 +2404,7 @@ function changesInPlace(cls: any, code: string, program: any, className: string,
       reported.add(field);
       const fix = { list: `[...this.${field}, item]`, object: `{ ...this.${field}, name: value }`, Map: `new Map(this.${field}).set(key, value)`, Set: `new Set(this.${field}).add(item)` }[kind];
       mistakes.push({ code: 'COSSACK_STATE_MUTATED_IN_PLACE', offset: node.start,
-        message: `${className}.${name}() changes ${field} in place, so ${server ? 'the other browsers do not get the change' : 'the page does not render the change'}. Replace the value, for example this.${field} = ${fix}${kind === 'list' || kind === 'object' ? ', or declare the field with @Store()' : ''}.` });
+        message: `${className}.${name}() changes ${field} in place, so ${server ? 'the other browsers do not get the change' : 'the page does not render the change'}. Assign a new value, for example this.${field} = ${fix}.` });
     });
   }
   return mistakes;
@@ -2497,6 +2499,13 @@ function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {
   if (!found.length) return;
   const places = found.map(({ className, method, offset }) => `  ${id.split(/[?#]/)[0]}:${module.code.slice(0, offset).split('\n').length} ${className}.${method}`);
   throw new Error(`[Cossack] COSSACK_HANDLER_UNDECORATED: an event handler needs a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.\n${places.join('\n')}`);
+}
+
+function refuseRemovedImports(code: string, id: string): void {
+  const found = findRemovedImports(code);
+  if (!found.length) return;
+  const places = found.map(({ message, offset }) => `  ${id.split(/[?#]/)[0]}:${code.slice(0, offset).split('\n').length} ${message}`);
+  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: an import does not exist any more.\n${places.join('\n')}`);
 }
 
 function typeAnnotationText(code: string, returnType: any): string | undefined {

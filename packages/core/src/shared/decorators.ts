@@ -246,43 +246,6 @@ export function ClientState(): PropertyDecorator {
   };
 }
 
-export interface StoreOptions {
-  channel?: string;
-  flash?: boolean | string;
-  old?: boolean | string;
-  send?: boolean;
-  locked?: boolean;
-}
-
-/** State that also reacts to nested changes, such as `this.form.address.zip = x`. */
-export function Store(options: StoreOptions = {}): PropertyDecorator {
-  return (target: any, propertyKey: string | symbol) => {
-    const storeProperties = Reflect.hasOwnMetadata('cossack:store', target.constructor)
-      ? Reflect.getOwnMetadata('cossack:store', target.constructor)
-      : {};
-
-    storeProperties[propertyKey] = {
-      channel: options.channel || 'global',
-      flash: options.flash,
-      old: options.old,
-      ...callOptions(options, `${target.constructor.name}.${String(propertyKey)}`),
-    };
-    Reflect.defineMetadata('cossack:store', storeProperties, target.constructor);
-  };
-}
-
-/** A `@Store` that stays in the browser. */
-export function ClientStore(): PropertyDecorator {
-  return (target: any, propertyKey: string | symbol) => {
-    const clientStoreProperties = Reflect.hasOwnMetadata('cossack:client-store', target.constructor)
-      ? Reflect.getOwnMetadata('cossack:client-store', target.constructor)
-      : new Set();
-
-    (clientStoreProperties as Set<string | symbol>).add(propertyKey);
-    Reflect.defineMetadata('cossack:client-store', clientStoreProperties, target.constructor);
-  };
-}
-
 export function Ref(): PropertyDecorator {
   return (target: any, propertyKey: string | symbol) => {
     const privateKey = Symbol(String(propertyKey));
@@ -464,8 +427,8 @@ export function Optimistic(actionName: string): MethodDecorator {
 }
 
 export interface TaskOptions<Host = any> {
-    /** Run only when one of these fields changes, such as `user` or `form.address.zip`. */
-    track?: readonly import('./task').TaskDependencyPath<Host>[];
+    /** Run only when one of these fields gets a new value. */
+    track?: readonly import('./task').TaskDependency<Host>[];
 }
 
 /** A returned function runs before the next run and when the component is destroyed. */
@@ -484,6 +447,11 @@ function registerTask(
     descriptor: PropertyDescriptor,
     options: TaskOptions,
 ): PropertyDescriptor {
+    for (const field of options.track ?? []) {
+        if (typeof field === 'string' && field.includes('.')) {
+            throw Object.assign(new Error(`[Cossack] ${target.constructor.name}.${String(propertyKey)} tracks '${field}'. track takes field names: use '${field.split('.')[0]}'.`), { code: 'COSSACK_TASK_FIELD_UNKNOWN' });
+        }
+    }
     const tasks: TaskRegistration[] =
         Reflect.getOwnMetadata(metadataKey, target.constructor) || [];
     tasks.push({ propertyKey, track: options.track });

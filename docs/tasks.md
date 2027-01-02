@@ -42,32 +42,28 @@ The returned function is the cleanup. It runs before the next run of the task an
 
 ### Tracking Dependencies: the `track` option
 
-`track` takes field names, or paths into a `@Store`:
+`track` takes the names of fields:
 
 ```typescript
-import { Cossack, Task, Store } from '@cossackframework/core';
+import { Cossack, State, Task } from '@cossackframework/core';
 
 export default class CheckoutForm extends Cossack {
-    @Store()
-    form = {
-        email: '',
-        address: { zip: '' },
-    };
+    @State() email = '';
+    @State() address = { city: '', zip: '' };
+    @State() emailValid = false;
 
-    // Runs on mount and when form.email changes, not for other fields.
-    @Task({ track: ['form.email'] })
+    // Runs on mount and when email gets a new value, not for other fields.
+    @Task({ track: ['email'] })
     validateEmail() {
-        this.emailValid = /^[^@]+@[^@]+\.[^@]+$/.test(this.form.email);
+        this.emailValid = /^[^@]+@[^@]+\.[^@]+$/.test(this.email);
     }
 }
 ```
 
-- `track: ['form']` runs for every change inside `form`.
-- `track: ['form.email']` runs when `form.email` changes or `form` is replaced.
+- `track: ['address']` runs when `address` gets a new value, also when only its `zip` is different. A path such as `address.zip` is an error. Make a part that needs its own task its own field.
 - Without `track`, the task runs after every state change.
-- Do not store the same object at two paths of one store. A change is reported under the path that was read first, so a task that tracks the other path does not run.
 
-A name that is not a reactive field of the component throws `COSSACK_TASK_FIELD_UNKNOWN`. Pass the component type to see the mistake in the editor, for example `@Task<SearchPage>({ track: ['query'] as const })`. A path can have up to six parts. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
+A name that is not a reactive field of the component throws `COSSACK_TASK_FIELD_UNKNOWN`. Pass the component type to see the mistake in the editor, for example `@Task<SearchPage>({ track: ['query'] as const })`. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
 
 ### Async tasks
 

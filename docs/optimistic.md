@@ -39,18 +39,18 @@ class Counter extends Cossack {
 
 The name must be a `@Server()` method of the class, otherwise the component throws `COSSACK_OPTIMISTIC_ACTION_UNKNOWN`.
 
-The preview can change `@State`, `@Store`, `@ClientState` and `@ClientStore` fields. It must be synchronous. Do not fetch, navigate or call server methods in it. The server never sees the preview, so it must still validate and save the change.
+The preview can change `@State` and `@ClientState` fields. Assign a new value, because a nested change is not undone when the call fails. The preview must be synchronous. Do not fetch, navigate or call server methods in it. The server never sees the preview, so it must still validate and save the change.
 
 ## Several calls at the same time
 
 If two calls can overlap, describe the change as an operation. When one call fails, only its own change is removed.
 
 ```ts
-import { Cossack, ClientState, ClientStore, Optimistic, Server, input, optimistic } from '@cossackframework/core';
+import { Cossack, ClientState, Optimistic, Server, input, optimistic } from '@cossackframework/core';
 
 export class Editor extends Cossack {
     @ClientState() accepted = 0;
-    @ClientStore() items: { id: number; label: string }[] = [];
+    @ClientState() items: { id: number; label: string }[] = [];
 
     @Optimistic('save')
     preview(value: { id: number; label: string }) {
@@ -74,8 +74,8 @@ export class Editor extends Cossack {
 
 - Items must be plain data.
 - Do not use an operation and an assignment on the same field in one preview. That fails with `OptimisticEditError`.
-- A plain assignment owns the whole field, also for a nested change in a store.
-- If the user edits the field during the call, the edit of the user stays. Keep drafts in `@ClientState` or `@ClientStore`, because a later server value replaces public state.
+- A plain assignment owns the whole field, also when only one part of the object is new.
+- If the user edits the field during the call, the edit of the user stays. Keep drafts in `@ClientState`, because a later server value replaces public state.
 
 ## Handle an uncertain result
 

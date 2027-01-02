@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { expect, it } from 'vitest';
-import { Client, ClientState, ClientTask, Optimistic, Server, State, Store, Task } from '../src/shared/decorators';
+import { Client, ClientState, ClientTask, Optimistic, Server, State, Task } from '../src/shared/decorators';
 import { Cossack } from '../src/shared/cossack';
 import { bootstrapService } from '../src/shared/service-bootstrap';
 
@@ -37,12 +37,10 @@ it('accepts a server method of the base class or of the subclass', () => {
 it.each([
     ['a name that does not exist', 'nmae'],
     ['a field without a state decorator', 'plain'],
-    ['a path of a field that does not exist', 'from.email'],
-    ['a prop', 'props.id'],
 ])('refuses a task that tracks %s', (_name, path) => {
     class Search extends Cossack<{ id: string }> {
         @State() name = '';
-        @Store() form = { email: '' };
+        @State() form = { email: '' };
         plain = 1;
         @Task({ track: [path] }) load() {}
     }
@@ -52,12 +50,22 @@ it.each([
     }));
 });
 
-it('accepts tracked fields of every kind, paths into them, and fields of the base class', () => {
+it('refuses a task that tracks a path into a field', () => {
+    expect(() => {
+        class Search extends Cossack {
+            @State() form = { email: '' };
+            @Task({ track: ['form.email'] }) load() {}
+        }
+        return Search;
+    }).toThrow(expect.objectContaining({ code: 'COSSACK_TASK_FIELD_UNKNOWN', message: "[Cossack] Search.load tracks 'form.email'. track takes field names: use 'form'." }));
+});
+
+it('accepts tracked fields of every kind and fields of the base class', () => {
     class Base extends Cossack { @State() id = ''; }
     class Search extends Base {
         @ClientState() open = false;
-        @Store() form = { email: '' };
-        @ClientTask({ track: ['id', 'open', 'form.email'] }) load() {}
+        @State() form = { email: '' };
+        @ClientTask({ track: ['id', 'open', 'form'] }) load() {}
         @Task({ track: [] }) always() {}
         @Task() everyTime() {}
     }

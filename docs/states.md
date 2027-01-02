@@ -1,68 +1,55 @@
 ---
 title: "State Management"
-description: "Choose between state, stores, client-only fields, computed values, and server resources."
+description: "Choose between state, client-only fields, computed values, and server resources."
 ---
 
 # State Management
 
-A reactive field updates the UI when its value changes. Choose the decorator by who owns the value and how you change it:
+A reactive field updates the UI when its value changes. Choose the decorator by who owns the value:
 
 | Mechanism | What triggers a render | What is sent between server and browser |
 | --- | --- | --- |
 | `@State()` | Assigning a new value | The value, both ways |
-| `@Store()` | Assigning, or changing a nested object or array | The value, both ways |
 | `@State({ send: false })` | Assigning a new value | Server to browser only |
 | `@State({ locked: true })` | Assigning a new value | The value, both ways, but only the server can change it |
 | `@ClientState()` | Assigning a new value in the browser | Nothing |
-| `@ClientStore()` | Assigning, or changing a nested object or array in the browser | Nothing |
 | [`server$()`](./server-functions.md) | Its data arrives | The loader arguments and the result |
 | [`createStore()`](./reactive-store.md) | `set` or `update` returns a different value | Nothing |
 
 ```ts
 @State() profile = { name: 'Ada' };
-@Store() cart = { lines: [{ quantity: 1, price: 3 }], tags: [] as string[] };
+@State() cart = { lines: [{ id: 1, quantity: 1, price: 3 }], tags: [] as string[] };
 @ClientState() panelOpen = false;
-@ClientStore() draft = { tags: ['first'] };
+@ClientState() draft = { tags: ['first'] };
 
 get total() {
     return this.cart.lines.reduce((sum, line) => sum + line.quantity * line.price, 0);
 }
 ```
 
-Use public state (`@State`, `@Store`) for values that server methods read or change. Use client-only state for filters, drafts, selected tabs, and open panels, because a real-time update from the server can replace public state.
+Use public state (`@State`) for values that server methods read or change. Use client-only state for filters, drafts, selected tabs, and open panels, because a real-time update from the server can replace public state.
 
 The browser can send any public state, and it can read all of it, even if the field is `private` in TypeScript. Validate it in server methods, or [lock it](#lock-values-that-the-browser-must-not-change). Never put secrets in it.
 
 [StateMechanisms](./examples/state-mechanisms.ts) is a complete page that shows each mechanism.
 
-## Replace shallow state
+## Change an object or array
 
-Assign a new object or array to a `@State` or `@ClientState` field. A nested change does not render:
+Assign a new object or array to the field. A nested change does not render:
 
 ```ts
 this.profile.name = 'Grace';                        // does not render
 this.profile = { ...this.profile, name: 'Grace' };  // renders
-this.rows = [...this.rows, row];                    // renders
+this.cart = { ...this.cart, tags: [...this.cart.tags, 'gift'] };
+this.cart = { ...this.cart, lines: this.cart.lines.map(line => line.id === id ? { ...line, quantity: 2 } : line) };
 ```
 
-In development, Cossack warns about such a change with `COSSACK_STATE_MUTATED_IN_PLACE`. [`cossack check`](./cossack-cli.md#cossack-check) also finds the simple cases, such as `this.rows.push(row)` in a `@Client()` method that does not assign `this.rows`.
+In development, Cossack warns about such a change in a component or a service with `COSSACK_STATE_MUTATED_IN_PLACE`. [`cossack check`](./cossack-cli.md#cossack-check) also finds the simple cases, such as `this.rows.push(row)` in a `@Client()` method that does not assign `this.rows`.
+
+- The same rule holds for `Date`, `Map` and `Set`: `this.selected = new Set([...this.selected, id])`.
+- [`bind(this, 'address.city')`](./template.md#bind) assigns a new `address` for you. For a form with validation, use [`createForm`](./forms.md).
 
 A computed getter runs on each read, so do not change state in it.
-
-## Mutate a deep store
-
-A `@Store` or `@ClientStore` field also renders after a nested change:
-
-```ts
-this.cart.lines[0].quantity++;
-this.cart.tags.push('edited');
-this.draft.tags.splice(0, 1, 'replacement');
-```
-
-- Change the value through the field. A change through another reference to the original object does not render.
-- `Date`, `Map`, `Set`, typed arrays, and class instances inside a store are not tracked. Replace the field after you change one.
-- Do not store the same object at two paths of one store. A [task](./tasks.md) that tracks one path can miss a change through the other.
-- `structuredClone` does not accept a store. Copy it with `JSON.parse(JSON.stringify(this.cart))`.
 
 ## Client-only fields
 
@@ -76,7 +63,7 @@ A call to a server method sends the component's public state with its arguments.
 @State({ send: false }) storm: HailFile | null = null;
 ```
 
-The server still renders the field and the browser keeps it, but calls do not send it back. In a server method, the field holds its initial value. If the method assigns a value, even the initial one, the reply contains it. A `@Store({ send: false })` also comes back when the method changes it in place.
+The server still renders the field and the browser keeps it, but calls do not send it back. In a server method, the field holds its initial value. If the method assigns a value, even the initial one, the reply contains it.
 
 The server also renders the component during a call, with the initial value. The template must handle that value, and it must not decide which child components exist.
 
@@ -94,7 +81,7 @@ async init() { this.orderId = (await findOrder(this.c.req.param('id'), this.user
 @Server() async pay() { await payOrder(this.orderId); }
 ```
 
-The server signs the locked fields with `APP_SECRET`, and the browser sends them back without changes. A method then always gets values that the server set for this user, this page and its route params. `@Store({ locked: true })` works too.
+The server signs the locked fields with `APP_SECRET`, and the browser sends them back without changes. A method then always gets values that the server set for this user, this page and its route params.
 
 - If a value was changed, or if it belongs to another user or page, the call fails with `COSSACK_STATE_LOCKED` and status 400.
 - Only the server can change a locked field. A new value that the browser assigns is visible, but a method does not get it.
@@ -111,7 +98,7 @@ Functions, symbols, cycles, non-finite numbers, binary data, files, and DOM obje
 
 ## Bind flash and old input
 
-`@State` and `@Store` can take their initial value from [flash data](./session.md#flash-and-old-input):
+`@State` can take its initial value from [flash data](./session.md#flash-and-old-input):
 
 | Option | Reads |
 | --- | --- |

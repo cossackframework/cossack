@@ -58,12 +58,12 @@
   "COSSACK_SSG_PLUGIN_COMPATIBILITY": "The Vite plugins are in the wrong order. Put the Cossack plugins before cossackSsg(), or use the preset cossack/vite.",
   "COSSACK_SSR_CLEANUP_FAILED": "The page was sent, but the cleanup of a component or service threw an error afterwards. The log entry has the error.",
   "COSSACK_SSR_INTERNAL": "A page threw an error on the server, in init(), a server$ loader or render(). In development the page shows the error. In production, find the request ID in the server log.",
-  "COSSACK_STATE_MUTATED_IN_PLACE": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item]. To change values in place, declare the field with @Store() or @ClientStore().",
+  "COSSACK_STATE_MUTATED_IN_PLACE": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item].",
   "COSSACK_STORAGE_GUARANTEE_UNSUPPORTED": "The cache store or rate limiter cannot give a guarantee that the code requires. Select another provider, or remove the requirement.",
   "COSSACK_STORAGE_METHOD_INVALID": "A signed URL works for one method only: GET for a download, PUT for an upload.",
   "COSSACK_TASK_CLEANUP_FAILED": "A background task finished, but its cleanup threw an error. The log entry has the error.",
   "COSSACK_TASK_FAILED": "A background task threw an error. The log entry has the error.",
-  "COSSACK_TASK_FIELD_UNKNOWN": "track takes names of reactive fields, such as 'query', or a path that starts with one, such as 'form.email'. Correct the name, or add @State(), @Store() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
+  "COSSACK_TASK_FIELD_UNKNOWN": "track takes names of reactive fields, such as 'query'. A path such as 'form.email' matches nothing, so track 'form'. Correct the name, or add @State() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
   "COSSACK_TEMPLATE_FUNCTION_TEXT": "A template shows the result of a function, not the function. Call it: ${this.label()}. For an event, write @click=${...} on the element. For a child component, write component(Card, { ... }).",
   "COSSACK_TOOL_FAILED": "A tool that a model called threw an error that is not for the model, so the model got only \"The tool failed.\" The log entry has the original error. To tell the model what to do instead, throw a ClientVisibleError.",
   "COSSACK_TRACE_FAILED": "The stored development trace could not be read. Record a new one.",
@@ -79,5 +79,6 @@
   "COSSACK_WEBSOCKET_MESSAGE_INVALID": "A browser sent a WebSocket message that is not valid. It is ignored. An old tab after a deployment can cause this.",
   "COSSACK_WORKFLOW_BINDINGS_MISMATCH": "A workflow of src/workflows.json has no binding with the same name and class in cloudflare.config.ts.",
   "COSSACK_WORKFLOW_CONFIGURATION_UNKNOWN": "The check cannot read the workflows of cloudflare.config.ts. Write them as static values.",
-  "COSSACK_WORKFLOW_PROVIDER_REQUIRED": "Workflows work on Cloudflare Workers only."
+  "COSSACK_WORKFLOW_PROVIDER_REQUIRED": "Workflows work on Cloudflare Workers only.",
+  "COSSACK_EXPORT_REMOVED": "The code imports a name that the package does not have any more. The message shows the file, the line and what to write now."
 }

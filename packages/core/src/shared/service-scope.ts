@@ -515,9 +515,7 @@ export function createLayoutServiceScope(
 export function sanitizeServiceState(serviceClass: ServiceClass, state: unknown): Record<string, unknown> {
     const clean: Record<string, unknown> = {};
     if (!state || typeof state !== 'object') return clean;
-    const { state: publicState, store } = collectReactiveMetadata(serviceClass);
-    const allowed = new Set([...Object.keys(publicState), ...Object.keys(store)]);
-    for (const key of allowed) {
+    for (const key of collectReactiveMetadata(serviceClass).publicKeys) {
         if (key === '__proto__' || key === 'prototype' || key === 'constructor') continue;
         if (Object.prototype.hasOwnProperty.call(state, key)) clean[key] = (state as any)[key];
     }

@@ -2142,6 +2142,18 @@
    "cossack-cli.md#cossack-check"
   ]
  },
+ "COSSACK_EXPORT_REMOVED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "an import does not exist any more. …"
+  ],
+  "help": "The code imports a name that the package does not have any more. The message shows the file, the line and what to write now.",
+  "docs": [
+   "cossack-cli.md#cossack-check"
+  ]
+ },
  "COSSACK_FEATURE_ADD_FAILED": {
   "packages": [
    "cossack"
@@ -4223,13 +4235,13 @@
    "framework"
   ],
   "messages": [
-   "a … of ….….… starts no render,",
-   "….…() changes … in place, so …. Replace the value, for example this.… = ……."
+   "a … of ….… starts no render,",
+   "….…() changes … in place, so …. Assign a new value, for example this.… = …."
   ],
-  "help": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item]. To change values in place, declare the field with @Store() or @ClientStore().",
+  "help": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item].",
   "docs": [
    "cossack-cli.md#cossack-check",
-   "states.md#replace-shallow-state"
+   "states.md#change-an-object-or-array"
   ]
  },
  "COSSACK_STORAGE_ABORTED": {
@@ -4532,9 +4544,10 @@
   ],
   "messages": [
    "[Cossack] The task ….…() tracks '…', which is not a state field, so no change of it starts the task. …",
+   "[Cossack] ….… tracks '…'. track takes field names: use '…'.",
    "The task ….…() tracks '…', which is not a state field, so no change of it starts the task.…"
   ],
-  "help": "track takes names of reactive fields, such as 'query', or a path that starts with one, such as 'form.email'. Correct the name, or add @State(), @Store() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
+  "help": "track takes names of reactive fields, such as 'query'. A path such as 'form.email' matches nothing, so track 'form'. Correct the name, or add @State() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
   "docs": [
    "tasks.md#tracking-dependencies-the-track-option"
   ]

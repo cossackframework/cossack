@@ -125,15 +125,15 @@ it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async na
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
 });
 
-const named = (members: string) => page(members).replace('Cossack, Page,', 'ClientState, ClientTask, Cossack, CossackService, OnEvent, Optimistic, Page, Shared, State, Store, Task, Task as Watch,');
+const named = (members: string) => page(members).replace('Cossack, Page,', 'ClientState, ClientTask, Cossack, CossackService, OnEvent, Optimistic, Page, Shared, State, Task, Task as Watch,');
 const found = async () => (await findBrowserCodeProblems(root)).diagnostics.map(({ code, severity, line, message }) => ({ code, severity, line, message }));
 
 it('refuses a name in @Optimistic() and in track that matches nothing', async () => {
-  file('src/pages/index.ts', named(`  @State() query = ''; @Store() form = { email: '' }; plain = 1;
+  file('src/pages/index.ts', named(`  @State() query = ''; @ClientState() form = { email: '' }; plain = 1;
   @Server() async save() {}
   @Optimistic('sav') preview() {}
   @Optimistic('save') works() {}
-  @Task({ track: ['qeury', 'form.email', 'query'] as const }) load() {}
+  @Task({ track: ['qeury', 'form', 'query'] as const }) load() {}
   @Watch({ track: ['plain'] }) watch() {}`));
   expect(await found()).toEqual([
     { code: 'COSSACK_OPTIMISTIC_ACTION_UNKNOWN', severity: 'error', line: 11, message: "@Optimistic('sav') on Todo.preview() names no @Server() method, so it never runs. Write one of these names: save." },
@@ -154,9 +154,9 @@ const inPlace = async (members: string, options = '') => {
 };
 
 it.each([
-  ['push()', '@State() items: string[] = [];', `@Client() add() { this.items.push('a'); }`, 'changes items in place, so the page does not render the change. Replace the value, for example this.items = [...this.items, item], or declare the field with @Store().'],
+  ['push()', '@State() items: string[] = [];', `@Client() add() { this.items.push('a'); }`, 'changes items in place, so the page does not render the change. Assign a new value, for example this.items = [...this.items, item].'],
   ['a list that only the type names', '@ClientState() items!: Array<string>;', `onMount() { this.items.sort(); }`, 'this.items = [...this.items, item]'],
-  ['a field of an object', `@ClientState() form = { name: '', tags: [''] };`, `@Client() add() { this.form.name = 'a'; }`, 'this.form = { ...this.form, name: value }, or declare'],
+  ['a field of an object', `@ClientState() form = { name: '', tags: [''] };`, `@Client() add() { this.form.name = 'a'; }`, 'this.form = { ...this.form, name: value }.'],
   ['a list in an object', `@State() form = { tags: [''] };`, `@OnEvent('x') add() { this.form.tags.push('a'); }`, 'this.form = { ...this.form, name: value }'],
   ['an index', '@State() items = [1];', `@Client() add() { this.items[0]++; }`, 'this.items = ['],
   ['delete', '@State() form: Record<string, string> = {};', `@Client() add() { delete this.form.name; }`, 'this.form = {'],
@@ -168,6 +168,17 @@ it.each([
   const result = await inPlace(`  ${field}\n  ${method}`);
   expect(result).toEqual([expect.stringMatching(/^10 Todo\.(?:add|onMount)\(\) changes /)]);
   expect(result[0]).toContain(message);
+});
+
+it('warns about a change in a browser method of a service', async () => {
+  file('src/services/cart.ts', `import { Client, CossackService, Service, State } from '@cossackframework/core';
+@Service()
+export class CartService extends CossackService {
+  @State() lines: string[] = [];
+  @Client() add(line: string) { this.lines.push(line); }
+}`);
+  file('src/pages/index.ts', named('').replace("import * as core", "import '../services/cart';\nimport * as core"));
+  expect(await found()).toEqual([expect.objectContaining({ code: 'COSSACK_STATE_MUTATED_IN_PLACE', line: 5, message: expect.stringContaining('this.lines = [...this.lines, item].') })]);
 });
 
 it('warns about a change in a handler of the template', async () => {
@@ -187,7 +198,6 @@ it.each([
   ['a helper that assigns the field', '@State() items = [1];', `@Client() add() { this.items.push(1); this.refresh(); }\n  private refresh() { this.items = [...this.items]; }`],
   ['a helper without a decorator', '@State() items = [1];', `@Client() add() { this.change(); this.items = [...this.items]; }\n  private change() { this.items.push(1); }`],
   ['requestUpdate()', '@State() items = [1];', `@Client() add() { this.items.push(1); this.requestUpdate(); }`],
-  ['a store', '@Store() items = [1];', `@Client() add() { this.items.push(1); }`],
   ['a plain field', 'items = [1];', `@Client() add() { this.items.push(1); }`],
   ['a method that changes nothing', '@State() items = [1];', `@Client() add() { this.items.map(String).push('a'); this.items.slice().sort(); [...this.items].reverse(); }`],
   ['an object with its own methods', '@State() stack = create();', `@Client() add() { this.stack.push(1); }`],
@@ -195,4 +205,18 @@ it.each([
   ['a task, which runs before the page renders', '@State() items = [1];', `@Task() add() { this.items.push(1); }`],
 ])('says nothing about in-place changes with %s', async (_name, field, method) => {
   expect(await inPlace(`  ${field}\n  ${method}`)).toEqual([]);
+});
+
+it('names the replacement of a removed import in every file of the project', async () => {
+  file('src/pages/index.ts', `import { Cossack, Page, Store } from '@cossackframework/core';\n@Page()\nexport default class Cart extends Cossack {\n  @Store() cart = { lines: [] };\n  render() { return ''; }\n}`);
+  file('src/server/draft.ts', `import {\n  ClientStore as Draft,\n  type StoreOptions,\n} from '@cossackframework/core';\nexport { Draft };`);
+  file('src/other.ts', `import { Store } from './store';\nimport { createStore } from '@cossackframework/core';\nexport { Store, createStore };`);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.map(({ code, severity, file, line }) => [code, severity, file, line]).sort()).toEqual([
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/pages/index.ts', 1],
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/server/draft.ts', 2],
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/server/draft.ts', 3],
+  ]);
+  expect(diagnostics.find(item => item.line === 1)!.message)
+    .toBe('@Store() is now @State(). Assign a new value to change it: this.cart = { ...this.cart, lines: [...this.cart.lines, line] }.');
 });

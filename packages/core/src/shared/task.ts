@@ -1,21 +1,10 @@
-type TaskLeaf = Function | Date | RegExp | Map<unknown, unknown> | Set<unknown> |
-    PromiseLike<unknown> | Blob | ArrayBuffer | AbortSignal | ReadableStream;
-
 type IsTaskFunction<Value> = [NonNullable<Value>] extends [never] ? false :
     NonNullable<Value> extends Function ? true : false;
 
-type StringTaskPath<Value, Depth extends unknown[] = []> =
-    0 extends (1 & Value) ? string :
-    Depth['length'] extends 6 ? never :
-    Value extends TaskLeaf ? never :
-    Value extends readonly (infer Item)[] ? 'length' | `${number}` | `${number}.${StringTaskPath<NonNullable<Item>, [...Depth, unknown]>}` :
-    Value extends object ? {
-        [Key in Extract<keyof Value, string>]-?: IsTaskFunction<Value[Key]> extends true ? never :
-            Key | `${Key}.${StringTaskPath<NonNullable<Value[Key]>, [...Depth, unknown]>}`;
-    }[Extract<keyof Value, string>] : never;
-
-export type TaskDependencyPath<Host> = 0 extends (1 & Host) ? string | symbol :
-    StringTaskPath<Host> | Extract<keyof Host, symbol>;
+/** The name of a field, not of a method. */
+export type TaskDependency<Host> = 0 extends (1 & Host) ? string | symbol : {
+    [Key in keyof Host]-?: IsTaskFunction<Host[Key]> extends true ? never : Key;
+}[keyof Host];
 
 type Equal<Left, Right, Yes, No> =
     (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? Yes : No;

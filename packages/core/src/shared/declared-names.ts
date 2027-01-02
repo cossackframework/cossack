@@ -27,7 +27,7 @@ export function assertDeclaredNames(constructor: Function): void {
         for (const { propertyKey, track } of collectTaskRegistrations(constructor, isServer)) {
             for (const path of track ?? []) {
                 const fields = collectReactiveMetadata(constructor).keys;
-                if (typeof path !== 'string' || fields.includes(path.split('.')[0])) continue;
+                if (typeof path !== 'string' || fields.includes(path)) continue;
                 throw Object.assign(new Error(`[Cossack] The task ${constructor.name}.${String(propertyKey)}() tracks '${path}', which is not a state field, so no change of it starts the task. ` +
                     choices(fields, 'Add @State() or @ClientState() to the field.', 'Write one of these fields, or add @State() to the field')), { code: 'COSSACK_TASK_FIELD_UNKNOWN' });
             }

@@ -474,6 +474,7 @@ It also warns about code that compiles and then fails or does nothing:
 | `COSSACK_FIELD_NOT_STATE` | A method changes a field that `render()` shows, and the field has no `@State()`. |
 | `COSSACK_STATE_MUTATED_IN_PLACE` | A method changes a list or an object inside a `@State()` field, and does not assign a new value. |
 | `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. This is an error. |
+| `COSSACK_EXPORT_REMOVED` | The code imports a name that a package does not have any more. The message shows what to write now. This is an error, also in the build. |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 

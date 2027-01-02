@@ -3,13 +3,11 @@ import { assertDeclaredNames } from './declared-names';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import './metadata';
-import { createStoreProxy, isPlainObjectOrArray } from './store';
 import { noteStateWrite } from './call-state';
+import { rawStateValue, watchStateValue } from './state-mutation';
 
 type ServiceRuntime = {
     values: Map<string, unknown>;
-    stores: Set<string>;
-    proxies: Map<string, object>;
     listeners: Set<(key: string, value: unknown) => void>;
 };
 
@@ -20,55 +18,23 @@ export function bootstrapService(
 ): void {
     if (serviceRuntimes.has(instance)) return;
     assertDeclaredNames(instance.constructor);
-    const { state: stateProperties, store: storeProperties } = collectReactiveMetadata(instance.constructor);
-    const stateKeys = [...new Set([...Object.keys(stateProperties), ...Object.keys(storeProperties)])];
-
     const runtime: ServiceRuntime = {
         values: new Map(),
-        stores: new Set(Object.keys(storeProperties)),
-        proxies: new Map(),
         listeners: new Set(),
     };
     serviceRuntimes.set(instance, runtime);
 
-    if (stateKeys.length === 0) {
-        return;
-    }
-
-    for (const key of stateKeys) {
+    for (const key of collectReactiveMetadata(instance.constructor).publicKeys) {
         runtime.values.set(key, instance[key]);
 
         Object.defineProperty(instance, key, {
-            get() {
-                const value = runtime.values.get(key);
-                if (
-                    !runtime.stores.has(key)
-                    || value === null
-                    || typeof value !== 'object'
-                    || !isPlainObjectOrArray(value)
-                ) return value;
-                let proxy = runtime.proxies.get(key);
-                if (!proxy) {
-                    proxy = createStoreProxy(
-                        value as Record<PropertyKey, unknown>,
-                        key,
-                        () => {
-                            noteStateWrite(instance, key);
-                            noteOptimisticWrite(instance, key);
-                            const current = runtime.values.get(key);
-                            for (const listener of runtime.listeners) listener(key, current);
-                        },
-                    );
-                    runtime.proxies.set(key, proxy);
-                }
-                return proxy;
-            },
+            get: () => import.meta.env?.DEV === true ? watchStateValue(instance, key, runtime.values.get(key), 'State') : runtime.values.get(key),
             set(newValue: any) {
                 noteStateWrite(instance, key);
+                if (import.meta.env?.DEV === true) newValue = rawStateValue(newValue);
                 const oldValue = runtime.values.get(key);
                 if (oldValue === newValue) return;
                 runtime.values.set(key, newValue);
-                runtime.proxies.delete(key);
                 noteOptimisticWrite(instance, key);
                 for (const listener of runtime.listeners) listener(key, newValue);
             },
