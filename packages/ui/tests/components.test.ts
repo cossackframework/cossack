@@ -246,10 +246,9 @@ describe("Accordion", () => {
         expect(closed).not.toContain("inert");
     });
 
-    it("renders a chevron svg that rotates when open", () => {
+    it("renders a chevron in the trigger, which tells its state", () => {
         const open = renderComp(Accordion, { id: "section", open: true, summary: "X" });
-        expect(open).toContain("cs-accordion__chevron");
-        expect(open).toContain("rotate(180deg)");
+        expect(open).toMatch(/<button[^>]*aria-expanded="true"[^>]*>[\s\S]*cs-accordion__chevron[\s\S]*<\/button>/);
     });
 });
 
@@ -424,7 +423,7 @@ describe("Tabs", () => {
         expect(out).toContain('aria-selected="false"');
     });
 
-    it("renders one sliding underline without static trigger borders", () => {
+    it("renders one sliding underline", () => {
         const out = renderComp(Tabs, {
             id: "tabs", label: "Sections",
             variant: "underline",
@@ -434,9 +433,7 @@ describe("Tabs", () => {
             ],
         });
         expect(out.match(/cs-tabs__indicator/g)).toHaveLength(1);
-        expect(out).not.toContain("border-b-2");
-        expect(out).not.toContain("border-primary");
-        expect(out).not.toContain("border-transparent");
+        expect(out).toContain("cs-tabs--underline");
     });
 
 });
@@ -519,8 +516,7 @@ describe("Toaster", () => {
 
     it("renders the position class based on the position prop", () => {
         const out = renderComp(Toaster, { position: "top-right" });
-        expect(out).toContain("top-0");
-        expect(out).toContain("right-0");
+        expect(out).toContain("cs-toaster--top-right");
     });
 });
 

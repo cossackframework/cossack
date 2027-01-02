@@ -102,7 +102,7 @@ hydrate(template(current()),container);window.retained=initial.every(node=>node.
     await page.locator('#opener').click();await browserExpect(page.getByRole('navigation',{name:'Mobile pages'})).toBeVisible();await page.getByRole('link',{name:'Mobile home',exact:true}).focus();await page.keyboard.press('Escape');await browserExpect(page.locator('#opener')).toBeFocused();await browserExpect(page.locator('#mobile-nav')).toBeHidden();await browserExpect(page.locator('#mobile-nav')).toHaveAttribute('inert','');
     await page.keyboard.press('Tab');await browserExpect(page.locator('#after')).toBeFocused();
     await page.locator('#opener').click();await page.locator('#mobile-nav .cs-sidebar__toggle').click();await browserExpect(page.locator('#opener')).toBeFocused();
-    await page.emulateMedia({reducedMotion:'reduce'});expect(await sidebarRoot.evaluate(el=>getComputedStyle(el).transitionProperty)).toBe('none');
+    await page.emulateMedia({reducedMotion:'reduce'});expect(await sidebarRoot.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
     await page.evaluate(()=>window.unmount());await page.evaluate(()=>window.fresh());await home.click();expect(await page.evaluate(()=>window.visits.length)).toBe(count+1);expect(errors).toEqual([]);
   } finally {
     await browser?.close();

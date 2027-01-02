@@ -20,7 +20,7 @@ it('renders named rich text and marks an unlinked current page', () => {
     expect(output).toContain('aria-current="page"');
     expect(output).toContain('title="You are here"');
     expect(output).toContain('aria-hidden="true"><b>◆</b>');
-    expect(output).toContain('class="sr-only">Current location');
+    expect(output).toContain('class="cs-sr-only">Current location');
     expect(output).not.toContain('<a ');
     expect(output).not.toContain('cs-breadcrumb__separator');
 });

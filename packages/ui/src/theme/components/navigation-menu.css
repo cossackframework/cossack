@@ -1,20 +1,51 @@
+/* The panels, their animation and the colors of the buttons are in shared.css. */
 @layer components {
-    .cs-nav-popover {
-        transition-property: opacity, transform, overlay, display;
-        transition-duration: 180ms;
-        transition-timing-function: ease;
-        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-        transition-behavior: allow-discrete;
-        transform-origin: top center;
+    .cs-navigation-menu {
+        position: relative;
+        z-index: 10;
     }
-    @starting-style {
-        .cs-nav-popover:popover-open {
-            opacity: 0;
-            transform: translateY(-6px) scale(0.96);
+    .cs-navigation-menu__list {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    .cs-navigation-menu__section {
+        position: relative;
+        display: inline-flex;
+    }
+    .cs-navigation-menu__trigger {
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--radius) - 2px);
+    }
+    .cs-navigation-menu__trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-navigation-menu__panel {
+        min-width: 200px;
+        padding: 0.5rem;
+    }
+    .cs-navigation-menu__link {
+        display: block;
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--radius) - 2px);
+    }
+    @media (hover: hover) {
+        .cs-navigation-menu__link:hover {
+            background-color: var(--accent);
+            color: var(--accent-foreground);
         }
     }
-    .cs-nav-popover:not(:popover-open) {
-        opacity: 0;
-        transform: translateY(-6px) scale(0.96);
+    .cs-navigation-menu__label {
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+    }
+    .cs-navigation-menu__description {
+        display: block;
+        margin-top: 0.125rem;
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        line-height: 1rem;
     }
 }

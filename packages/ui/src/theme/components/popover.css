@@ -1,25 +1,19 @@
+/* The surface and the animation are in shared.css. */
 @layer components {
-    .cs-popover {
-        transition-property: opacity, transform, overlay, display;
-        transition-duration: 180ms;
-        transition-timing-function: ease;
-        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-        transition-behavior: allow-discrete;
-        transform-origin: top center;
-        opacity: 1;
-        transform: scale(1);
+    .cs-popover__wrapper {
+        position: relative;
+        display: inline-flex;
     }
-    .cs-popover:popover-open {
-        animation: cs-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    .cs-popover__trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: calc(var(--radius) - 2px);
+        cursor: pointer;
     }
-    @starting-style {
-        .cs-popover:popover-open {
-            opacity: 0;
-            transform: scale(0.92);
-        }
+    .cs-popover__trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
     }
-    .cs-popover:not(:popover-open) {
-        opacity: 0;
-        transform: scale(0.92);
-    }
+    .cs-popover { padding: 1rem; }
 }

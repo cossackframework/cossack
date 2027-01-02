@@ -68,7 +68,7 @@ hydrate(template(current()),container);window.retained=initial.isConnected&&anno
     await page.locator('#before').focus();
     await page.evaluate(()=>{window.toast.success('Saved', {duration:0});window.toast.warning('Review', {duration:0});});
     await browserExpect(toasts).toHaveCount(2);await browserExpect(page.locator('#before')).toBeFocused();await browserExpect(region.getByRole('status')).toHaveText('SavedReview');
-    expect(await toasts.first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+    expect(await toasts.first().evaluate(el=>parseFloat(getComputedStyle(el).animationDuration))).toBeLessThan(0.001);
     expect(await region.evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
     await page.locator('#before').focus();await page.keyboard.press('Tab');await browserExpect(region.getByRole('button',{name:'Close notification: Saved',exact:true})).toBeFocused();
     await page.keyboard.press('Enter');await browserExpect(toasts).toHaveCount(1);await browserExpect(region.getByRole('button',{name:'Close notification: Review',exact:true})).toBeFocused();

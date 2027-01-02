@@ -1,2 +1,16 @@
 @layer components {
+    .cs-tooltip {
+        position: relative;
+        display: inline-flex;
+    }
+    .cs-tooltip__bubble {
+        padding: 0.25rem 0.5rem;
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--foreground);
+        color: var(--background);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
 }

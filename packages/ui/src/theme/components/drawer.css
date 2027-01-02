@@ -1,47 +1,46 @@
+/* The rules that Sheet and Drawer share are in shared.css. */
 @layer components {
-    .cs-drawer {
-        background: transparent;
-        border: none;
-        padding: 0;
-        margin: 0;
-        width: 100%;
-        height: 100%;
-        max-width: none;
-        max-height: none;
-        overflow: hidden;
-        transition-property: display, overlay;
-        transition-duration: 300ms;
-        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-        transition-behavior: allow-discrete;
+    .cs-drawer::backdrop { background-color: rgb(0 0 0 / 0.4); }
+    .cs-drawer__panel { transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+    .cs-drawer--right { border-radius: 1rem 0 0 1rem; }
+    .cs-drawer--left { border-radius: 0 1rem 1rem 0; }
+    .cs-drawer--top { border-radius: 0 0 1rem 1rem; }
+    .cs-drawer--bottom { border-radius: 1rem 1rem 0 0; }
+    .cs-drawer__handle {
+        display: flex;
+        justify-content: center;
+        padding-block: 0.75rem 0.5rem;
     }
-    .cs-drawer::backdrop {
-        background-color: rgba(0, 0, 0, 0.4);
-        transition-property: opacity, overlay, display;
-        transition-duration: 300ms;
-        transition-timing-function: ease;
-        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-        transition-behavior: allow-discrete;
+    .cs-drawer__grip {
+        width: 2.5rem;
+        height: 0.375rem;
+        border-radius: 999px;
+        background-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
     }
-    @starting-style {
-        .cs-drawer::backdrop { opacity: 0; }
-        .cs-drawer { opacity: 0; }
+    .cs-drawer__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
     }
-    .cs-drawer:not([open])::backdrop { opacity: 0; }
-
-    .cs-drawer__panel {
-        transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
-        will-change: transform;
+    .cs-drawer__title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.25rem;
     }
-    /* Exit state: panel slides back off-screen when dialog closes */
-    .cs-drawer:not([open]) .cs-drawer--right  { transform: translateX(100%) !important; }
-    .cs-drawer:not([open]) .cs-drawer--left   { transform: translateX(-100%) !important; }
-    .cs-drawer:not([open]) .cs-drawer--top    { transform: translateY(-100%) !important; }
-    .cs-drawer:not([open]) .cs-drawer--bottom { transform: translateY(100%) !important; }
-    /* Enter state: panel starts off-screen */
-    @starting-style {
-        .cs-drawer[open] .cs-drawer--right  { transform: translateX(100%); }
-        .cs-drawer[open] .cs-drawer--left   { transform: translateX(-100%); }
-        .cs-drawer[open] .cs-drawer--top    { transform: translateY(-100%); }
-        .cs-drawer[open] .cs-drawer--bottom { transform: translateY(100%); }
+    .cs-drawer__close {
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: calc(var(--radius) - 2px);
+    }
+    @media (hover: hover) {
+        .cs-drawer__close:hover { background-color: var(--accent); }
+    }
+    .cs-drawer__body {
+        flex: 1;
+        padding: 0.75rem 1rem;
+        overflow-y: auto;
     }
 }

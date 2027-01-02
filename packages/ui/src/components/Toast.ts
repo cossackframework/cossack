@@ -134,19 +134,8 @@ export type ToasterProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabi
     /** Default: the shared `toastStore`. It cannot change while mounted. */
     store?: ToastStore;
 };
-const positions = {
-    'top-right': 'top-0 right-0', 'top-left': 'top-0 left-0',
-    'bottom-right': 'bottom-0 right-0', 'bottom-left': 'bottom-0 left-0',
-    'bottom-center': 'bottom-0 left-1/2 -translate-x-1/2',
-};
-const styles: Record<ToastVariant, string> = {
-    default: 'border-border bg-card', success: 'border-success/40 bg-success/10',
-    warning: 'border-warning/40 bg-warning/10', destructive: 'border-destructive/40 bg-destructive/10',
-};
-const icons: Record<ToastVariant, { entry: IconEntry; tone: string }> = {
-    default: { entry: InfoCircleIcon, tone: 'text-muted-foreground' }, success: { entry: CheckCircleIcon, tone: 'text-success-text' },
-    warning: { entry: DangerTriangleIcon, tone: 'text-warning-text' }, destructive: { entry: DangerCircleIcon, tone: 'text-destructive' },
-};
+const positions: readonly string[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'bottom-center'];
+const icons: Record<ToastVariant, IconEntry> = { default: InfoCircleIcon, success: CheckCircleIcon, warning: DangerTriangleIcon, destructive: DangerCircleIcon };
 
 @Component()
 export class Toaster extends Cossack<ToasterProps> {
@@ -159,20 +148,20 @@ export class Toaster extends Cossack<ToasterProps> {
 
     render() {
         const { position = 'bottom-right', label = 'Notifications', dismissLabel = 'Dismiss', store = toastStore, ...rest } = this.props;
-        if (!Object.hasOwn(positions, position)) throw new Error('Toaster position is invalid.');
+        if (!positions.includes(position)) throw new Error('Toaster position is invalid.');
         if (typeof label !== 'string' || !label.trim() || typeof dismissLabel !== 'string' || !dismissLabel.trim()) throw new Error('Toaster requires nonempty label and dismissLabel.');
         if (!presenters.has(store)) throw new Error('Toaster requires a live store from createToastStore.');
         if (this.connectedStore && this.connectedStore !== store) throw new Error('Toaster store cannot change while mounted. Remount the presenter.');
         if (this.children != null && this.children !== false && this.children !== '') throw new Error('Toaster renders store messages, not children.');
         // A popover shows above modal dialogs.
-        return html`<div class=${`cs-toaster fixed z-[100] inset-auto m-0 border-0 bg-transparent overflow-visible flex flex-col gap-2 p-4 pointer-events-none w-full max-w-[432px] ${positions[position]}`}
+        return html`<div class=${`cs-toaster cs-toaster--${position}`}
             popover="manual" ...=${rest} role="region" aria-label=${label} tabindex="-1" ref=${(element: Element) => { this.rootElement = element as HTMLDivElement; this.schedulePresenter(); }}>
-            <div class="sr-only" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions">${repeat(this.toasts, item => item.id, item => html`<div>${item.message}</div>`)}</div>
-            <ol class="cs-toaster__items flex flex-col gap-2 m-0 p-0 list-none">${repeat(this.toasts, item => item.id, item => html`<li data-toast-id=${item.id}
-                class=${`cs-toast cs-toast--${item.variant} pointer-events-auto flex items-start gap-3 rounded-md border px-3 py-2 w-full min-w-0 break-words text-sm text-foreground shadow-xs ${styles[item.variant]}`}>
-                <span aria-hidden="true" class=${`mt-0.5 shrink-0 [&_svg]:size-4 ${icons[item.variant].tone}`}>${component(Icon, { entry: icons[item.variant].entry, size: 16 })}</span>
-                <span class="min-w-0 flex-1 leading-5">${item.message}</span>
-                <button type="button" class="cs-toast__close -me-1 -mt-0.5 size-6 shrink-0 inline-flex items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            <div class="cs-sr-only" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions">${repeat(this.toasts, item => item.id, item => html`<div>${item.message}</div>`)}</div>
+            <ol class="cs-toaster__items">${repeat(this.toasts, item => item.id, item => html`<li data-toast-id=${item.id}
+                class=${`cs-toast cs-toast--${item.variant}`}>
+                <span aria-hidden="true" class="cs-toast__icon">${component(Icon, { entry: icons[item.variant], size: 16 })}</span>
+                <span class="cs-toast__message">${item.message}</span>
+                <button type="button" class="cs-toast__close"
                     aria-label=${`${dismissLabel}: ${item.message}`} @click=${() => store.dismiss(item.id)}><span aria-hidden="true">${component(Icon, { entry: CloseCircleIcon, size: 16 })}</span></button>
             </li>`)}</ol>
         </div>`;

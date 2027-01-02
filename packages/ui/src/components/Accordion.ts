@@ -1,4 +1,4 @@
-import { html, classMap, component, type TemplateResult } from "@cossackframework/renderer";
+import { html, component, type TemplateResult } from "@cossackframework/renderer";
 import {
     Cossack,
     Component,
@@ -50,34 +50,18 @@ export class Accordion extends Cossack<AccordionProps> {
         const open = this.isOpen;
         restoreDisclosureFocus(open, this.wrapperRef.value, this.trigger);
 
-        const containerClasses = classMap({
-            "cs-accordion": true,
-            "cs-accordion--open": open,
-            "rounded-md border bg-card text-card-foreground": true,
-        });
-
-        const summaryClasses = classMap({
-            "cs-accordion__summary": true,
-            "w-full flex items-center justify-between gap-2 px-4 py-3 font-medium text-sm cursor-pointer select-none bg-transparent border-none text-left outline-none": true,
-            "hover:bg-accent hover:text-accent-foreground": true,
-            "focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:rounded-md": true,
-        });
-
         return html`
-            <div id=${id} class=${containerClasses} ...=${rest}>
+            <div id=${id} class=${`cs-accordion ${open ? 'cs-accordion--open' : ''}`} ...=${rest}>
                 <div role="heading" aria-level=${headingLevel}>
                 <button
                     ref=${(element: Element) => { this.trigger = element as HTMLButtonElement; }}
                     id=${`${id}-trigger`} type="button" ?disabled=${disabled} aria-controls=${`${id}-panel`}
-                    class=${summaryClasses}
+                    class="cs-accordion__summary"
                     aria-expanded=${open ? "true" : "false"}
                     ...=${{ ...triggerProps, '@click': disclosureClick(triggerProps['@click'], () => this.toggle()) }}
                 >
-                    <span class="cs-accordion__label min-w-0 flex-1">${summary}</span>
-                    <span
-                        aria-hidden="true" class="cs-accordion__chevron text-muted-foreground shrink-0 transition-transform duration-200 motion-reduce:transition-none"
-                        style=${`transform: rotate(${open ? 180 : 0}deg);`}
-                    >
+                    <span class="cs-accordion__label">${summary}</span>
+                    <span aria-hidden="true" class="cs-accordion__chevron">
                         ${component(Icon, { entry: altArrowDownIcon, size: 16 })}
                     </span>
                 </button>
@@ -90,7 +74,7 @@ export class Accordion extends Cossack<AccordionProps> {
                     hidden=${disclosureHidden(open, disabled)}
                     @beforematch=${() => this.revealed()}
                 >
-                    <div ref=${this.contentRef} class="cs-accordion__content px-4 py-3">
+                    <div ref=${this.contentRef} class="cs-accordion__content">
                         ${this.children}
                     </div>
                 </div>

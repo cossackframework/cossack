@@ -88,16 +88,16 @@ export class Resizable extends Cossack<ResizableProps> {
         const suppliedStyle = style instanceof IfDefinedResult ? style.value : style;
         const tracks = `minmax(0, ${value}fr) 6px minmax(0, ${100 - value}fr)`;
         const layout = `height:100%;display:grid;grid-template-columns:${vertical ? 'minmax(0, 1fr)' : tracks};grid-template-rows:${vertical ? tracks : 'minmax(0, 1fr)'};${typeof suppliedStyle === 'string' ? suppliedStyle : ''}`;
-        return html`<div id=${id} class="cs-resizable w-full min-w-0 min-h-0" style=${layout} ...=${rest} ref=${(el: Element) => { this.rootElement = el as HTMLDivElement; }}>
-            <div ...=${primaryProps} id=${`${id}-primary`} class="cs-resizable__panel cs-resizable__panel--first min-w-0 min-h-0 overflow-auto" role="group" aria-label=${label} ?inert=${value === 0} aria-hidden=${value === 0 ? 'true' : 'false'}>${primary}</div>
+        return html`<div id=${id} class="cs-resizable" style=${layout} ...=${rest} ref=${(el: Element) => { this.rootElement = el as HTMLDivElement; }}>
+            <div ...=${primaryProps} id=${`${id}-primary`} class="cs-resizable__panel cs-resizable__panel--first" role="group" aria-label=${label} ?inert=${value === 0} aria-hidden=${value === 0 ? 'true' : 'false'}>${primary}</div>
             <div ...=${handleProps} id=${`${id}-handle`} ref=${(el: Element) => { this.handleElement = el as HTMLDivElement; }}
-                class=${`cs-resizable__handle bg-border hover:bg-primary focus-visible:outline-2 focus-visible:outline-ring transition-colors motion-reduce:transition-none touch-none select-none ${inactive ? 'cursor-default' : vertical ? 'cursor-row-resize' : 'cursor-col-resize'}`}
+                class="cs-resizable__handle"
                 role="separator" tabindex=${inactive ? -1 : 0} aria-label=${label} aria-controls=${`${id}-primary`}
                 aria-orientation=${vertical ? 'horizontal' : 'vertical'} aria-valuemin=${min} aria-valuemax=${100 - min} aria-valuenow=${value} aria-disabled=${inactive ? 'true' : 'false'}
                 @keydown=${(event: KeyboardEvent) => this.keyResize(event)} @pointerdown=${(event: PointerEvent) => this.startDrag(event)}
                 @pointermove=${(event: PointerEvent) => this.moveDrag(event)} @pointerup=${(event: PointerEvent) => this.finishPointer(event)}
                 @pointercancel=${(event: PointerEvent) => this.finishPointer(event)} @lostpointercapture=${(event: PointerEvent) => this.finishPointer(event)}></div>
-            <div ...=${secondaryProps} id=${`${id}-secondary`} class="cs-resizable__panel cs-resizable__panel--second min-w-0 min-h-0 overflow-auto" ?inert=${value === 100} aria-hidden=${value === 100 ? 'true' : 'false'}>${secondary}</div>
+            <div ...=${secondaryProps} id=${`${id}-secondary`} class="cs-resizable__panel cs-resizable__panel--second" ?inert=${value === 100} aria-hidden=${value === 100 ? 'true' : 'false'}>${secondary}</div>
         </div>`;
     }
 
