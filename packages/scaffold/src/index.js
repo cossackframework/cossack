@@ -100,6 +100,10 @@ function dependencyVersion(name) {
   }
   return version;
 }
+/** The packages that a project with `@cossackframework/framework/storage/s3` installs. */
+export function s3Dependencies() {
+  return Object.fromEntries(['@aws-sdk/client-s3', '@aws-sdk/s3-request-presigner'].map(name => [name, dependencyVersion(name)]));
+}
 const text = (value) => Buffer.from(value, 'utf8');
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 const LOCAL_ENV_CAPABILITY = 'local-environment';
@@ -537,7 +541,7 @@ function packageJson(recipe, projectName) {
     dependencies['@cossackframework/cms'] = `^${templateVersion}`;
     dependencies['@cossackframework/romedb'] = `^${templateVersion}`;
     dependencies['@cossackframework/auth'] = `^${templateVersion}`;
-    if (recipe.adapter === 'node') dependencies['@aws-sdk/client-s3'] = dependencyVersion('@aws-sdk/client-s3');
+    if (recipe.adapter === 'node') Object.assign(dependencies, s3Dependencies());
     if (recipe.adapter === 'node') dependencies.sharp = dependencyVersion('sharp');
     // Both clients must use the same version of @romedb/client, or value classes differ.
     if (recipe.adapter === 'node') for (const name of ['@romedb/client', '@romedb/node']) dependencies[name] = dependencyVersion(name);

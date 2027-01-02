@@ -58,7 +58,7 @@ Build keys on the server. Do not use the name of an uploaded file for authorizat
 | --- | --- |
 | Local directory (Node.js) | `new LocalStorageProvider({ root })` from `@cossackframework/node-adapter/storage` |
 | R2 | `createR2StorageProvider(env.FILES)` from `@cossackframework/framework/storage/r2` |
-| S3 | `createS3StorageProvider({ client, bucket })` from `@cossackframework/framework/storage/s3`, with an AWS SDK v3 `S3Client` |
+| S3 | `createS3StorageProvider({ client, bucket })` from `@cossackframework/framework/storage/s3`, with an AWS SDK v3 `S3Client`. Install `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` |
 
 Providers do not authorize callers, so always use them through `Storage`.
 

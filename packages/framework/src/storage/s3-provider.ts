@@ -1,7 +1,11 @@
-import { S3Client, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { S3Client } from '@aws-sdk/client-s3';
 import { StorageError, type StorageMetadata, type StorageProvider } from '@cossackframework/core/storage';
 import { storageParts, storageReadBody, checkStorageSignal, storageProviderFailure, storageCleanup, storageSinglePut, storageSingleBody } from './r2.js';
+
+const { CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand, getSignedUrl } =
+    await import('./s3-sdk.js').catch(cause => {
+        throw new Error('S3 storage needs the AWS SDK. Install it with: pnpm add @aws-sdk/client-s3 @aws-sdk/s3-request-presigner', { cause });
+    });
 
 export interface S3StorageProviderOptions { client: S3Client; bucket: string; }
 export function createS3StorageProvider({ client, bucket }: S3StorageProviderOptions): StorageProvider {

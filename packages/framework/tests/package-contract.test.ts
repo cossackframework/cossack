@@ -110,8 +110,6 @@ describe('framework publication contract', () => {
 
   it('declares portable provider, published Markdown and isolated plugin bundler dependencies while excluding demo libraries', () => {
     expect(Object.keys(frameworkPackage.dependencies).sort()).toEqual([
-      '@aws-sdk/client-s3',
-      '@aws-sdk/s3-request-presigner',
       '@cossackframework/core',
       '@cossackframework/renderer',
       '@types/mdast',
@@ -140,6 +138,14 @@ describe('framework publication contract', () => {
       hono: '^5.0.5',
       vite: '^8.1.7',
     });
+    expect(frameworkPackage.peerDependenciesMeta).toEqual({
+      '@aws-sdk/client-s3': { optional: true },
+      '@aws-sdk/s3-request-presigner': { optional: true },
+    });
+    for (const name of Object.keys(frameworkPackage.peerDependenciesMeta)) {
+      expect(frameworkPackage.peerDependencies).toHaveProperty(name);
+      expect(frameworkPackage.devDependencies).toHaveProperty(name);
+    }
   });
 });
 
