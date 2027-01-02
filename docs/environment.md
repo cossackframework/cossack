@@ -1,24 +1,33 @@
 ---
 title: "Environment Bindings"
-description: "Read Cloudflare bindings and secrets through this.env."
+description: "Read Cloudflare bindings, such as a database or a bucket, with binding()."
 ---
 
 # Environment Bindings
 
-`this.env` holds the environment of the server: Cloudflare bindings (D1, KV, R2), variables and secrets. It exists only on the server. In the browser it is `undefined`, so read it in a `server$` loader or a `@Server()` method.
+`binding(name)` returns a Cloudflare binding: a D1 database, a KV namespace, an R2 bucket or another service. It is a global function and works only on the server, for example in a `server$` loader or a `@Server()` method.
 
 ```typescript
 import { Cossack, Page, server$, html } from '@cossackframework/core';
 
 @Page()
 export default class DataPage extends Cossack {
-    data = server$(() => this.env.MY_KV_NAMESPACE.get('some-key'), { initial: null });
+    data = server$(() => binding('MY_KV_NAMESPACE').get('some-key'), { initial: null });
 
     render() {
         return html`<div>Data: ${this.data}</div>`;
     }
 }
 ```
+
+If the binding is missing, it throws `COSSACK_BINDING_MISSING`. For an optional binding, pass `null`:
+
+```typescript
+const cache = binding('CACHE', null);
+const cached = cache ? await cache.get('home') : null;
+```
+
+To read a variable or a secret, use [`config()`](./config.md).
 
 ## Types
 
@@ -32,7 +41,7 @@ env: {
 
 `pnpm dev` and `pnpm run typecheck` write it to `.cloudflare/types/index.d.ts`.
 
-`src/env.d.ts` gives this type to `this.env` in every component and service:
+`src/env.d.ts` gives this type to `binding()`. A name that is not in `Env` is then a type error:
 
 ```ts
 import '@cossackframework/core';
@@ -44,18 +53,19 @@ declare module '@cossackframework/core' {
 }
 ```
 
-On Node.js, there are no bindings to read the names from. List the variables in the `Env` interface of the same file:
+On Node.js, there are no bindings to read the names from. List them in the `Env` interface of the same file:
 
 ```ts
+import type { NodeEmailSender } from '@cossackframework/node-adapter';
+
 declare global {
   interface Env {
-    APP_URL: string;
-    SMTP_HOST?: string;
+    EMAIL: NodeEmailSender;
   }
 }
 ```
 
-Without this file, `this.env` is `any`.
+To read a binding that is not in `Env`, write its type: `binding<KVNamespace>('OTHER')`. Without this file, `binding()` returns `any`.
 
 ## Local values
 
@@ -65,7 +75,7 @@ On Cloudflare, put the values of secrets in `.dev.vars`, which Git ignores:
 APP_SECRET=a-long-random-text
 ```
 
-Only names that you declare with `bindings.secret()` reach the Worker. Any other name in the file is `undefined` in `this.env`.
+Only names that you declare with `bindings.secret()` reach the Worker. Any other name in the file has no value.
 
 - `.dev.vars.<mode>`, if it exists, replaces `.dev.vars` for that mode.
 - `.env`, `.env.local`, `.env.<mode>` and `.env.<mode>.local` also work. A value in `.dev.vars` wins.

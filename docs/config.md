@@ -1,6 +1,6 @@
 ---
 title: 'Configuration'
-description: 'Read settings with config() and env() from the files in src/config/.'
+description: 'Read settings with config(), from the files in src/config/.'
 ---
 
 # Configuration
@@ -18,16 +18,21 @@ export default ({ env }: { env: EnvFunction }) => ({
 ```
 
 ```ts
-import { config, env } from '@cossackframework/framework/config';
-
 config('search.url');              // the file name, then the path
 config('search.limits.perPage');   // 20
-env('SEARCH_REGION', 'us-east-1'); // a variable, without a config file
 ```
+
+| To read | Write | Where |
+| --- | --- | --- |
+| A setting | `config('search.url')` | Your application code |
+| A variable or a secret | `env('SEARCH_URL')` | A file in `src/config/` |
+| A binding, such as a database | [`binding('DB')`](./environment.md) | Your application code |
+
+`config`, `env` and `binding` are global functions, so you do not import them. They exist only on the server: in `@Server` methods, `server$` loaders, `init()`, middleware and API routes.
 
 The file must export a function, because Cloudflare variables exist only during a request. The function runs for every request and cannot be async.
 
-`config`, `env` and `binding` are also globals in server code, such as `@Server` methods, `init()` and middleware. In the browser they return the default value, and config files are never sent there. To show a value on a page, read it with `server$`:
+Config files are never sent to the browser. To show a value on a page, read it with `server$`:
 
 ```ts
 @Page()
@@ -43,6 +48,19 @@ export default class About extends Cossack {
 Never return a secret from a loader.
 
 ## Environment variables
+
+`env('SEARCH_URL')` needs a value. If the variable is missing or empty, it throws `COSSACK_ENV_MISSING`. Config files run for every request, so every request then fails, and the server log names the variable.
+
+Give an optional variable a default, which can be empty:
+
+```ts
+export default ({ env }: { env: EnvFunction }) => ({
+    url: env('SEARCH_URL'),           // required
+    region: env('SEARCH_REGION', ''), // optional
+});
+```
+
+[Static generation](./static-site-generation.md) supplies only `APP_URL`. If your site has static pages, give every other variable a default.
 
 On Cloudflare, put variables in `cloudflare.config.ts`:
 
@@ -60,16 +78,16 @@ The generated `src/config/app.ts` reads `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP
 
 ## API reference
 
-All exports come from `@cossackframework/framework/config`.
-
 | Function | Description |
 |---|---|
-| `config(key, defaultValue?)` | A value from the config files. |
-| `env(key, defaultValue?)` | A variable as a string, or `''` if it is not set. |
-| `binding<T>(key)` | A binding object, such as `binding<D1Database>('DB')`, or `undefined`. |
-| `requireEnv(key)`, `requireBinding<T>(key)` | The same, but they throw `COSSACK_BINDING_MISSING` if the value is missing. |
-| `defineConfig(schema, factory)` | A config file whose [values are checked](#checked-values). |
-| `configVariable(name, type)`, `requireConfigVariable(name, type)` | A variable from [`requirements`](#required-values), converted to its type. |
+| `config(key, defaultValue?)` | A value from the config files. Outside a request, the default. |
+| `env(name)` | A variable as text. Throws `COSSACK_ENV_MISSING` if it is missing or empty. |
+| `env(name, defaultValue)` | The same, with a default for a missing variable. |
+| `binding(name)` | A [binding](./environment.md). Throws `COSSACK_BINDING_MISSING` if it is missing. |
+| `binding(name, null)` | An optional binding. Returns `null` if it is missing. |
+| `defineConfig(schema, factory)` | A config file whose [values are checked](#checked-values). Import it from `@cossackframework/framework/config`. |
+
+Outside a request, such as at the top of a module, `env()` and `binding()` throw if they have no default.
 
 ## Types
 
@@ -111,7 +129,7 @@ export default ({ env }) => ({ url: env('SEARCH_URL') });
 ```
 
 - Every value is required, unless it has `required: false`.
-- Variable types are `string`, `number` and `boolean`.
+- Variable types are `string`, `number` and `boolean`. With `coerce: true`, text such as `'20'` or `'true'` is accepted. To convert it, use [`defineConfig()`](#checked-values).
 - Binding kinds are `object`, `d1`, `kv`, `r2`, `durable-object` and `service`.
 - `runtimes` limits a rule, for example to `cloudflare`, `node` or `ssg`.
 

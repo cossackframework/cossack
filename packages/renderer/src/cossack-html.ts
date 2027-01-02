@@ -97,8 +97,23 @@ export const escapeHtml = (unsafe: unknown): string => {
   return NEEDS_ESCAPE.test(str) ? str.replace(ESCAPED_CHARS, (ch) => HTML_ESCAPES[ch]) : str;
 };
 
+let functionTextReported = false;
+
 /** The source of a function must not reach the page. */
-const nodeValueText = (value: unknown): string => typeof value === 'function' ? '' : String(value);
+const functionText = (value: Function): string => {
+  const name = value.name || 'a function';
+  const isComponent = typeof value.prototype?.render === 'function';
+  const message = `[cossack/renderer] COSSACK_TEMPLATE_FUNCTION_TEXT: a template shows ${name}, which is a ${isComponent ? 'component class' : 'function'}, not text. ` +
+    `Write ${isComponent ? `\${component(${name}, {})}` : `\${${value.name || 'name'}()}, with the parentheses`}.`;
+  if (import.meta.env?.DEV) throw Object.assign(new Error(message), { code: 'COSSACK_TEMPLATE_FUNCTION_TEXT' });
+  if (!functionTextReported) {
+    functionTextReported = true;
+    console.error(message);
+  }
+  return '';
+};
+
+const nodeValueText = (value: unknown): string => typeof value === 'function' ? functionText(value) : String(value);
 
 const unwrapNodeValue = (value: unknown): unknown => {
   for (;;) {
@@ -1476,7 +1491,7 @@ class NodePart implements Part {
       this._clearTemplateCache();
       this.clear();
       this.startNode.parentNode!.insertBefore(value, this.endNode);
-    } else if (value === nothing || value === '' || value === null || value === undefined || value === false || typeof value === 'function') {
+    } else if (value === nothing || value === '' || value === null || value === undefined || value === false) {
       this._clearTemplateCache();
       this.clear();
     } else {

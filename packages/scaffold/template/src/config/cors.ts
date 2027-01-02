@@ -17,13 +17,13 @@ const origins = (value: string): string[] =>
 
 export default ({ env }: { env: EnvFunction }): CorsConfig => ({
     enabled: ['true', '1'].includes(env('CORS_ENABLED', 'true').toLowerCase()),
-    origins: origins(env('CORS_ORIGINS')),
+    origins: origins(env('CORS_ORIGINS', '')),
     methods: csv(env('CORS_METHODS', 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS'))
         .map((method) => method.toUpperCase()),
-    headers: csv(env('CORS_HEADERS')),
-    exposeHeaders: csv(env('CORS_EXPOSE_HEADERS')),
+    headers: csv(env('CORS_HEADERS', '')),
+    exposeHeaders: csv(env('CORS_EXPOSE_HEADERS', '')),
     credentials: ['true', '1'].includes(env('CORS_CREDENTIALS', 'false').toLowerCase()),
     maxAge: Number(env('CORS_MAX_AGE', '86400')),
     // Paths outside /api that other sites can call, such as /webhooks.
-    paths: csv(env('CORS_PATHS')),
+    paths: csv(env('CORS_PATHS', '')),
 });

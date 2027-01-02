@@ -56,7 +56,7 @@ After a timeout, a cancel or a network error, the server may have finished the w
 In a `@Server()` method, a call to a `@Client()` method runs it in every connected browser. This needs a real-time transport (see `realtime.md`):
 
 ```typescript
-@Server()
+@Server({ input: input.number({ integer: true }) })
 async deleteTask(id: number) {
     await removeOwnTask(this.user!.id, id);
     this.showAlert('Task deleted!');

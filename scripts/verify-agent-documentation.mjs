@@ -211,7 +211,7 @@ for (const { entry, outfile } of ${JSON.stringify(bundleEntries)}) esbuild.build
 import { findNote } from '../compiled/cloudflare-d1-bound-query-bound-query.js';
 import { Hono } from 'hono';
 import { defineApi } from '@cossackframework/framework/api';
-import { prepareConfigStore, runWithConfig, config, requireEnv, requireBinding, requireConfigVariable } from '@cossackframework/framework/config';
+import { prepareConfigStore, runWithConfig, config, env as variable, binding } from '@cossackframework/framework/config';
 
 
 export default {
@@ -235,11 +235,11 @@ export default {
     }
     if (pathname === '/config') {
       const store = prepareConfigStore({ app: () => ({
-        name: requireEnv('APP_NAME'), database: requireBinding('DB'), port: requireConfigVariable('PORT', 'number'),
+        name: variable('APP_NAME'), database: binding('DB'), port: Number(variable('PORT')),
       }) }, { ...env, APP_NAME: request.headers.get('x-config-name'), PORT: '81' }, { requirements: { app: { variables: { APP_NAME: { type: 'string' }, PORT: { type: 'number', coerce: true } }, bindings: { DB: { kind: 'd1' } } } }, context: { runtime: 'cloudflare' } });
       return runWithConfig(store, async () => {
         await new Promise(resolve => setTimeout(resolve, 20));
-        return Response.json({ name: config('app.name'), port: config('app.port'), bindingPreserved: requireBinding('DB') === env.DB });
+        return Response.json({ name: config('app.name'), port: config('app.port'), bindingPreserved: binding('DB') === env.DB });
       });
     }
     if (pathname === '/invalid-declared-config') {
@@ -249,7 +249,7 @@ export default {
       return new Response('Expected declaration failure', { status: 500 });
     }
     if (pathname === '/missing-config') {
-      try { prepareConfigStore({ app: () => ({ database: requireBinding('DB') }) }, { APP_SECRET: 'WORKER_PRIVATE_SENTINEL' }); }
+      try { prepareConfigStore({ app: () => ({ database: binding('DB') }) }, { APP_SECRET: 'WORKER_PRIVATE_SENTINEL' }); }
       catch (error) { return Response.json({ code: error.code, binding: error.bindingName, message: error.message }, { status: 503 }); }
       return new Response('Expected a missing binding', { status: 500 });
     }

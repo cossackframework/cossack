@@ -76,10 +76,10 @@
     "body": [
       "import { Cossack, Component } from '@cossackframework/core';",
       "import { html } from '@cossackframework/renderer';",
+      "import type { GlobalAttributes } from '@cossackframework/renderer/attributes';",
       "",
-      "interface ${1:ComponentName}Props {",
-      "  ${2:propName}?: ${3:any};",
-      "  [key: string]: any;",
+      "interface ${1:ComponentName}Props extends GlobalAttributes<HTMLDivElement> {",
+      "  ${2:propName}?: ${3:string};",
       "}",
       "",
       "@Component()",
@@ -218,8 +218,7 @@
     "scope": "typescript",
     "body": [
       "interface ${1:Component}Props {",
-      "  ${2:propName}?: ${3:any};",
-      "  [key: string]: any;",
+      "  ${2:propName}?: ${3:string};",
       "}",
       "",
       "@Component()",

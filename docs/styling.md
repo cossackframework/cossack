@@ -54,12 +54,10 @@ A component can accept classes from its parent. The spread (`...=${rest}`) passe
 
 ```typescript
 // Button.ts
-interface ButtonProps {
-    [key: string]: any;
-}
+import type { ButtonAttributes } from '@cossackframework/renderer/attributes';
 
 @Component()
-export class Button extends Cossack<ButtonProps> {
+export class Button extends Cossack<ButtonAttributes> {
     render() {
         const { ...rest } = this.props;
 

@@ -86,7 +86,7 @@ For the `websocket` transport, `scope` selects the [Durable Object instance](./w
 - Only the state of the page is shared, including the state of services that the page injects. A child component returns its own state to its caller only.
 - On Cloudflare, actions of one scope run one at a time. When 32 actions wait, further calls fail with HTTP 429 `COSSACK_SSE_BUSY`. An action uses the shared state, not the state in the caller's browser.
 - The first page render creates the shared state. Later renders show the current state.
-- `broadcastEvent(...)` sends an event to all subscribers.
+- `broadcastEvent(...)` sends an event to all subscribers, on Cloudflare and on Node.js. See [Reload data with events](./websockets.md#reload-data-with-events).
 - If a call is cancelled while it waits, it does not run. If it already started, its effects can remain. Calls are never retried automatically.
 
 HTTP calls and uploads need an allowed `Origin` header. The default is the application's own origin. Add others with `createApp({ allowedOrigins: [...] })`.

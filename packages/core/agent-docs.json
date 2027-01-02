@@ -269,7 +269,7 @@
         {
           "id": "optimistic-edits-and-uncertain-rpc",
           "language": "typescript",
-          "source": "import { Cossack, State, Server, Optimistic, optimistic, RpcError, isUncertainRpcError } from '@cossackframework/core';\nclass Counter extends Cossack {\n @State() count=0;\n @Server() async add(amount:number):Promise<number>{this.count+=amount;return this.count;}\n @Optimistic('add') preview(amount:number){optimistic<Counter>(this).increment('count',amount);}\n}\nif(!isUncertainRpcError(new RpcError('COSSACK_RPC_TIMEOUT','Deadline expired')))throw new Error('Timeout must remain uncertain');\nif(isUncertainRpcError(new RpcError('COSSACK_VALIDATION_FAILED','Validation failed',{status:400})))throw new Error('Validation rejection is known');\nexport type CounterResult=Awaited<ReturnType<Counter['add']>>;\n"
+          "source": "import { Cossack, State, Server, Optimistic, optimistic, RpcError, isUncertainRpcError, input } from '@cossackframework/core';\nclass Counter extends Cossack {\n @State() count=0;\n @Server({input:input.number()}) async add(amount:number):Promise<number>{this.count+=amount;return this.count;}\n @Optimistic('add') preview(amount:number){optimistic<Counter>(this).increment('count',amount);}\n}\nif(!isUncertainRpcError(new RpcError('COSSACK_RPC_TIMEOUT','Deadline expired')))throw new Error('Timeout must remain uncertain');\nif(isUncertainRpcError(new RpcError('COSSACK_VALIDATION_FAILED','Validation failed',{status:400})))throw new Error('Validation rejection is known');\nexport type CounterResult=Awaited<ReturnType<Counter['add']>>;\n"
         }
       ]
     },

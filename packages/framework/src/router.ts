@@ -175,6 +175,7 @@ import {
   sseBindingMissingResponse,
   hydrateSseScopeState,
   attachCoordinatorRuntime,
+  attachLocalSseRuntime,
 } from './transports/sse.js';
 import { handleWebSocketProxy } from './transports/websocket.js';
 import { getRequestUpload } from './transports/upload-stream.js';
@@ -1047,6 +1048,8 @@ Route: ${escapeHtml(context.route)}</pre>`
         operation,
       )) !== null;
       const runtimeInfo = await resolveRuntimeInfo();
+      // The adapter creates the component after the response, outside the settings and the locale of this request.
+      const inRequest = AsyncLocalStorage.snapshot();
       return options.runtimeAdapter!.handleWebSocketUpgrade!(c, {
         target: expectedTarget,
         componentId: owner.id,
@@ -1056,7 +1059,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         authorize,
         rejectAuthorization,
         env: c.env as unknown as Record<string, unknown>,
-        createComponent: async () => {
+        createComponent: () => inRequest(async () => {
           const instance = await createChainedComponent({
             component: ComponentClass, componentPath: owner.id,
             layouts: owner.kind === 'component' ? {} : layouts, owners, routePathToIdMap, scopeKey,
@@ -1066,7 +1069,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           try { instance._render(); }
           catch (error) { await instance.destroyAsync(); throw error; }
           return instance;
-        },
+        }),
       });
     });
   } else {
@@ -1303,8 +1306,10 @@ Route: ${escapeHtml(context.route)}</pre>`
         });
         componentInstance = createInstance(ComponentClass, { serviceScope: activeScope });
         componentInstance.__cossack_rpcOwner = componentPath;
-        const coordinatorRuntime = sseStub ? attachCoordinatorRuntime(componentInstance, sseStub) : undefined;
+        const sseRuntime = sseStub ? attachCoordinatorRuntime(componentInstance, sseStub)
+          : targetPageOptions?.transport === 'sse' ? attachLocalSseRuntime(componentInstance, `${componentRouteId}:${effectiveScopeKey}`) : undefined;
         await componentInstance.bootstrap({ context: componentContext, user, env: c.env, runtime: runtimeInfo, skipInit: true });
+        if (!sseRuntime) componentInstance.__cossack_httpCall = true;
         if (componentInstance.__cossack_response) {
           const answered = componentInstance.__cossack_response;
           return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? (keepPreparedHeaders(c), answered);
@@ -1413,8 +1418,8 @@ Route: ${escapeHtml(context.route)}</pre>`
             scopeTarget: targetInstance === componentInstance,
             getStateCursor: !sseStub && targetPageOptions?.transport === 'sse' && targetInstance === componentInstance
               ? () => localSseCursor : undefined,
-            onState: coordinatorRuntime
-              ? () => coordinatorRuntime.flush()
+            onState: sseStub
+              ? () => sseRuntime!.flush()
               : targetPageOptions?.transport === 'sse'
                 ? () => { localSseCursor = syncSseState(`${componentRouteId}:${effectiveScopeKey}`, pageState(), requestId); } : undefined,
             cleanup,
@@ -1426,7 +1431,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         }
 
         const publishScopeState = async () => {
-          await coordinatorRuntime?.flush();
+          await sseRuntime?.flush();
           if (sseStub) {
             const snapshot = await sseStub.publish(__stringifyWire(pageState()), requestId);
             if (targetInstance === componentInstance) c.header('X-Cossack-SSE-Cursor', String(snapshot.cursor));

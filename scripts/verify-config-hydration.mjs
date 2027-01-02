@@ -67,18 +67,17 @@ export default ({ env }: { env: EnvFunction }) => ({ token: env('${CLASSIFICATIO
     await write(path.join(projectDir, 'src/pages/config-hydration-acceptance/index.ts'), `
 import { Cossack, Page, State, Server } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
-import { config, requireConfigVariable } from '@cossackframework/framework/config';
 @Page({ transport: 'http' })
 export default class ConfigHydrationAcceptance extends Cossack {
   @State() ready = false;
   @State() count = 0;
   private token = '';
   async init() {
-    this.token = requireConfigVariable('${CLASSIFICATION}', 'string');
+    this.token = env('${CLASSIFICATION}');
     this.ready = this.token.length > 0 && config('config_hydration_private.token') === this.token && typeof config('config_hydration_private.source') === 'string';
   }
   @Server() increment() {
-    this.token = requireConfigVariable('${CLASSIFICATION}', 'string');
+    this.token = env('${CLASSIFICATION}');
     if (!this.token || config('config_hydration_private.token') !== this.token) throw new Error('Private configuration scope was lost.');
     this.count++;
   }

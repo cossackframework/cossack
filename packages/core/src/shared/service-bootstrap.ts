@@ -1,8 +1,10 @@
 import { assertNoLockedState } from './locked-state';
+import { assertDeclaredNames } from './declared-names';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import './metadata';
 import { noteStateWrite } from './call-state';
+import { rawStateValue, watchStateValue } from './state-mutation';
 
 type ServiceRuntime = {
     values: Map<string, unknown>;
@@ -15,6 +17,7 @@ export function bootstrapService(
     instance: any,
 ): void {
     if (serviceRuntimes.has(instance)) return;
+    assertDeclaredNames(instance.constructor);
     const runtime: ServiceRuntime = {
         values: new Map(),
         listeners: new Set(),
@@ -25,9 +28,10 @@ export function bootstrapService(
         runtime.values.set(key, instance[key]);
 
         Object.defineProperty(instance, key, {
-            get: () => runtime.values.get(key),
+            get: () => import.meta.env?.DEV === true ? watchStateValue(instance, key, runtime.values.get(key), 'State') : runtime.values.get(key),
             set(newValue: any) {
                 noteStateWrite(instance, key);
+                if (import.meta.env?.DEV === true) newValue = rawStateValue(newValue);
                 const oldValue = runtime.values.get(key);
                 if (oldValue === newValue) return;
                 runtime.values.set(key, newValue);

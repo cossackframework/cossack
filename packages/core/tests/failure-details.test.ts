@@ -20,6 +20,12 @@ it('keeps the class, the code and the frames, and drops a message with newlines 
   expect(JSON.stringify(error)).not.toContain('PRIVATE_');
 });
 
+it.each([['COSSACK_ENV_MISSING', 'variableName'], ['COSSACK_BINDING_MISSING', 'bindingName']])('names the setting of %s', (code, property) => {
+  expect(describeFailure(Object.assign(new Error(hostile), { code, [property]: 'SEARCH_URL' })).error).toMatchObject({ code, setting: 'SEARCH_URL' });
+  expect(describeFailure(Object.assign(new Error(hostile), { code, [property]: 'not a name' })).error).not.toHaveProperty('setting');
+  expect(describeFailure(Object.assign(new Error(hostile), { code: 'OTHER', [property]: 'SEARCH_URL' })).error).not.toHaveProperty('setting');
+});
+
 it('describes at most three causes, and stops at a cycle', () => {
   const deep = [5, 4, 3, 2, 1].reduce<Error | undefined>((cause, depth) => new QueryError(`${hostile} ${depth}`, { cause }), undefined);
   const details = describeFailure(deep);

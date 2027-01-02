@@ -2,7 +2,6 @@ import type { RuntimeName } from './runtime-capabilities.js';
 export type ConfigRuntime = RuntimeName | 'ssg';
 export type VariableType = 'string' | 'number' | 'boolean';
 export type BindingKind = 'object' | 'd1' | 'kv' | 'r2' | 'durable-object' | 'service';
-export type VariableValue<T extends VariableType> = T extends 'number' ? number : T extends 'boolean' ? boolean : string;
 interface RequirementBase { required?: boolean; runtimes?: readonly ConfigRuntime[]; }
 export interface VariableRequirement extends RequirementBase { type: VariableType; coerce?: boolean; secret?: boolean; }
 export interface BindingRequirement extends RequirementBase { kind: BindingKind; }
@@ -100,25 +99,14 @@ function diagnostic(code: string, kind: ConfigRequirementDiagnostic['kind'], nam
     ...(context.environment !== undefined ? { environment: context.environment } : {}),
     message: `Configuration ${kind} "${name}" ${reason} (runtime: ${context.runtime}${context.environment !== undefined ? `; environment: ${context.environment}` : ''}).` };
 }
-function parseVariable(value: unknown, rule: VariableRequirement): string | number | boolean | undefined {
-  if (rule.type === 'string') return typeof value === 'string' ? value : undefined;
+function matchesVariable(value: unknown, rule: VariableRequirement): boolean {
+  if (rule.type === 'string') return typeof value === 'string';
+  const text = typeof value === 'string' ? value.trim() : value;
   if (rule.type === 'number') {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-    if (rule.coerce && typeof value === 'string') {
-      const text = value.trim();
-      if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
-        const number = Number(text); if (Number.isFinite(number)) return number;
-      }
-    }
-    return undefined;
+    if (typeof value === 'number') return Number.isFinite(value);
+    return rule.coerce === true && typeof text === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) && Number.isFinite(Number(text));
   }
-  if (typeof value === 'boolean') return value;
-  if (rule.coerce) {
-    const candidate = typeof value === 'string' ? value.trim() : value;
-    if (candidate === 'true' || candidate === '1' || candidate === 1) return true;
-    if (candidate === 'false' || candidate === '0' || candidate === 0) return false;
-  }
-  return undefined;
+  return typeof value === 'boolean' || rule.coerce === true && ['true', '1', 1, 'false', '0', 0].includes(text as string | number);
 }
 const METHODS: Record<Exclude<BindingKind, 'object'>, readonly string[]> = {
   d1: ['prepare', 'batch'], kv: ['get', 'put', 'delete'], r2: ['get', 'put', 'delete', 'head'],
@@ -170,7 +158,6 @@ export function planConfigRequirements(collection: ConfigRequirementCollection, 
 export function checkConfigRequirements(collection: ConfigRequirementCollection, envBindings: Record<string, unknown>,
   context: ConfigRequirementContext, plan: ConfigRequirementPlan = planConfigRequirements(collection, context.runtime)) {
   const diagnostics: ConfigRequirementDiagnostic[] = plan.problems.map(problem => diagnostic(problem.code, problem.kind, problem.name, problem.reason, context));
-  const variables: Record<string, string | number | boolean> = Object.create(null);
   const variableTypes: Record<string, VariableType> = Object.create(null);
   const unverifiedSecrets = new Set<string>();
   for (const [name, rule] of plan.variables) {
@@ -187,9 +174,7 @@ export function checkConfigRequirements(collection: ConfigRequirementCollection,
       if (rule.required) diagnostics.push(diagnostic('COSSACK_CONFIG_REQUIRED_MISSING', 'variable', name, 'is required but absent', context));
       continue;
     }
-    const parsed = parseVariable(value, rule);
-    if (parsed === undefined) diagnostics.push(diagnostic('COSSACK_CONFIG_VARIABLE_INVALID', 'variable', name, `must be a ${rule.type}${rule.coerce ? ' using the documented coercion rules' : ''}`, context));
-    else variables[name] = parsed;
+    if (!matchesVariable(value, rule)) diagnostics.push(diagnostic('COSSACK_CONFIG_VARIABLE_INVALID', 'variable', name, `must be a ${rule.type}${rule.coerce ? ' using the documented coercion rules' : ''}`, context));
   }
   for (const [name, rule] of plan.bindings) {
     let value: unknown;
@@ -207,5 +192,5 @@ export function checkConfigRequirements(collection: ConfigRequirementCollection,
       if (!valid) diagnostics.push(diagnostic('COSSACK_CONFIG_BINDING_INVALID', 'binding', name, `must match binding kind ${rule.kind}`, context));
     } catch { diagnostics.push(diagnostic('COSSACK_CONFIG_BINDING_INVALID', 'binding', name, 'cannot be validated safely', context)); }
   }
-  return { variables, variableTypes, diagnostics, unverifiedSecrets: [...unverifiedSecrets].sort() };
+  return { variableTypes, diagnostics, unverifiedSecrets: [...unverifiedSecrets].sort() };
 }

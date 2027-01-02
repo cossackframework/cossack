@@ -40,7 +40,7 @@ Anything else is an error with the code `COSSACK_ENDPOINT_FORM`: a plain functio
 
 These files run only on the server. From the browser, call the URL instead of importing the handler. Put code that the browser also needs in a separate module outside `src/pages`.
 
-For typed bindings, use the generated `Env` type: `const env = c.env as Env`.
+Read a binding with [`binding('DB')`](./environment.md), and a setting with [`config()`](./config.md).
 
 ## Cross-origin requests (CORS)
 

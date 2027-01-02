@@ -1957,7 +1957,7 @@ export class Page extends Cossack {
   @Server()
   async showNativeMenu(x, y) {
     const { Menu } = await import('server-only-menu');
-    Menu.buildFromTemplate([]).popup({ window: this.env.MENU_WINDOW, x, y });
+    Menu.buildFromTemplate([]).popup({ window: binding('MENU_WINDOW'), x, y });
   }
 
   render() { return html\`<main @contextmenu=\"\${this.openMenu}\"></main>\`; }

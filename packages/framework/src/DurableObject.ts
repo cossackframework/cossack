@@ -8,7 +8,7 @@ import { computeRouteIds, resolveLayoutPaths, type RouteIdMaps } from './route-i
 import { createChainedComponent } from './service-scope-chain.js';
 import { realtimeConnectionScopeKey, type RealtimeOwner } from './realtime-scope.js';
 import { realtimeOwnerMiddlewares } from './transports/realtime-target.js';
-import { withRealtimeAuthorization, type RealtimeIdentity, type RealtimeRequestSnapshot } from './realtime-context.js';
+import { withDurableObjectSettings, withRealtimeAuthorization, type RealtimeIdentity, type RealtimeRequestSnapshot } from './realtime-context.js';
 import { ensureRequestContextAlsWired } from './request-context-als.js';
 import { pluginActivityGate } from './plugin-activity.js';
 import type { SocketPeerAttachment } from '@cossackframework/core/internal';
@@ -52,6 +52,10 @@ export class AppDurableObject extends CossackDurableObject {
             facilities: { context, user, env: this.env },
             bootstrap: { context, user, env: this.env, page: request.page, skipInit: true, initialState: request.initialState },
         });
+    }
+
+    protected override withSettings<T>(operation: () => Promise<T>): Promise<T> {
+        return withDurableObjectSettings(this.env, operation);
     }
 
     private peerAuthorization(peer: SocketPeerAttachment): { owner: RealtimeOwner; guardPath: string; middlewares: MiddlewareHandler[] } | undefined {

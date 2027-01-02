@@ -56,7 +56,8 @@ const explicit: string = config('override.value');
     typeRoots: [join(dirname(createRequire(import.meta.url).resolve('@types/node/package.json')), '..')], target: 'ESNext',
     module: 'ESNext', moduleResolution: 'bundler', allowImportingTsExtensions: true,
     paths: { '@cossackframework/framework/config': [join(process.cwd(), 'src/config.ts')] },
-  }, files: ['consumer.ts', '.cossack/config.d.ts'] }));
+  }, files: ['consumer.ts', 'workers.d.ts', '.cossack/config.d.ts'] }));
+  writeFileSync(join(root, 'workers.d.ts'), 'interface DurableObjectState { storage: any }');
   const check = () => { try { execFileSync(process.execPath, [compiler, '-p', join(root, 'tsconfig.json')], { timeout: compilerTimeout, stdio: 'pipe' }); } catch (error: any) { throw new Error(String(error.stdout) + String(error.stderr)); } };
   check();
   writeFileSync(consumer, `import { config } from '@cossackframework/framework/config';
@@ -99,7 +100,7 @@ it('keeps factory source and values out of a built client bundle', async () => {
 });
 it('collects actual SSR declarations and build mode without running factories', async () => {
   const { build } = await import('vite');
-  const { prepareConfigStore, runWithConfig, requireConfigVariable } = await import('../src/config');
+  const { prepareConfigStore, runWithConfig, env } = await import('../src/config');
   const root = project();
   writeFileSync(join(root, 'src/config/app.ts'), `
 export const requirements = { variables: { PORT: { type: 'number', coerce: true } } };
@@ -125,5 +126,5 @@ export { factories, requirements, environment }; export { calls } from './src/co
   const store = prepareConfigStore(loaded.factories, { PORT: '81', APP_NAME: 'SSR app' }, options);
   expect(store.config).toEqual({ app: { name: 'SSR app' } });
   expect(loaded.calls).toEqual(['entered']);
-  await runWithConfig(store, () => expect(requireConfigVariable('PORT', 'number')).toBe(81));
+  await runWithConfig(store, () => expect(env('PORT')).toBe('81'));
 });

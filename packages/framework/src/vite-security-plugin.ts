@@ -1551,20 +1551,25 @@ function memberDecoratorNames(program: any): { aliases: ReadonlyMap<string, stri
 const BROWSER_LIFECYCLE: ReadonlySet<string> = new Set(['render', 'head', 'onMount', 'onCleanup', 'onNavigateComplete']);
 const lineAt = (code: string, offset: number) => code.slice(0, offset).split('\n').length;
 
+/** The name that the decorator has in core, also when the file imports it under another name. */
+function canonicalDecorator(program: any, decorator: any): string | undefined {
+  const { aliases, namespaces } = memberDecoratorNames(program);
+  const callee = decoratorCallee(decorator);
+  let canonical: string | undefined;
+  if (callee?.type === 'Identifier') canonical = aliases.get(callee.name);
+  if (callee?.type === 'MemberExpression' && namespaces.has(callee.object?.name)) {
+    canonical = !callee.computed && callee.property?.type === 'Identifier'
+      ? callee.property.name
+      : undefined;
+  }
+  return canonical ?? typedMemberDecorator(callee) ?? (callee?.type === 'Identifier' ? callee.name : undefined);
+}
+
 function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
   const methods: AstMethod[] = [];
-  const { aliases, namespaces } = memberDecoratorNames(program);
   const decoratorSources = (member: any): string[] => (member.decorators ?? []).map((d: any) => {
-    const callee = decoratorCallee(d);
-    let canonical: string | undefined;
-    if (callee?.type === 'Identifier') canonical = aliases.get(callee.name);
-    if (callee?.type === 'MemberExpression' && namespaces.has(callee.object?.name)) {
-      canonical = !callee.computed && callee.property?.type === 'Identifier'
-        ? callee.property.name
-        : undefined;
-    }
-    canonical ??= typedMemberDecorator(callee) ?? (callee?.type === 'Identifier' ? callee.name : undefined);
-    return canonical ? `@${canonical}${code.slice(callee.end, d.end)}` : sourceSlice(code, d);
+    const canonical = canonicalDecorator(program, d);
+    return canonical ? `@${canonical}${code.slice(decoratorCallee(d).end, d.end)}` : sourceSlice(code, d);
   });
   const isService = cls?.superClass?.name === 'CossackService' || (cls?.decorators ?? []).some((decorator: any) => ['Service', 'Injectable'].includes(decoratorCallee(decorator)?.name));
   for (const member of cls?.body?.body ?? []) {
@@ -2245,6 +2250,13 @@ export function findUndecoratedHandlers(code: string, id: string, discovery: Cla
   return undecoratedHandlers(new ParsedModule(code).discover(discovery));
 }
 
+/** TypeScript refuses to use an `unknown` value before the method has checked it. */
+function isUnknownParameter(parameter: any): boolean {
+  const target = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
+  const type = target?.typeAnnotation?.typeAnnotation;
+  return type?.type === 'TSUnknownKeyword' || target?.type === 'RestElement' && type?.type === 'TSArrayType' && type.elementType?.type === 'TSUnknownKeyword';
+}
+
 /** `@Server` methods that take arguments and have no `input` schema. Options that are not a plain literal are left out. */
 export function findUncheckedServerMethods(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): MethodPlace[] {
   const { program, imported } = new ParsedModule(code).discover(discovery);
@@ -2253,7 +2265,7 @@ export function findUncheckedServerMethods(code: string, id: string, discovery: 
     const index = decorators.findIndex(decorator => /^@Server\b/.test(decorator));
     if (index < 0) return false;
     const fn = member.type === 'MethodDefinition' ? member.value : unwrapExpression(member.value);
-    if (!(fn?.params ?? []).some((parameter: any) => parameter.name !== 'this')) return false;
+    if (!(fn?.params ?? []).some((parameter: any) => parameter.name !== 'this' && !isUnknownParameter(parameter))) return false;
     const options = unwrapExpression(unwrapExpression(member.decorators[index].expression)?.arguments?.[0]);
     if (!options) return true;
     if (options.type !== 'ObjectExpression' || options.properties.some((property: any) => property.type !== 'Property' || property.computed)) return false;
@@ -2262,7 +2274,14 @@ export function findUncheckedServerMethods(code: string, id: string, discovery: 
   }).map(({ name, member }) => ({ className: classNameOf(program, cls) ?? 'Anonymous', method: name, offset: member.key.start })));
 }
 
-export interface ComponentMistake { code: 'COSSACK_ENV_IN_BROWSER_CODE' | 'COSSACK_BROWSER_GLOBAL_ON_SERVER' | 'COSSACK_FIELD_NOT_STATE' | 'COSSACK_INIT_LOADS_DATA'; message: string; offset: number }
+export interface ComponentMistake {
+  code: 'COSSACK_ENV_IN_BROWSER_CODE' | 'COSSACK_BROWSER_GLOBAL_ON_SERVER' | 'COSSACK_FIELD_NOT_STATE' | 'COSSACK_STATE_MUTATED_IN_PLACE' | 'COSSACK_INIT_LOADS_DATA'
+    | 'COSSACK_OPTIMISTIC_ACTION_UNKNOWN' | 'COSSACK_TASK_FIELD_UNKNOWN';
+  /** Default: warning. */
+  severity?: 'error';
+  message: string;
+  offset: number;
+}
 
 const BROWSER_GLOBALS: ReadonlySet<string> = new Set(['window', 'document', 'localStorage', 'sessionStorage']);
 const FUNCTION_NODES: ReadonlySet<string> = new Set(['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression', 'ClassExpression', 'ClassDeclaration']);
@@ -2326,6 +2345,122 @@ function dataOfInit(cls: any, code: string, methods: readonly AstMethod[]): { fi
 
 const fieldOfThis = (node: any): string | null => node?.type === 'MemberExpression' && !node.computed && node.object?.type === 'ThisExpression' && node.property?.type === 'Identifier' ? node.property.name : null;
 
+const decoratorArgument = (decorator: any): any => unwrapExpression(unwrapExpression(decorator.expression)?.arguments?.[0]);
+const optionValue = (options: any, name: string): any => options?.type !== 'ObjectExpression' ? undefined
+  : unwrapExpression(options.properties.find((property: any) => property.type === 'Property' && memberKeyName(property.key) === name)?.value);
+const textOf = (node: any): string | undefined => node?.type === 'Literal' && typeof node.value === 'string' ? node.value : undefined;
+
+const CORE_METHOD_DECORATORS: ReadonlySet<string> = new Set(['Client', 'Shared', 'Optimistic', 'Task', 'ServerTask', 'ClientTask', 'VisibleTask', 'On', 'OnEvent', 'OnDocument', 'OnWindow', 'Debounce', 'Throttle']);
+
+/** Names in `@Optimistic()` and `track` that match nothing. A class with a base class of the project can inherit the name, so only the runtime checks it. */
+function unknownNames(cls: any, program: any, className: string, methods: AstMethod[]): ComponentMistake[] {
+  if (cls.superClass && !['Cossack', 'CossackService'].includes(cls.superClass.name)) return [];
+  const mistakes: ComponentMistake[] = [];
+  const actions = methods.filter(method => method.hasServerDecorator).map(({ name }) => name);
+  // A decorator of the project can contain @Server().
+  const possible = new Set(methods.filter(({ member }) => (member.decorators ?? []).some((decorator: any) => !CORE_METHOD_DECORATORS.has(canonicalDecorator(program, decorator) ?? ''))).map(({ name }) => name));
+  const fields = (cls.body?.body ?? []).filter((member: any) => ['PropertyDefinition', 'AccessorProperty'].includes(member.type) && member.decorators?.length).map((member: any) => memberKeyName(member.key));
+  const listed = (names: string[], text: string) => names.length ? ` ${text}: ${names.join(', ')}.` : '';
+  for (const { name, member } of methods) for (const decorator of member.decorators ?? []) {
+    const kind = canonicalDecorator(program, decorator);
+    if (kind === 'Optimistic') {
+      const argument = decoratorArgument(decorator), action = textOf(argument);
+      if (action !== undefined && !possible.has(action)) mistakes.push({ code: 'COSSACK_OPTIMISTIC_ACTION_UNKNOWN', severity: 'error', offset: argument.start,
+        message: `@Optimistic('${action}') on ${className}.${name}() names no @Server() method, so it never runs.${listed(actions, 'Write one of these names')}` });
+    }
+    if (!['Task', 'ServerTask', 'ClientTask', 'VisibleTask'].includes(kind ?? '')) continue;
+    const track = optionValue(decoratorArgument(decorator), 'track');
+    for (const item of track?.type === 'ArrayExpression' ? track.elements : []) {
+      const path = textOf(item);
+      if (path !== undefined && !fields.includes(path)) mistakes.push({ code: 'COSSACK_TASK_FIELD_UNKNOWN', severity: 'error', offset: item.start,
+        message: `The task ${className}.${name}() tracks '${path}', which is not a state field, so no change of it starts the task.${listed(fields, 'Write one of these fields, or add @State() to the field')}` });
+    }
+  }
+  return mistakes;
+}
+
+const LIST_CHANGES: ReadonlySet<string> = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin']);
+const COLLECTION_CHANGES: ReadonlySet<string> = new Set(['add', 'set', 'delete', 'clear']);
+
+/** What a state field holds, when its declaration says it. */
+function plainValueKind(field: any): 'list' | 'object' | 'Map' | 'Set' | undefined {
+  const value = unwrapExpression(field.value);
+  if (value?.type === 'ArrayExpression') return 'list';
+  if (value?.type === 'ObjectExpression') return 'object';
+  const type = field.typeAnnotation?.typeAnnotation;
+  if (type?.type === 'TSArrayType') return 'list';
+  if (type?.type === 'TSTypeLiteral') return 'object';
+  const name = value?.type === 'NewExpression' ? value.callee?.name : type?.type === 'TSTypeReference' ? type.typeName?.name : undefined;
+  return name === 'Array' ? 'list' : name === 'Record' ? 'object' : name === 'Map' || name === 'Set' ? name : undefined;
+}
+
+/** Changes inside a `@State()` or `@ClientState()` value, which do not render. */
+function changesInPlace(cls: any, code: string, program: any, className: string, methods: AstMethod[], preserved: ReadonlySet<string>): ComponentMistake[] {
+  const kinds = new Map<string, 'list' | 'object' | 'Map' | 'Set'>();
+  for (const member of cls.body?.body ?? []) {
+    if (member.type !== 'PropertyDefinition' || !(member.decorators ?? []).some((decorator: any) => ['State', 'ClientState'].includes(canonicalDecorator(program, decorator) ?? ''))) continue;
+    const name = memberKeyName(member.key), kind = plainValueKind(member);
+    if (name && kind) kinds.set(name, kind);
+  }
+  if (!kinds.size) return [];
+
+  const inside = (node: any): string | null => {
+    let current = unwrapExpression(node), depth = 0;
+    for (; current?.type === 'MemberExpression'; current = unwrapExpression(current.object)) {
+      const field = fieldOfThis(current);
+      if (field) return depth ? field : null;
+      depth++;
+    }
+    return null;
+  };
+  const assigned = (root: any, seen = new Set<string>()): Set<string> => {
+    const names = new Set<string>();
+    visitNodes(root, node => {
+      const field = node.type === 'AssignmentExpression' ? fieldOfThis(node.left) : null;
+      if (field && fieldOfThis(unwrapExpression(node.right)) !== field) names.add(field);
+      const called = node.type === 'CallExpression' ? fieldOfThis(node.callee) : null;
+      if (!called || seen.has(called)) return;
+      seen.add(called);
+      const helper = methods.find(method => method.name === called);
+      if (helper && !helper.hasServerDecorator) for (const name of assigned(helper.member.value, seen)) names.add(name);
+    });
+    return names;
+  };
+
+  const live = (cls.decorators ?? []).some((decorator: any) => ['Page', 'Component'].includes(decoratorCallee(decorator)?.name) && textOf(optionValue(decoratorArgument(decorator), 'transport')) === 'websocket');
+  const beforeRender = new Set(['Optimistic', 'Task', 'ServerTask', 'ClientTask']);
+  const places: { name: string; root: any; server?: boolean }[] = [];
+  for (const { name, member, decorators, hasServerDecorator } of methods) {
+    if (name === 'render') visitNodes(member.value, (node, parent) => {
+      if (!parent || !FUNCTION_NODES.has(node.type) || parent.type === 'CallExpression' || /\bhtml\s*`/.test(code.slice(node.start, node.end))) return;
+      places.push({ name, root: node });
+      return false;
+    });
+    else if (hasServerDecorator) { if (live && name !== 'init') places.push({ name, root: member.value, server: true }); }
+    else if (preserved.has(name) && (decorators.length || name === 'onMount') && !(member.decorators ?? []).some((decorator: any) => beforeRender.has(canonicalDecorator(program, decorator) ?? ''))) places.push({ name, root: member.value });
+  }
+
+  const mistakes: ComponentMistake[] = [];
+  for (const { name, root, server } of places) {
+    if (/\brequestUpdate\b|\bsetProperty\b|\bObject\s*\.\s*assign\s*\(\s*this\b/.test(code.slice(root.start, root.end))) continue;
+    const replaced = assigned(root), reported = new Set<string>();
+    visitNodes(root, node => {
+      const callee = node.type === 'CallExpression' ? unwrapExpression(node.callee) : undefined;
+      const method = callee?.type === 'MemberExpression' ? memberPropertyName(callee) ?? '' : '';
+      const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' || node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : undefined;
+      const field = target ? inside(target) : callee ? inside(callee) : null;
+      const kind = field ? kinds.get(field) : undefined;
+      if (!field || !kind || replaced.has(field) || reported.has(field)) return;
+      if (callee && !(kind === 'Map' || kind === 'Set' ? COLLECTION_CHANGES : LIST_CHANGES).has(method)) return;
+      reported.add(field);
+      const fix = { list: `[...this.${field}, item]`, object: `{ ...this.${field}, name: value }`, Map: `new Map(this.${field}).set(key, value)`, Set: `new Set(this.${field}).add(item)` }[kind];
+      mistakes.push({ code: 'COSSACK_STATE_MUTATED_IN_PLACE', offset: node.start,
+        message: `${className}.${name}() changes ${field} in place, so ${server ? 'the other browsers do not get the change' : 'the page does not render the change'}. Assign a new value, for example this.${field} = ${fix}.` });
+    });
+  }
+  return mistakes;
+}
+
 /** Mistakes that compile, and then fail or do nothing at run time. */
 export function findComponentMistakes(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): ComponentMistake[] {
   const { program, imported } = new ParsedModule(code).discover(discovery);
@@ -2340,6 +2475,7 @@ export function findComponentMistakes(code: string, id: string, discovery: Class
   for (const cls of frameworkClasses(program, imported)) {
     const className = classNameOf(program, cls) ?? 'Anonymous';
     const { methods, preserved } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
+    mistakes.push(...unknownNames(cls, program, className, methods), ...changesInPlace(cls, code, program, className, methods, preserved));
     const inBrowser = methods.filter(method => preserved.has(method.name) && !method.hasServerDecorator);
     for (const { name, member } of inBrowser) visitNodes(member.value, node => {
       const env = node.type === 'MemberExpression' && node.object?.type === 'MemberExpression' && node.object.object?.name === 'process' && memberPropertyName(node.object) === 'env' ? memberPropertyName(node) : null;
@@ -2441,7 +2577,7 @@ function refuseRemovedImports(code: string, id: string): void {
   const found = findRemovedImports(code);
   if (!found.length) return;
   const places = found.map(({ message, offset }) => `  ${id.split(/[?#]/)[0]}:${code.slice(0, offset).split('\n').length} ${message}`);
-  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: an import does not exist any more.\n${places.join('\n')}`);
+  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: the code uses a name that does not exist any more.\n${places.join('\n')}`);
 }
 
 function typeAnnotationText(code: string, returnType: any): string | undefined {
