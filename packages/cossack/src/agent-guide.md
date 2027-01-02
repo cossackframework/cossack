@@ -18,7 +18,7 @@ wrong templates, code that must not reach the browser, and problems with routes 
 - A `@Server()` method runs on the server, and every visitor can call it. Check who calls and what
   they send. `@Client()` keeps a method in the browser. An event handler needs one of the two.
 - `@State()` goes to the browser. Keep secrets out of it, and do not trust a value that comes back.
-- Write child components as tags: `<${Card} padding="sm">...</${Card}>`.
+- Render a child component with `${component(Card, { padding: 'sm' }, children)}`. A tag such as `<${Card}>` is an error.
 - Use the `--json` form of a command when you read its output with a program.
 
 `.mcp.json` starts the MCP server `cossack`, which offers the same checks and docs as tools.

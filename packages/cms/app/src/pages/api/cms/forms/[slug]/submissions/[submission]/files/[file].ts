@@ -1,7 +1,7 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError } from '#app/cms/content-api';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     try {
         const form = await cms.forms.get(c.req.param('slug') ?? '');
@@ -16,4 +16,4 @@ export const GET = async (c: Context) => {
             'content-security-policy': "default-src 'none'; sandbox",
         } });
     } catch (error) { return apiError(c, error); }
-};
+} });

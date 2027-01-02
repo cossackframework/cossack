@@ -135,7 +135,7 @@ export async function* answer(c: Context, messages: ChatMessage[]): AsyncGenerat
     'src/pages/api/mcp.ts': `import { bearerToken, defineMcp } from '@cossackframework/framework/mcp';
 import { tools } from '../../ai/tools';
 
-export default defineMcp({
+export const POST = defineMcp({
   name: '${projectName}',
   authorize: bearerToken(() => config('ai.mcpToken')),
   tools,

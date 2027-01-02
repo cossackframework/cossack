@@ -26,16 +26,17 @@ it('generated production Node entry drains accepted requests and bounds uncooper
   const entry=await fs.readFile(path.join(root,'src/index.ts'),'utf8');expect(entry).toContain('await nodeApplication({');
   await fs.mkdir(path.join(root,'src/pages/api'),{recursive:true});
   await fs.writeFile(path.join(root,'src/pages/api/drain.ts'),`
+import { defineApi } from '@cossackframework/framework/api';
 import {writeFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 const marker=process.env.DRAIN_MARKER!;
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>writeFileSync(join(marker,'signal'),'accepted'));
-export const GET=async(c:any)=>{
+export const GET=defineApi({timeoutMs:Infinity,handler:async({c}:any)=>{
  writeFileSync(join(marker,'entered'),'accepted');
  if(c.req.query('mode')==='stuck')await new Promise(()=>{});
  else while(!existsSync(join(marker,'release')))await new Promise(resolve=>setTimeout(resolve,10));
  return c.text('accepted-request-completed');
-};`);
+}});`);
   const require=createRequire(path.join(root,'package.json'));
   const vite=path.join(path.dirname(require.resolve('vite/package.json')),'bin/vite.js');
   await fs.writeFile(path.join(root,'shutdown-types.ts'),`import {createServer} from 'node:http';

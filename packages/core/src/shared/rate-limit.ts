@@ -1,4 +1,5 @@
 import './metadata';
+import { isEndpoint, markEndpoint } from './endpoint';
 import { storageCapabilities, storageRequirements, readStorageCapabilities, assertStorageRequirements, type StorageCapabilities, type StorageRequirements } from './storage-capabilities';
 import { assertRateLimitKey as assertKey, rateLimitNamespace, rateLimitStorageKey, redisEndpoint, redisToken } from './rate-limit-policy';
 import type { Context } from 'hono';
@@ -592,12 +593,13 @@ function rateLimitRoute(c: Context): string {
 }
 
 function wrapHandler(options: RateLimitOptions, handler: HonoHandler): HonoHandler {
-    return async (c: Context) => {
+    const limited = async (c: Context) => {
         const blocked = await enforceRateLimit(c, `route:${c.req.method}:${rateLimitRoute(c)}`, options);
         if (blocked) return blocked;
         assertRateLimitNotAborted(c.req?.raw?.signal);
         return handler(c);
     };
+    return isEndpoint(handler) ? markEndpoint(limited) : limited;
 }
 
 export function inspectRateLimitStore(env?: Record<string, unknown>): StorageCapabilities {

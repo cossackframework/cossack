@@ -18,16 +18,17 @@ export default class SearchPage extends Cossack {
 }
 ```
 
-The decorator works on `@Server()` methods of pages, components and scoped services, and on `get()`, `post()` and the other handlers of a class. For a functional route, wrap the handler:
+The decorator works on `@Server()` methods of pages, components and scoped services, and on `post()` and the other form handlers of a page. In an [API route](./api-routes.md), wrap the handler:
 
 ```typescript
 import { RateLimit } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 
-export const GET = RateLimit({ window: 10_000, max: 3 }, (c) => c.json([{ id: 1, name: 'Alice' }]));
-export const POST = RateLimit((c) => c.json({ ok: true })); // the defaults
+export const GET = RateLimit({ window: 10_000, max: 3 }, defineApi({ handler: ({ c }) => c.json([{ id: 1, name: 'Alice' }]) }));
+export const POST = RateLimit(defineApi({ handler: ({ c }) => c.json({ ok: true }) })); // the defaults
 ```
 
-A functional route has one budget per method and route pattern, so `/api/items/1` and `/api/items/2` count together. A server method has one budget per page and method.
+An API route has one budget per method and route pattern, so `/api/items/1` and `/api/items/2` count together. A server method has one budget per page and method.
 
 [`@Debounce` and `@Throttle`](/docs/tasks.md#rate-limiting-method-calls-debounce-and-throttle) run in the browser and do not protect the server.
 

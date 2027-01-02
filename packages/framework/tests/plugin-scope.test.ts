@@ -89,13 +89,12 @@ describe('route matcher', () => {
 });
 
 describe('handlers that answer GET', () => {
-  it('counts default and GET exports, not POST-only modules', async () => {
+  it('counts GET exports, not POST-only modules', async () => {
     const { parseSync } = await import('vite');
     const { httpHandlerAnswersGet } = await import('../src/page-inspection');
     const answers = (code: string) => httpHandlerAnswersGet(parseSync('page.ts', code).program);
-    expect(answers('export function GET() { return new Response(); }')).toBe(true);
-    expect(answers('export default function (c) { return c.text(\'x\'); }')).toBe(true);
-    expect(answers('export function POST() { return new Response(); }')).toBe(false);
+    expect(answers('export const GET = defineApi({ handler });')).toBe(true);
+    expect(answers('export const POST = defineApi({ handler });')).toBe(false);
   });
 });
 

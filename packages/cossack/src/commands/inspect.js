@@ -139,7 +139,7 @@ async function checkEverything(ctx) {
   try {
     const root = await findProjectRoot(ctx.cwd);
     const { checkProject, formatDiagnostic } = await import('../check-service.js');
-    const result = await checkProject(root, { mode: ctx.flags.mode, hints: ctx.flags.verbose === true });
+    const result = await checkProject(root, { mode: ctx.flags.mode, info: ctx.flags.verbose === true });
     if (ctx.flags.json === true) writeResult('check', result);
     else {
       for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic));
@@ -161,18 +161,14 @@ async function checkTemplates(ctx) {
     const { checkProjectTemplates, formatTemplateDiagnostic } = await import('../template-check.js');
     const { files, diagnostics } = checkProjectTemplates(root);
     const count = (severity) => diagnostics.filter(item => item.severity === severity).length;
-    const counts = { errors: count('error'), warnings: count('warning'), hints: count('hint') };
+    const counts = { errors: count('error'), warnings: count('warning') };
     const ok = counts.errors === 0;
     if (ctx.flags.json === true) {
-      const listed = diagnostics.filter(item => item.severity !== 'hint' || ctx.flags.verbose === true);
-      writeResult('check', { ok, data: { scope: 'templates', files, ...counts }, diagnostics: listed.map(({ code, severity, message, file, line, column, source }) =>
-        ({ code, severity: severity === 'hint' ? 'info' : severity, message, file, line, column, source })) });
+      writeResult('check', { ok, data: { scope: 'templates', files, ...counts }, diagnostics: diagnostics.map(({ code, severity, message, file, line, column, source }) =>
+        ({ code, severity, message, file, line, column, source })) });
     } else {
-      for (const diagnostic of diagnostics) {
-        if (diagnostic.severity !== 'hint' || ctx.flags.verbose === true) console.error(formatTemplateDiagnostic(diagnostic));
-      }
-      const hints = counts.hints && ctx.flags.verbose !== true ? ` ${counts.hints} hint(s); use --verbose to list them.` : '';
-      console.log(`Templates in ${files} file(s): ${counts.errors} error(s), ${counts.warnings} warning(s).${hints}`);
+      for (const diagnostic of diagnostics) console.error(formatTemplateDiagnostic(diagnostic));
+      console.log(`Templates in ${files} file(s): ${counts.errors} error(s), ${counts.warnings} warning(s).`);
     }
     return ok ? 0 : 1;
   } catch (error) {
@@ -206,7 +202,7 @@ the project. The result is one list with a code, a place and a message. An
 error gives exit code 1. A warning does not.
 
   types          The TypeScript compiler.
-  templates      html and svg templates: markup, bindings, attributes, event names, component props.
+  templates      html and svg templates: markup, bindings, attributes, event names.
   browser-code   Code that the browser build refuses, event handlers without @Client() or @Server(),
                  and server methods that take arguments without a schema.
   routes         Page options, default exports, transports and reserved paths.
@@ -218,7 +214,8 @@ error gives exit code 1. A warning does not.
 
 With the scope routes, templates, providers, schedules, workflows or cloudflare,
 only that check runs, and it writes no files. --mode <name> selects the values of
-cloudflare.config.ts. --verbose also lists template hints.
+cloudflare.config.ts. --verbose also lists notes about settings that
+are not in use.
 
 The checks read local files. They do not build the project, and do not check
 that a resource, a permission or a secret exists in your account.

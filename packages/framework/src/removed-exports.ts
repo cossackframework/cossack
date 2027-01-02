@@ -9,6 +9,9 @@ const REMOVED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ClientStore: `@ClientStore() is now @ClientState(). ${EXAMPLE}`,
     StoreOptions: 'StoreOptions is now StateOptions.',
   },
+  '@cossackframework/framework/api-handler': {
+    createApiHandler: 'Export one handler for each method from a file in src/pages: export const GET = defineApi({ handler: ({ c }) => c.json({ ok: true }) }), with defineApi from @cossackframework/framework/api.',
+  },
 };
 const MENTION = new RegExp(`\\b(?:${Object.values(REMOVED).flatMap(names => Object.keys(names)).join('|')})\\b`);
 

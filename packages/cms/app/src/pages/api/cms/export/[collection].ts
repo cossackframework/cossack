@@ -1,8 +1,8 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError } from '#app/cms/content-api';
 import { exportEntries, routeResource } from '#app/cms/content';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     const principal = c.get('principal');
     try {
@@ -29,4 +29,4 @@ export const GET = async (c: Context) => {
             'content-disposition': `attachment; filename="${resource.name}-${date}.json"`,
         } });
     } catch (error) { return apiError(c, error); }
-};
+} });

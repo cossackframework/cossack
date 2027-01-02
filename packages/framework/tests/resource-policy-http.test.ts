@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Cossack, Page, State } from '@cossackframework/core';
+import { defineApi } from '../src/api';
 import { html } from '@cossackframework/renderer';
 import { createResourcePolicy } from '../../auth/src/index';
 
@@ -21,11 +22,6 @@ const kit=createResourcePolicy<Post,Actor>()({
 });
 const lookup=(id:string|undefined)=>id==='1'?post:undefined;
 @Page({transport:'http'})
-class PostApi extends Cossack {
-    async get(){const resource=await kit.authorize(this.c,'read',lookup(this.c.req.param('id')));return this.c.json({title:resource.title});}
-    async post(){await kit.authorize(this.c,'edit',lookup(this.c.req.param('id')));writes();return this.c.json({saved:true});}
-}
-@Page({transport:'http'})
 class PostPage extends Cossack {
     @State() title='';
     @State() permissions={read:false,edit:false};
@@ -35,7 +31,10 @@ class PostPage extends Cossack {
     }
     render(){return html`<h1>${this.title}</h1>${this.permissions.edit?html`<button>Edit owned post</button>`:''}`;}
 }
-registry.pages['/src/pages/api/posts/[id]/index.ts']={default:PostApi};
+registry.pages['/src/pages/api/posts/[id]/index.ts']={
+    GET:defineApi({handler:async({c})=>{const resource=await kit.authorize(c,'read',lookup(c.req.param('id')));return c.json({title:resource.title});}}),
+    POST:defineApi({handler:async({c})=>{await kit.authorize(c,'edit',lookup(c.req.param('id')));writes();return c.json({saved:true});}}),
+};
 registry.pages['/src/pages/posts/[id]/index.ts']={default:PostPage};
 const {createApp}=await import('../src/router');
 beforeEach(()=>writes.mockClear());

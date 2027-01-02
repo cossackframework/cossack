@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead } from '#app/cms/content-api';
 import { entryRevision } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => entryRevision(c, c.req.param('collection') ?? '', c.req.param('entry') ?? '', Number(c.req.param('revision'))));
+export const GET = cmsRead(({ c, params }) => entryRevision(c, params.collection, params.entry, Number(params.revision)));

@@ -3,7 +3,7 @@ import { __readRpcTargetSteps, __restoreWire, RPC_UPLOAD_STREAM_CONTENT_TYPE } f
 import { TRANSPORT_ROUTES } from '../transport-routes.js';
 import type { Context } from 'hono';
 import { parseBody } from 'hono/utils/body';
-import { declaredLengthExceeds, readBoundedBody } from '../request-body.js';
+import { declaredLengthExceeds, RAW_BODY_MAX_BYTES, readBoundedBody } from '../request-body.js';
 import { readUploadCall, RequestUpload, setRequestUpload } from './upload-stream.js';
 
 const BODY_KEY = 'cossack:rpc-request';
@@ -15,7 +15,6 @@ export const isRpcBodyRead = (c: Context): boolean => c.get(BODY_READ_KEY) === t
 const invalid = (path: string): never => { throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `Invalid RPC request at ${path}.`); };
 
 export const RPC_JSON_REQUEST_MAX_BYTES = 1024 * 1024;
-export const RPC_UPLOAD_REQUEST_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface RpcBodyLimits {
     jsonBytes?: number;
@@ -95,7 +94,7 @@ export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Pr
     if (c.req.path === TRANSPORT_ROUTES.upload && contentType === RPC_UPLOAD_STREAM_CONTENT_TYPE) {
         body = await readStreamedUpload(c, limits.jsonBytes ?? RPC_JSON_REQUEST_MAX_BYTES);
     } else if (c.req.path === TRANSPORT_ROUTES.upload || c.req.header('Content-Type')?.startsWith('multipart/form-data')) {
-        const bytes = await readBody(c, limits.uploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES, 'rpc.maxUploadBytes');
+        const bytes = await readBody(c, limits.uploadBytes ?? RAW_BODY_MAX_BYTES, 'rpc.maxUploadBytes');
         const headers = new Headers(c.req.raw.headers);
         headers.delete('Content-Length');
         const fields = await parseBody(new Request(c.req.url, { method: 'POST', headers, body: bytes }), { all: true });

@@ -1,4 +1,5 @@
-import type { Context, MiddlewareHandler } from 'hono';
+import type { Context } from 'hono';
+import { endpoint, type EndpointHandler } from '../endpoint';
 import type {
     CreateOAuthConfig,
     OAuthErrorCallback,
@@ -58,12 +59,12 @@ export function createOAuthHandlers(
     providerId: string,
     deps: HandlerDeps,
 ): {
-    redirect: () => MiddlewareHandler;
+    redirect: () => EndpointHandler;
     callback: (opts: {
         onUser: OAuthUserCallback;
         onError?: OAuthErrorCallback;
         successRedirect?: string;
-    }) => MiddlewareHandler;
+    }) => EndpointHandler;
 } {
     const definition = deps.definitions[providerId];
     const config = deps.config.providers[providerId];
@@ -77,8 +78,8 @@ export function createOAuthHandlers(
         throw new OAuthError('COSSACK_OAUTH_CREDENTIALS_MISSING');
     }
 
-    const redirect = (): MiddlewareHandler => {
-        return async (c: Context, next): Promise<Response | void> => {
+    const redirect = (): EndpointHandler => {
+        return endpoint(async c => {
             try {
                 const usePkce = !deps.config.stateless;
                 const secret = await resolveSecret(deps.config, c);
@@ -106,7 +107,7 @@ export function createOAuthHandlers(
             } catch (err) {
                 return defaultErrorHandler(safeOAuthError(err, 'COSSACK_OAUTH_REDIRECT_FAILED'), c);
             }
-        };
+        });
     };
 
     const callback =
@@ -114,8 +115,8 @@ export function createOAuthHandlers(
             onUser: OAuthUserCallback;
             onError?: OAuthErrorCallback;
             successRedirect?: string;
-        }): MiddlewareHandler =>
-        async (c: Context, next): Promise<Response | void> => {
+        }): EndpointHandler =>
+        endpoint(async c => {
             const onError = opts.onError ?? defaultErrorHandler;
             const finish = (response: Response) => deps.config.stateless ? response : withClearedStateCookie(response, c, deps.cookieOptions);
             let stateCookieConsumed = false;
@@ -189,7 +190,7 @@ export function createOAuthHandlers(
                     return defaultErrorHandler(new OAuthError('COSSACK_OAUTH_ERROR_HANDLER_FAILED'), c);
                 }
             }
-        };
+        });
 
     return { redirect, callback };
 }

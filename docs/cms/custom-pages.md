@@ -123,10 +123,10 @@ For your own account pages, import `logout(c)`, `listUserSessions(c)`, `revokeSe
 
 ```ts
 // src/pages/api/custom/titles.ts
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 
-export async function GET(c: Context) {
+export const GET = defineApi({ handler: async ({ c }) => {
   const posts = await c.get('cms').resource('cms/posts').list({ where: { status: 'published' }, limit: 10 }, { principal: c.get('principal') });
   return c.json({ titles: posts.records.map(record => record.title) });
-}
+} });
 ```

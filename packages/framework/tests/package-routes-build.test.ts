@@ -50,6 +50,7 @@ async function application(mode: 'linked' | 'packed', files: Record<string, stri
 const plugins = () => [cossackSecurityPlugin({ devWarning: false }), cossackPages({ templateDiagnostics: false }), cossackLang(), cossackMiddlewares(), cossackConfig()];
 const alias = (root: string) => ({
   '@cossackframework/framework/client/app': fileURLToPath(new URL('../dist/esm/client/app.js', import.meta.url)),
+  '@cossackframework/framework/api': fileURLToPath(new URL('../dist/esm/api.js', import.meta.url)),
   '@': join(root, 'src'),
 });
 

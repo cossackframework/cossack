@@ -1,11 +1,8 @@
-import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 import { feedResponse } from '#app/cms/feeds';
 import { trackCrawler } from '#app/cms/traffic';
 
-@Page({ transport: 'http' })
-export default class Feed extends Cossack {
-    async get() {
-        trackCrawler(this.c, 'feed');
-        return feedResponse(this.c.get('cms'), this.c.req.raw, []);
-    }
-}
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
+    trackCrawler(c, 'feed');
+    return feedResponse(c.get('cms'), c.req.raw, []);
+} });

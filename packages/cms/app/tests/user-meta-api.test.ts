@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Hono } from 'hono';
 import { userPrincipal } from '@cossackframework/cms';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
@@ -9,22 +10,25 @@ vi.mock('../src/cms/content', () => ({ groupsView: async () => ({ fields: [] }),
 
 const { POST } = await import('../src/pages/api/cms/users/[id]/meta');
 
-function tokenRequest(permissions: string[]) {
-    const vars: Record<string, unknown> = {
-        principal: userPrincipal('manager', ['editor'], permissions),
-        cms: { users: { update: async () => undefined, get: async () => ({ meta: {} }) } },
-    };
-    return { get: (key: string) => vars[key], req: { param: () => 'author' }, json: (body: unknown, status = 200) => Response.json(body, { status }) } as never;
+function post(permissions: string[]) {
+    const server = new Hono();
+    server.use('*', async (c, next) => {
+        c.set('principal' as never, userPrincipal('manager', ['editor'], permissions) as never);
+        c.set('cms' as never, { users: { update: async () => undefined, get: async () => ({ meta: {} }) } } as never);
+        await next();
+    });
+    server.post('/users/:id/meta', POST);
+    return server.request('/users/author/meta', { method: 'POST' });
 }
 
 describe('user meta API', () => {
     it('accepts an application password of someone who may change the account', async () => {
-        const response = await POST(tokenRequest(['cms:users', 'cms/*']));
+        const response = await post(['cms:users', 'cms/*']);
         expect(response.status).toBe(200);
     });
 
     it('still refuses a token whose holder is weaker than the account', async () => {
-        const response = await POST(tokenRequest(['cms:users']));
+        const response = await post(['cms:users']);
         expect(response.status).toBe(404);
     });
 });

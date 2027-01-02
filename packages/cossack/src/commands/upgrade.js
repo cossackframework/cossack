@@ -16,6 +16,7 @@ import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
 import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
+import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
 import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
 import {
@@ -110,6 +111,11 @@ async function upgradeCommandInner(args, ctx) {
   const installedRelease = declaredRelease(projectPkg);
   const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) <= 0
     ? await planSourceMigration(root, wrangler?.writes) : { writes: new Map(), notes: [] };
+  if (installedRelease && compareVersions(installedRelease, LAST_RELEASE_WITH_COMPONENT_TAGS) <= 0) {
+    const tags = await planComponentTags(root, new Map([...wrangler?.writes ?? [], ...sources.writes]));
+    for (const [file, text] of tags.writes) sources.writes.set(file, text);
+    sources.notes.push(...tags.notes);
+  }
   const edited = [...new Set([...wrangler?.writes.keys() ?? [], ...sources.writes.keys()])];
   const target = await loadUpgradeScaffold(version);
   let original;

@@ -35,7 +35,7 @@ A method is kept in the browser if one of these is true:
 - It has a client decorator: `@Client()`, `@Optimistic()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()` or `@PreventNavigation()`.
 - A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Shared()` or a kept method reads it.
 
-`init()` and `get()` are always removed, because they load data on the server. A method with `@Server()` is always removed too, also if it has a built-in name or a client decorator.
+`init()` is always removed, because it runs only on the server. A method with `@Server()` is always removed too, also if it has a built-in name or a client decorator.
 
 ### Transitive preservation (helpers called from client-safe methods)
 

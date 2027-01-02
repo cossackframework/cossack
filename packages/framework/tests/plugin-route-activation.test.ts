@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineApi } from '../src/api';
 import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
@@ -30,7 +31,7 @@ registry.pages['/src/pages/index.ts'] = { default: Home };
 registry.pages['/src/pages/404/index.ts'] = { default: AppNotFound };
 registry.pages[supportPage] = { default: SupportHome };
 registry.pages['/src/pages/support/404/index.ts'] = { default: SupportNotFound };
-registry.pages['/src/pages/webhooks/support/index.ts'] = { POST: (c: any) => { handled(); return c.json({ ok: true }); } };
+registry.pages['/src/pages/webhooks/support/index.ts'] = { POST: defineApi({ handler: ({ c }) => { handled(); return c.json({ ok: true }); } }) };
 registry.layouts[supportLayout] = { default: SupportLayout };
 for (const key of [supportPage, supportLayout, '/src/pages/support/404/index.ts', '/src/pages/webhooks/support/index.ts']) registry.owners[key] = 'support-desk';
 const { createApp } = await import('../src/router');

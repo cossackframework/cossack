@@ -20,7 +20,6 @@
     "src/schedules-inspection.ts",
     "src/security-check.ts",
     "src/markdown-processor.ts",
-    "src/api-handler.ts",
     "src/api.ts",
     "src/mcp.ts",
     "src/cache.ts",

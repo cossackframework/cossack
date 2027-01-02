@@ -2,7 +2,8 @@
 
 A TypeScript language service plugin for Cossack `html` and `svg` templates. It
 shows the diagnostics of `cossack check templates` in the editor, and completes
-tags, attributes, `@events`, `.properties`, `?booleans` and component props.
+tags, attributes, `@events`, `.properties` and `?booleans`. TypeScript itself checks
+and completes the props of `component()`.
 
 Generated applications include it. To add it to another project:
 

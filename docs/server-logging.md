@@ -6,7 +6,7 @@ When a request fails with an unexpected error, the framework logs one line. The 
 | --- | --- |
 | `cossack.ssr.failure` | A page that fails while it loads or renders |
 | `cossack.rpc.failure` | A server method |
-| `cossack.api.failure` | A `defineApi` handler or class API method |
+| `cossack.api.failure` | A `defineApi` handler, or a method such as `post()` of a page |
 | `cossack.request.failure` | Middleware or configuration |
 | `cossack.runtime.failure` | Work outside a request's answer, such as tasks and cleanup |
 

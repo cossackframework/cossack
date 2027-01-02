@@ -13,7 +13,7 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 
 const pagePath = '/src/pages/private/index.ts';
 const layoutPath = '/src/pages/layout.ts';
-class PrivatePage extends Cossack { constructor() { super(); constructed(); } }
+class PrivatePage extends Cossack { constructor() { super(); constructed(); } render() { return null; } }
 class RootLayout {}
 Reflect.defineMetadata('page:options', { transport: 'websocket', middlewares: [async (c: any, next: any) => {
   if (c.req.header('x-test-role') !== 'admin') return c.text('page guard', 403);
@@ -70,12 +70,9 @@ describe('router transport guard wiring', () => {
 
 it('rejects a call of an internal component method', async () => {
   const bootstrap = vi.fn(async () => {});
-  class InternalPage {
-    activeComponents = new Map();
-    bootstrap = bootstrap;
-    __renderRpcTarget() {}
-    getPublicState() { return {}; }
-    async destroyAsync() {}
+  class InternalPage extends Cossack {
+    override bootstrap = bootstrap;
+    render() { return null; }
   }
   registry.pages[pagePath] = { default: InternalPage };
   try {

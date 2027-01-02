@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '../src/api';
 import { html } from '@cossackframework/renderer';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));
@@ -27,15 +28,10 @@ class ErrorBoundary extends Cossack {
     render() { return html`<h1>Boundary page</h1>`; }
 }
 
-@Page({ transport: 'http' })
-class ThingApi extends Cossack {
-    async get() { throw denial('COSSACK_AUTH_FORBIDDEN'); }
-}
-
 registry.pages['/src/pages/secret/index.ts'] = { default: SecretPage };
 registry.pages['/src/pages/guarded/index.ts'] = { default: GuardedPage };
 registry.pages['/src/pages/error/index.ts'] = { default: ErrorBoundary };
-registry.pages['/src/pages/api/thing.ts'] = { default: ThingApi };
+registry.pages['/src/pages/api/thing.ts'] = { GET: defineApi({ handler: () => { throw denial('COSSACK_AUTH_FORBIDDEN'); } }) };
 const { createApp } = await import('../src/router');
 
 const browser = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };

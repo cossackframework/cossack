@@ -36,7 +36,7 @@ export async function writeApiContractAcceptance(root) {
   await write('src/pages/(contracts)/api/native.ts', `
     import * as api from '@cossackframework/framework/api';
     const native=api.defineApi({handler:({c})=>{c.header('Set-Cookie','native=ok; HttpOnly');return c.redirect('/signed-in',303);}});
-    export {native as default};
+    export {native as GET};
   `);
   await write('src/pages/api/output-error.ts', `import {input} from '@cossackframework/core';import {defineApi} from '@cossackframework/framework/api';
     export const POST=defineApi({output:input.object({amount:input.number()}),handler:()=>({amount:'PRIVATE_API_OUTPUT_SENTINEL'} as any)});
@@ -48,7 +48,7 @@ export async function writeApiContractAcceptance(root) {
     type Request=ApiRequest<'/api/declared/[id]','POST'>;
     const incoming:Request={params:{id:'a'},query:{page:'2',tags:['one']},body:{amount:3}};
     const output:ApiResponse<'/api/declared/[id]','POST'>={id:'a',total:5,tags:['one'],runs:1,at:'2026-01-01'};
-    const native:ApiResponse<'/api/native','*'>=new Response();
+    const native:ApiResponse<'/api/native','GET'>=new Response();
     // @ts-expect-error missing body
     const missing:Request={params:{id:'a'},query:{page:'2',tags:[]}};
     // @ts-expect-error strict JSON number
@@ -57,8 +57,8 @@ export async function writeApiContractAcceptance(root) {
     const wrongOutput:ApiResponse<'/api/declared/[id]','POST'>={...output,at:new Date()};
     // @ts-expect-error method is not registered
     type WrongMethod=ApiRequest<'/api/declared/[id]','DELETE'>;
-    // @ts-expect-error default handler takes precedence
-    type WrongDefault=ApiResponse<'/api/native','POST'>;
+    // @ts-expect-error the file exports only GET
+    type WrongNative=ApiResponse<'/api/native','POST'>;
     // @ts-expect-error arbitrary route is not an API
     type WrongName=ApiResponse<'/missing','POST'>;
   `);

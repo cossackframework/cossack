@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server } from '@cossackframework/core';
+import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
+import { defineApi } from '../src/api';
 
 /** On Workers, an unread request body breaks the next request on the connection. */
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));
@@ -10,23 +11,12 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
 @Page({ transport: 'http' })
-class IgnoresBody extends Cossack {
-    async post() { return this.c.json({ ignored: true }); }
-}
-
-@Page({ transport: 'http' })
-class Denied extends Cossack {
-    @Server({ authorize: () => false })
-    async post() { return this.c.json({ never: true }); }
-}
-
-@Page({ transport: 'http' })
 class Home extends Cossack {
     render() { return html`<p>home</p>`; }
 }
 
-registry.pages['/src/pages/api/ignores/index.ts'] = { default: IgnoresBody };
-registry.pages['/src/pages/api/denied/index.ts'] = { default: Denied };
+registry.pages['/src/pages/api/ignores/index.ts'] = { POST: defineApi({ handler: ({ c }) => c.json({ ignored: true }) }) };
+registry.pages['/src/pages/api/denied/index.ts'] = { POST: defineApi({ authorize: () => false, handler: ({ c }) => c.json({ never: true }) }) };
 registry.pages['/src/pages/index.ts'] = { default: Home };
 const { createApp } = await import('../src/router');
 

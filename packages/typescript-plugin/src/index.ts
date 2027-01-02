@@ -20,13 +20,11 @@ function init(modules: { typescript: TypeScript }) {
     boolean: ts.ScriptElementKind.jsxAttribute,
     event: ts.ScriptElementKind.memberFunctionElement,
     property: ts.ScriptElementKind.memberVariableElement,
-    prop: ts.ScriptElementKind.memberVariableElement,
     value: ts.ScriptElementKind.string,
   };
   const categories: Record<TemplateDiagnosticSeverity, TS.DiagnosticCategory> = {
     error: ts.DiagnosticCategory.Error,
     warning: ts.DiagnosticCategory.Warning,
-    hint: ts.DiagnosticCategory.Suggestion,
   };
 
   function create(info: TS.server.PluginCreateInfo): TS.LanguageService {
@@ -38,13 +36,12 @@ function init(modules: { typescript: TypeScript }) {
       (proxy as unknown as Record<string, unknown>)[key] = typeof member === 'function' ? (...args: unknown[]) => (member as Function).apply(service, args) : member;
     }
 
-    const templateDiagnostics = (fileName: string, severities: readonly TemplateDiagnosticSeverity[]): TS.DiagnosticWithLocation[] => {
+    const templateDiagnostics = (fileName: string): TS.DiagnosticWithLocation[] => {
       try {
         const program = service.getProgram();
         const sourceFile = program?.getSourceFile(fileName);
         if (!program || !sourceFile) return [];
         return checkTemplates(ts, program, sourceFile)
-          .filter((diagnostic) => severities.includes(diagnostic.severity))
           .map((diagnostic) => ({
             file: sourceFile, start: diagnostic.start, length: diagnostic.length, source: 'cossack',
             messageText: `${diagnostic.message} (${diagnostic.code})`,
@@ -56,8 +53,7 @@ function init(modules: { typescript: TypeScript }) {
       }
     };
 
-    proxy.getSemanticDiagnostics = (fileName) => [...service.getSemanticDiagnostics(fileName), ...templateDiagnostics(fileName, ['error', 'warning'])];
-    proxy.getSuggestionDiagnostics = (fileName) => [...service.getSuggestionDiagnostics(fileName), ...templateDiagnostics(fileName, ['hint'])];
+    proxy.getSemanticDiagnostics = (fileName) => [...service.getSemanticDiagnostics(fileName), ...templateDiagnostics(fileName)];
     proxy.getCompletionsAtPosition = (fileName, position, options, formatting) => {
       try {
         const program = service.getProgram();

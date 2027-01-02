@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { ClientVisibleError } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 import type { Principal } from '@cossackframework/cms';
 import { isCmsError, richTextHtml, systemPrincipal, type Block, type CollectionDefinition, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
 import { flattenBlocks, isSameOriginPost, richTextBlocks } from '@cossackframework/cms/internal';
@@ -102,20 +103,35 @@ export async function writeBody(c: Context): Promise<Record<string, unknown> | R
     return c.json({ error: 'Send the fields as a JSON object.', code: 'CMS_VALIDATION' }, 400);
 }
 
-export async function answer(c: Context, work: (body: Record<string, unknown>) => Promise<unknown>, options: { write?: boolean; status?: 200 | 201 } = {}): Promise<Response> {
-    let body: Record<string, unknown> = {};
-    if (options.write) {
-        const refused = writeAllowed(c);
-        if (refused) return refused;
-        if (!['DELETE', 'GET', 'HEAD'].includes(c.req.method) && c.req.header('content-length') !== '0' && c.req.header('content-type')) {
-            const parsed = await writeBody(c);
-            if (parsed instanceof Response) return parsed;
-            body = parsed;
-        }
-    }
-    c.header('cache-control', options.write ? 'no-store' : 'private, no-store');
+interface CmsRequest { c: Context; params: Record<string, string> }
+
+async function respond(c: Context, work: () => unknown, status: 200 | 201 = 200): Promise<Response> {
     try {
-        const data = await work(body);
-        return data === undefined ? c.body(null, 204) : c.json(data, options.status ?? 200);
+        const data = await work();
+        return data instanceof Response ? data : data === undefined ? c.body(null, 204) : c.json(data, status);
     } catch (error) { return apiError(c, error); }
 }
+
+/** A `GET` of the management API. The result is the JSON answer. */
+export const cmsRead = (read: (request: CmsRequest) => unknown) => defineApi({
+    timeoutMs: Infinity,
+    handler: ({ c }) => {
+        c.header('cache-control', 'private, no-store');
+        return respond(c, () => read({ c, params: c.req.param() }));
+    },
+});
+
+/** A change through the management API. It needs a signed-in user and answers 204 without a result. */
+export const cmsWrite = (write: (request: CmsRequest & { body: Record<string, unknown> }) => unknown, options: { status?: 201; maxBodyBytes?: number } = {}) => defineApi({
+    timeoutMs: Infinity,
+    ...(options.maxBodyBytes ? { maxBodyBytes: options.maxBodyBytes } : {}),
+    handler: async ({ c }) => {
+        const refused = writeAllowed(c);
+        if (refused) return refused;
+        const hasBody = c.req.method !== 'DELETE' && c.req.header('content-length') !== '0' && c.req.header('content-type');
+        const body = hasBody ? await writeBody(c) : {};
+        if (body instanceof Response) return body;
+        c.header('cache-control', 'no-store');
+        return respond(c, () => write({ c, params: c.req.param(), body }), options.status);
+    },
+});

@@ -14,7 +14,7 @@ Import them from `@cossackframework/ui/blocks`. They need the theme CSS.
 | ListPage | Functions for list screens: `listTable()`, `listFilters()`, `listFooter()`, `rowActions()`, `bulkBar()`, `selectAllBox()`, `selectBox()`, `toggleSelected()`, `countBadge()`, `tabFromQuery()`, `rememberTab()` | No |
 
 ```ts
-import { html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/renderer';
 import { DashboardStat, type StatItem } from '@cossackframework/ui/blocks';
 
 const stats: readonly StatItem[] = [
@@ -22,7 +22,7 @@ const stats: readonly StatItem[] = [
     { id: 'errors', label: 'Errors', value: 2, change: '-3 this month', trend: 'down', tone: 'positive' },
 ];
 
-html`<${DashboardStat} stats=${stats} aria-label="Overview metrics" />`;
+component(DashboardStat, { stats, 'aria-label': 'Overview metrics' });
 ```
 
 ## DashboardStat
