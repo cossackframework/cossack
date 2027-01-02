@@ -205,8 +205,12 @@ export default class Helpers extends Cossack {
 `;
 const HELPERS_OUTPUT = /<main id="helpers"><i>a<\/i><i>b<\/i><input value="Ada"><b>guard<\/b><u>cache<\/u><\/main>/;
 
-async function customize(root) {
-  await write(root, 'src/pages/upgrade-helpers/index.ts', HELPERS_PAGE);
+// A release up to 1.0.0-rc.7 has these imports in the renderer only, and the upgrade gives the page its folder.
+const helpersPage = base => compareVersions(base, '1.0.0-rc.7') > 0 ? ['src/pages/upgrade-helpers/index.ts', HELPERS_PAGE] : ['src/pages/upgrade-helpers.ts',
+  HELPERS_PAGE.replace(", bind, cache, guard, html, ifDefined, repeat } from '@cossackframework/core';", " } from '@cossackframework/core';\nimport { bind, cache, guard, html, ifDefined, repeat } from '@cossackframework/renderer';")];
+
+async function customize(root, base) {
+  await write(root, ...helpersPage(base));
   for (const [file, content] of Object.entries(OWN_FILES)) await write(root, file, content);
   for (const [file, addition] of Object.entries(EDITS)) await fs.appendFile(path.join(root, file), addition);
   const models = await read(root, 'src/models/index.ts');
@@ -332,7 +336,7 @@ async function verifyProject(name, { directory, base, releases, published }) {
   try {
     const say = message => console.log(`[${name}] ${message} (${Math.round((Date.now() - started) / 1000)} s)`);
     await command(directory, 'pnpm', ['dlx', `cossack@${base}`, 'create', name, ...create, '--package-manager', 'pnpm', '--yes'], env);
-    await customize(root);
+    await customize(root, base);
     await command(root, 'pnpm', ['install', '--no-frozen-lockfile'], env);
     assert.equal((await readJson(path.join(root, 'node_modules/cossack/package.json'))).version, base);
     if (tooling) await command(root, 'pnpm', ['exec', 'cossack', 'migration', 'up'], env);
