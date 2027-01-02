@@ -28,14 +28,12 @@ describe('Cossack component output finalization', () => {
     expect(output).toContain(`<main data-cossack-scope="${styleIds[1]}" class="page">page</main>`);
   });
 
-  it('normalizes a non-template loadingTemplate result before finalization', () => {
-    class LoadingComponent extends Cossack {
-      loadingTemplate(): any { return 'Loading safely'; }
-      render() { return html`<main>ready</main>`; }
+  it('normalizes a text result of render() before finalization', () => {
+    class TextComponent extends Cossack {
+      render(): any { return 'Loading safely'; }
     }
 
-    const component = new LoadingComponent();
-    component.loading.init = 1;
+    const component = new TextComponent();
     const output = component._getWrappedTemplate();
 
     expect(isTemplateResult(output)).toBe(true);

@@ -1,47 +1,35 @@
-import { Cossack, Page, Client, State, html } from '@cossackframework/core';
+import { Cossack, Page, Client, html, server$ } from '@cossackframework/core';
 import { component } from '@cossackframework/renderer';
 import { Button } from '@cossackframework/ui';
 
-/** A page with loadingTemplate() and clientInit() skips init() during server rendering. */
+/** The page is sent before its slow data, and the browser loads the data. */
 @Page()
 export default class LifecycleDemo extends Cossack {
-    @State()
-    data: string[] = [];
-
-    async init() {
+    names = server$(async () => {
         await new Promise(resolve => setTimeout(resolve, 2000));
-        this.data = ['Cossack', 'Hono', 'Cloudflare', 'Durable Objects'];
-    }
-
-    async clientInit() {
-        await this.init();
-    }
+        return ['Cossack', 'Hono', 'Cloudflare', 'Durable Objects'];
+    }, { initial: [], defer: true });
 
     @Client()
     async reload() {
-        await this.init();
+        await this.refresh$('names');
     }
 
-    loadingTemplate() {
-        return html`
+    render() {
+        const names = this.resourceStatus$('names');
+        if (names.state === 'pending') return html`
             <h1>Loading Data...</h1>
             <div class="bg-gray-200 h-6 mb-3 rounded animate-pulse" style="width: 60%"></div>
             <div class="bg-gray-200 h-6 mb-3 rounded animate-pulse" style="width: 80%"></div>
             <div class="bg-gray-200 h-6 mb-3 rounded animate-pulse" style="width: 40%"></div>
             <div class="bg-gray-200 h-6 mb-3 rounded animate-pulse" style="width: 70%"></div>
         `;
-    }
-
-    render() {
-        if (this.loading.init) {
-            return this.loadingTemplate();
-        }
 
         return html`
             <h1>Data Loaded!</h1>
-            <p>The initialization logic (init) was called. You can trigger it again manually to see the loading UI.</p>
+            <p>The browser loaded the names after the first render. Load them again to see the loading UI.</p>
             <ul>
-                ${this.data.map(item => html`<li>${item}</li>`)}
+                ${names.value?.map(name => html`<li>${name}</li>`)}
             </ul>
             ${component(Button, { '@click': this.reload }, 'Refresh Data (Show Loading UI)')}
         `;

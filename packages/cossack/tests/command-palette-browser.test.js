@@ -36,7 +36,6 @@ it.each(['package', 'ejected'])('coordinates %s palette grouping, shortcuts, foc
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';

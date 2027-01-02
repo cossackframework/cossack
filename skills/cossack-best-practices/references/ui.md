@@ -1,6 +1,6 @@
 # UI package
 
-`@cossackframework/ui` has components in the style of shadcn/ui, with Tailwind v4.
+`@cossackframework/ui` has components in the style of shadcn/ui, with plain CSS. They work with and without Tailwind.
 
 ```sh
 cossack add ui                 # add the package and its CSS
@@ -8,14 +8,15 @@ cossack add ui --theme=blue
 cossack add ui button          # copy Button into src/components/ui/ to change it
 ```
 
-`src/style.css` must contain these lines after `@import "tailwindcss";`. Without `@source`, most components have no styles.
+`src/style.css` must contain these lines after `@import "tailwindcss";`. Without Tailwind, import `tokens.css` in place of `theme.css`.
 
 ```css
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
 @import "@cossackframework/ui/theme/themes/blue.css";   /* optional */
-@source "../node_modules/@cossackframework/ui/dist";
 ```
+
+A class that you pass to a component wins over its own style, also in the hover state: `bg-red-600 hover:bg-red-700`.
 
 ## Components
 

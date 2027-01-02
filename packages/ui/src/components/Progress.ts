@@ -1,4 +1,4 @@
-import { html, classMap, ifDefined } from '@cossackframework/renderer';
+import { html, ifDefined } from '@cossackframework/renderer';
 import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
@@ -15,7 +15,6 @@ export type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>,
     valueText?: string;
     size?: 'sm' | 'md' | 'lg';
 };
-const SIZES = { sm: 'h-1', md: 'h-2', lg: 'h-3' };
 
 @Component()
 export class Progress extends Cossack<ProgressProps> {
@@ -24,14 +23,13 @@ export class Progress extends Cossack<ProgressProps> {
         if (typeof label !== 'string' || !label.trim()) throw new Error('Progress requires a nonempty label.');
         if (!Number.isFinite(max) || max <= 0) throw new Error('Progress max must be positive and finite.');
         if (value != null && !Number.isFinite(value)) throw new Error('Progress value must be finite, null or omitted.');
-        if (!Object.hasOwn(SIZES, size)) throw new Error('Progress size must be sm, md or lg.');
+        if (!['sm', 'md', 'lg'].includes(size)) throw new Error('Progress size must be sm, md or lg.');
         if (valueText !== undefined && (typeof valueText !== 'string' || !valueText.trim())) throw new Error('Progress valueText must be nonempty when supplied.');
         const current = value == null ? undefined : Math.min(max, Math.max(0, value));
-        const classes = classMap({ 'cs-progress w-full overflow-hidden rounded-full bg-muted': true, [SIZES[size]]: true });
-        return html`<div class=${classes} role="progressbar" aria-label=${label}
+        return html`<div class=${`cs-progress cs-progress--${size}`} role="progressbar" aria-label=${label}
             aria-valuenow=${ifDefined(current)} aria-valuemin="0" aria-valuemax=${max}
             aria-valuetext=${ifDefined(valueText)} data-state=${current === undefined ? 'indeterminate' : 'determinate'} ...=${rest}>
-            <div class="cs-progress__bar h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+            <div class="cs-progress__bar"
                 style=${`width:${current === undefined ? 100 : current / max * 100}%`}></div>
         </div>`;
     }

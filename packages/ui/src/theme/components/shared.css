@@ -1,0 +1,218 @@
+/* Rules that more than one component uses. This file comes first, so the file of a component can change them. */
+@keyframes cs-panel-in {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+@keyframes cs-popover-in {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@layer components {
+    /* Text for screen readers only. */
+    .cs-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    :is(
+        .cs-accordion__summary,
+        .cs-alert-dialog__action,
+        .cs-alert-dialog__cancel,
+        .cs-breadcrumb__link,
+        .cs-carousel__next,
+        .cs-carousel__prev,
+        .cs-carousel__viewport,
+        .cs-collapsible__trigger,
+        .cs-menubar__trigger,
+        .cs-navigation-menu__link,
+        .cs-navigation-menu__trigger,
+        .cs-pagination__button,
+        .cs-popover__trigger,
+        .cs-sidebar__group-trigger,
+        .cs-sidebar__link,
+        .cs-sidebar__toggle,
+        .cs-tabs__trigger,
+        .cs-toast__close
+    ):focus-visible {
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+
+    /* Popovers and menus. */
+    .cs-popover,
+    .cs-hover-card,
+    .cs-navigation-menu__panel,
+    .cs-dropdown-menu,
+    .cs-context-menu__panel,
+    .cs-menubar__dropdown {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        outline: none;
+        background-color: var(--popover);
+        box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        color: var(--popover-foreground);
+    }
+    .cs-popover,
+    .cs-hover-card,
+    .cs-dropdown-menu,
+    .cs-menu-popover,
+    .cs-nav-popover {
+        --cs-closed-transform: translateY(-6px) scale(0.96);
+        transform-origin: top center;
+        transition-property: opacity, transform, overlay, display;
+        transition-duration: 180ms;
+        transition-timing-function: ease;
+        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
+        transition-behavior: allow-discrete;
+    }
+    .cs-popover,
+    .cs-dropdown-menu { --cs-closed-transform: scale(0.92); }
+    .cs-popover:popover-open,
+    .cs-dropdown-menu:popover-open { animation: cs-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+    :is(.cs-popover, .cs-hover-card, .cs-dropdown-menu, .cs-menu-popover, .cs-nav-popover):not(:popover-open) {
+        opacity: 0;
+        transform: var(--cs-closed-transform);
+    }
+    @starting-style {
+        :is(.cs-popover, .cs-hover-card, .cs-dropdown-menu, .cs-menu-popover, .cs-nav-popover):popover-open {
+            opacity: 0;
+            transform: var(--cs-closed-transform);
+        }
+    }
+
+    .cs-dropdown-menu,
+    .cs-context-menu__panel,
+    .cs-menubar__dropdown {
+        min-width: 160px;
+        padding: 0.25rem;
+        border-radius: calc(var(--radius) - 2px);
+    }
+    .cs-dropdown-menu__item,
+    .cs-context-menu__item,
+    .cs-menubar__dropdown__item {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--radius) - 4px);
+        outline: none;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: left;
+        cursor: pointer;
+    }
+    :is(.cs-dropdown-menu__item, .cs-context-menu__item, .cs-menubar__dropdown__item):focus { background-color: var(--accent); }
+    :is(.cs-dropdown-menu__item, .cs-context-menu__item, .cs-menubar__dropdown__item)[aria-disabled="true"] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-dropdown-menu__item--destructive,
+    .cs-context-menu__item--destructive,
+    .cs-menubar__dropdown__item--destructive { color: var(--destructive); }
+    .cs-dropdown-menu__separator,
+    .cs-context-menu__separator,
+    .cs-menubar__dropdown__separator { margin: 0.25rem -0.25rem; }
+
+    /* The buttons of Menubar and NavigationMenu. */
+    .cs-menubar__trigger,
+    .cs-navigation-menu__trigger {
+        display: inline-flex;
+        align-items: center;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+        cursor: pointer;
+    }
+    :is(.cs-menubar__trigger, .cs-navigation-menu__trigger)[aria-expanded="true"] {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+    .cs-menubar__chevron,
+    .cs-navigation-menu__chevron {
+        margin-left: 0.25rem;
+        transition: rotate 150ms ease;
+    }
+    [aria-expanded="true"] > :is(.cs-menubar__chevron, .cs-navigation-menu__chevron) { rotate: 180deg; }
+
+    @media (hover: hover) {
+        :is(
+            .cs-dropdown-menu__item,
+            .cs-context-menu__item,
+            .cs-menubar__dropdown__item,
+            .cs-menubar__trigger,
+            .cs-navigation-menu__trigger
+        ):hover { background-color: var(--accent); }
+    }
+
+    /* Sheet and Drawer: a transparent dialog over the whole page, with a panel at one side. */
+    .cs-sheet,
+    .cs-drawer {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background-color: transparent;
+        /* Keeps the dialog visible until the panel is away. */
+        transition-property: display, overlay;
+        transition-duration: 300ms;
+        transition-behavior: allow-discrete;
+    }
+    .cs-sheet::backdrop,
+    .cs-drawer::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background-color: rgb(0 0 0 / 0.5);
+        transition-property: opacity, overlay, display;
+        transition-duration: 300ms;
+        transition-timing-function: ease;
+        transition-behavior: allow-discrete;
+    }
+    .cs-sheet:not([open])::backdrop,
+    .cs-drawer:not([open])::backdrop { opacity: 0; }
+    .cs-sheet__panel,
+    .cs-drawer__panel {
+        position: fixed;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--popover);
+        box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        color: var(--popover-foreground);
+        transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+        will-change: transform;
+    }
+    .cs-sheet--right,
+    .cs-drawer--right { --cs-closed-transform: translateX(100%); }
+    .cs-sheet--left,
+    .cs-drawer--left { --cs-closed-transform: translateX(-100%); }
+    .cs-sheet--top,
+    .cs-drawer--top { --cs-closed-transform: translateY(-100%); }
+    .cs-sheet--bottom,
+    .cs-drawer--bottom { --cs-closed-transform: translateY(100%); }
+    .cs-sheet:not([open]) > .cs-sheet__panel,
+    .cs-drawer:not([open]) > .cs-drawer__panel { transform: var(--cs-closed-transform); }
+    @starting-style {
+        .cs-sheet::backdrop,
+        .cs-drawer::backdrop { opacity: 0; }
+        .cs-sheet__panel,
+        .cs-drawer__panel { transform: var(--cs-closed-transform); }
+    }
+}

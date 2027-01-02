@@ -19,9 +19,9 @@ date: "2026-10-05"
 Cossack is fast!
 ```
 
-The processor supports GitHub-flavored Markdown, a table of contents, heading IDs and highlighted code.
+The processor supports GitHub-flavored Markdown with footnotes, a table of contents below a `Contents` heading, heading IDs and highlighted code.
 
-Raw HTML in the file is not sanitized. Do not render Markdown from untrusted users with this processor.
+Raw HTML in the file is not sanitized. Do not render Markdown from untrusted users with this processor. Close every HTML tag: an open tag also wraps the page content after the file.
 
 ## Frontmatter
 
@@ -76,4 +76,4 @@ The metadata is in the static `markdownFrontmatter` property of the page class. 
 
 `markdownProcessor` can be any async function `(source, filename?) => Promise<{ html, frontmatter }>`. Call `validateMarkdownFrontmatter` in it to keep the checks. If it has its own fields, also set its `frontmatterExtensions` property to the validators.
 
-`remarkHighlightDirectives` from `@cossackframework/framework/markdown-processor` is the plugin for highlighted lines.
+`highlightCode(code, info)` from `@cossackframework/framework/markdown-processor` returns the HTML of a code block with its highlighted lines. `info` is the text after the opening fence, such as `ts {1,3-5}`.

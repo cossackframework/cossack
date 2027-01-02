@@ -1,17 +1,13 @@
-import { Client, ClientState, Cossack, Page, RpcError, Server, State } from '@cossackframework/core';
+import { Client, ClientState, Cossack, Page, RpcError, Server, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
 export default class ProtectedAccountPage extends Cossack {
-  @State() email = '';
+  // Use the signed-in user here, not an email that the browser sends.
+  email = server$(() => this.user!.email, { initial: '' });
   @ClientState() pending = false;
   @ClientState() failure = '';
   @ClientState() verified = '';
-
-  async init() {
-    // Use the signed-in user here, not an email that the browser sends.
-    this.email = this.user!.email;
-  }
 
   @Server()
   verifyIdentity(): string {

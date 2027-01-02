@@ -13,9 +13,9 @@ export function isRendering(): boolean {
 }
 
 const RENDER_GUARD_MESSAGE =
-  '[Cossack] A server function cannot be called during a synchronous render phase (render()/head()/loadingTemplate()). ' +
+  '[Cossack] A server function cannot be called during a synchronous render phase (render()/head()). ' +
   'Read data with server$(), or move the server call into ' +
-  'an event handler. render()/head()/loadingTemplate() are synchronous and a server function would ' +
+  'an event handler. render()/head() are synchronous and a server function would ' +
   'either stringify as "[object Promise]" or leak server-only code into the ' +
   'client bundle.';
 

@@ -74,7 +74,7 @@ describe('cms recipe', () => {
     expect(text(files, 'vite.config.ts')).not.toContain('@cossackframework/cms');
     expect(text(files, 'src/style.css')).toContain('@import "@cossackframework/cms/app/cms/blocks.css";');
     expect(text(files, 'src/style.css')).toContain('@source "../node_modules/@cossackframework/cms/app/src";');
-    expect(pkg.dependencies).toMatchObject({ '@cossackframework/cms': expect.any(String), '@cossackframework/auth': expect.any(String), '@aws-sdk/client-s3': expect.any(String), sharp: expect.any(String) });
+    expect(pkg.dependencies).toMatchObject({ '@cossackframework/cms': expect.any(String), '@cossackframework/auth': expect.any(String), '@aws-sdk/client-s3': expect.any(String), '@aws-sdk/s3-request-presigner': expect.any(String), sharp: expect.any(String) });
     for (const name of ['@tiptap/core', '@simplewebauthn/browser', 'uqr']) expect(pkg.dependencies).not.toHaveProperty(name);
     expect(pkg.dependencies).toHaveProperty('@cossackframework/database');
     expect(pkg.dependencies['@romedb/client']).toMatch(/^\d/);
@@ -158,7 +158,7 @@ describe('cms recipe', () => {
     const files = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['cms'] }));
     const config = readWorker(text(files, 'cloudflare.config.ts'));
     expect(config.env.MEDIA.type).toBe('r2');
-    expect(JSON.parse(text(files, 'package.json')).dependencies).not.toHaveProperty('@aws-sdk/client-s3');
+    expect(Object.keys(JSON.parse(text(files, 'package.json')).dependencies).filter(name => name.startsWith('@aws-sdk/'))).toEqual([]);
   });
 
   it('starts a CMS project from the minimal preset and refuses the examples', async () => {

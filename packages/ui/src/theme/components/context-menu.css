@@ -1,0 +1,7 @@
+/* The panel and the items are in shared.css. */
+@layer components {
+    .cs-context-menu {
+        position: relative;
+        display: inline-block;
+    }
+}

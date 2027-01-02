@@ -12,6 +12,12 @@ describe('a removed lifecycle method', () => {
         expect(() => new (class Child extends Api {})()).toThrow('Child.get()');
     });
 
+    it.each(['clientInit', 'loadingTemplate'])('names server$ and defer for %s()', name => {
+        class Page extends Cossack {}
+        Object.defineProperty(Page.prototype, name, { value() {} });
+        expect(() => new Page()).toThrow(/server\$\(.*defer: true.*resourceStatus\$/);
+    });
+
     it('leaves a static method and a field alone', () => {
         class Page extends Cossack { static get() { return 1; } get = 2; }
         expect([Page.get(), new Page().get]).toEqual([1, 2]);

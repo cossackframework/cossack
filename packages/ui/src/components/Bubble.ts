@@ -1,4 +1,4 @@
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
@@ -38,33 +38,15 @@ export class Bubble extends Cossack<BubbleProps> {
             if (!reaction || typeof reaction.emoji !== 'string' || !reaction.emoji.trim() || typeof reaction.label !== 'string' || !reaction.label.trim()) throw new Error('Bubble reactions require nonempty emoji and label strings.');
             if (reaction.count !== undefined && (!Number.isSafeInteger(reaction.count) || reaction.count < 0)) throw new Error('Bubble reaction counts must be nonnegative safe integers.');
         }
-        const sent = variant === 'sent';
         return html`
-            <div class=${classMap({
-                'cs-bubble flex flex-col w-full min-w-0': true,
-                'cs-bubble--sent items-end': sent,
-                'cs-bubble--received items-start': !sent,
-            })} ...=${rest}>
-                <div class="cs-bubble__body flex flex-col w-fit min-w-0 max-w-[var(--cs-bubble-max-width,75%)]">
-                    <div class=${classMap({
-                        'cs-bubble__content w-full min-w-0 px-3.5 py-2 text-sm [overflow-wrap:anywhere]': true,
-                        'rounded-2xl': shape === 'default',
-                        'rounded-full': shape === 'pill',
-                        'rounded-md': shape === 'square',
-                        'bg-primary text-primary-foreground': sent,
-                        'bg-muted text-foreground': !sent,
-                        'rounded-ee-md': sent && shape === 'default',
-                        'rounded-es-md': !sent && shape === 'default',
-                    })}>${this.children}</div>
-                    ${reactions.length ? html`<ul aria-label=${reactionsLabel} class=${classMap({
-                        'cs-bubble__reactions flex flex-wrap gap-1 list-none p-0 mx-2 mt-1 mb-0 min-w-0': true,
-                        'justify-end': sent,
-                        'justify-start': !sent,
-                    })}>${reactions.map(reaction => html`<li class="cs-bubble__reaction inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-popover border text-xs shadow-sm min-w-0 [overflow-wrap:anywhere]">
-                        <span aria-hidden="true">${reaction.emoji}</span><span class="sr-only">${reaction.label} </span>
-                        ${reaction.count !== undefined ? html`<span class="text-muted-foreground font-medium">${reaction.count}</span>` : null}
+            <div class=${`cs-bubble cs-bubble--${variant} cs-bubble--${shape}`} ...=${rest}>
+                <div class="cs-bubble__body">
+                    <div class="cs-bubble__content">${this.children}</div>
+                    ${reactions.length ? html`<ul aria-label=${reactionsLabel} class="cs-bubble__reactions">${reactions.map(reaction => html`<li class="cs-bubble__reaction">
+                        <span aria-hidden="true">${reaction.emoji}</span><span class="cs-sr-only">${reaction.label} </span>
+                        ${reaction.count !== undefined ? html`<span class="cs-bubble__reaction-count">${reaction.count}</span>` : null}
                     </li>`)}</ul>` : null}
-                    ${time ? html`<div class=${classMap({ 'cs-bubble__time text-xs text-muted-foreground mt-1 px-1 [overflow-wrap:anywhere]': true, 'text-end': sent })}>
+                    ${time ? html`<div class="cs-bubble__time">
                         ${datetime ? html`<time datetime=${datetime}>${time}</time>` : html`<span>${time}</span>`}
                     </div>` : null}
                 </div>

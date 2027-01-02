@@ -380,6 +380,16 @@ describe('composition', () => {
     expect(files.get('src/style.css').content.toString()).toContain('@cossackframework/ui/theme/themes/green.css');
   });
 
+  it('installs Tailwind only with the ui feature', async () => {
+    const project = async features => {
+      const files = await renderRecipe(resolveRecipe({ preset: 'minimal', features }));
+      return [Object.keys(JSON.parse(files.get('package.json').content).devDependencies).filter(name => name.includes('tailwindcss')),
+        files.get('src/style.css').content.toString().includes('@import "tailwindcss"')];
+    };
+    expect(await project([])).toEqual([[], false]);
+    expect(await project(['ui'])).toEqual([['@tailwindcss/vite', 'tailwindcss'], true]);
+  });
+
   it('styles transition types with the selector for types', async () => {
     const files = await renderRecipe(resolveRecipe({ preset: 'minimal', features: ['ui'] }));
     const css = files.get('src/style.css').content.toString();

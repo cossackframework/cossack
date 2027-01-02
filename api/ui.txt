@@ -570,7 +570,7 @@ interface DashboardShellStatus
 class DashboardStat extends Cossack<DashboardStatProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
 type DashboardStatProps = Omit<GlobalAttributes<HTMLUListElement>, 'role'> & { stats: readonly StatItem[]; columns?: 2 | 3 | 4; trendLabels?: Partial<Record<StatTrend, string>>; toneLabels?: Partial<Record<Exclude<StatTone, 'neutral'>, string>> }
-type LinkButtonVariant = keyof typeof LINK_BUTTON
+type LinkButtonVariant = 'primary' | 'outline'
 interface ListColumn<T>
   cell(row: T): unknown
   class?: string
@@ -665,7 +665,6 @@ interface DashboardShellBrand
   name: string
 type FieldAttributes = FieldControlAttributes & Partial<Omit<FormField['input'], keyof FieldControlAttributes>>
 type HoverSettings = { openDelay?: number; closeDelay?: number; disabled?: boolean; side?: 'top' | 'bottom' | 'left' | 'right' }
-const LINK_BUTTON: { readonly primary: 'bg-primary text-primary-foreground hover:opacity-90'; readonly outline: 'border border-border text-foreground hover:bg-muted' }
 type OTPAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputElement> | 'name' | 'form' | 'required' | '?required' | 'disabled' | '?disabled' | 'readonly' | '?readonly' | 'enterkeyhint'>
 type PaginationBase = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & { page: number; totalPages: number; maxButtons?: number; label?: string; previousLabel?: string; nextLabel?: string; pageLabel?: (page: number) => string; disabled?: boolean }
 type RowIdentity = { readonly key: string; readonly label: string; readonly hint?: string; readonly badge?: string; readonly disabled?: boolean }

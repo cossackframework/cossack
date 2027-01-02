@@ -125,14 +125,14 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
         const mixed = selected > 0 && !all;
         const blocked = !!(p.loading || p.error);
         return html`
-            <section id=${p.id} class="cs-data-table space-y-3">
-                <div class="flex flex-wrap gap-3">
+            <section id=${p.id} class="cs-data-table">
+                <div class="cs-data-table__toolbar">
                     <label>${p.filterLabel ?? 'Filter rows'}
-                        <input id=${p.id ? `${p.id}-filter` : undefined} type="search" class="rounded-md border border-input bg-background px-2 py-1 focus-visible:outline-2" .value=${p.state.filter}
+                        <input id=${p.id ? `${p.id}-filter` : undefined} type="search" class="cs-data-table__field" .value=${p.state.filter}
                             @input=${(event: Event) => this.change({ filter: (event.currentTarget as HTMLInputElement).value, page: 1 })} />
                     </label>
                     <label>Rows per page
-                        <select id=${p.id ? `${p.id}-page-size` : undefined} class="rounded-md border border-input bg-background px-2 py-1 focus-visible:outline-2" .value=${String(p.state.pageSize)} @change=${(event: Event) => {
+                        <select id=${p.id ? `${p.id}-page-size` : undefined} class="cs-data-table__field" .value=${String(p.state.pageSize)} @change=${(event: Event) => {
                             const pageSize = Number((event.currentTarget as HTMLSelectElement).value);
                             if (this.view().sizes.includes(pageSize)) this.change({ pageSize, page: 1 });
                         }}>
@@ -141,41 +141,41 @@ export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
                     </label>
                 </div>
                 ${p.error ? html`<div role="alert">${p.error}
-                    ${p.onRetry ? html`<button type="button" class="rounded-md border border-input px-2 py-1 focus-visible:outline-2 aria-disabled:opacity-50" ?disabled=${p.loading} @click=${(event: Event) => {
+                    ${p.onRetry ? html`<button type="button" class="cs-data-table__button" ?disabled=${p.loading} @click=${(event: Event) => {
                         // The Retry button can disappear, so move the focus first.
                         (event.currentTarget as HTMLElement).closest('.cs-data-table')?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
                         this.props.onRetry?.();
                     }}>Retry</button>` : null}
                 </div>` : null}
                 <p role="status" aria-live="polite">${p.loading ? 'Loading rows…' : p.error ? 'Rows could not be loaded.' : !rows.length ? p.emptyMessage ?? (p.rowCount ? 'No rows on this page.' : 'No matching rows.') : `${p.rowCount} matching rows.`}</p>
-                <div class="overflow-auto">
-                    <table class="cs-data-table__table w-full text-sm" aria-busy=${p.loading ? 'true' : 'false'}>
+                <div class="cs-data-table__scroll">
+                    <table class="cs-data-table__table" aria-busy=${p.loading ? 'true' : 'false'}>
                         <caption>${p.caption}</caption>
                         <thead><tr>
-                            ${p.selection ? html`<th scope="col" class="border-b p-2 text-left"><input type="checkbox" class="size-4 accent-primary" aria-label="Select visible rows"
+                            ${p.selection ? html`<th scope="col" class="cs-data-table__cell"><input type="checkbox" class="cs-data-table__checkbox" aria-label="Select visible rows"
                                 ...=${{ '.checked': live(all) }} .indeterminate=${mixed} aria-checked=${mixed ? 'mixed' : String(all)}
                                 ?disabled=${blocked || !selectable.length}
                                 @change=${(event: Event) => this.selectVisible((event.currentTarget as HTMLInputElement).checked)} /></th>` : null}
-                            ${p.columns.map(column => html`<th scope="col" class="border-b p-2 text-left" aria-sort=${p.state.sort?.columnId === column.id ? p.state.sort.direction === 'asc' ? 'ascending' : 'descending' : column.sortable ? 'none' : undefined}>
-                                ${column.sortable ? html`<button id=${p.id ? `${p.id}-sort-${column.id}` : undefined} type="button" class="rounded-md border border-input px-2 py-1 focus-visible:outline-2 aria-disabled:opacity-50" @click=${() => this.sortColumn(column.id)}>${column.header}</button>` : column.header}
+                            ${p.columns.map(column => html`<th scope="col" class="cs-data-table__cell" aria-sort=${p.state.sort?.columnId === column.id ? p.state.sort.direction === 'asc' ? 'ascending' : 'descending' : column.sortable ? 'none' : undefined}>
+                                ${column.sortable ? html`<button id=${p.id ? `${p.id}-sort-${column.id}` : undefined} type="button" class="cs-data-table__button" @click=${() => this.sortColumn(column.id)}>${column.header}</button>` : column.header}
                             </th>`)}
                         </tr></thead>
                         <tbody>${repeat(rows, item => item.id, item => html`<tr>
-                            ${p.selection ? html`<td class="border-b p-2"><input type="checkbox" class="size-4 accent-primary" aria-label=${`Select ${p.rowLabel?.(item.row) ?? item.id}`}
+                            ${p.selection ? html`<td class="cs-data-table__cell"><input type="checkbox" class="cs-data-table__checkbox" aria-label=${`Select ${p.rowLabel?.(item.row) ?? item.id}`}
                                 ...=${{ '.checked': live(p.selection.has(item.id)) }} ?disabled=${blocked || !item.selectable}
                                 @change=${(event: Event) => this.selectRow(item.id, (event.currentTarget as HTMLInputElement).checked)} /></td>` : null}
                             ${p.columns.map(column => {
                                 const value = column.cell ? column.cell(item.row) : column.accessor ? column.accessor(item.row) : item.row[column.key];
-                                return html`<td class="border-b p-2">${column.cell ? value : value == null ? '' : String(value)}</td>`;
+                                return html`<td class="cs-data-table__cell">${column.cell ? value : value == null ? '' : String(value)}</td>`;
                             })}
                         </tr>`)}</tbody>
                     </table>
                 </div>
-                <nav aria-label=${`${p.caption} pages`} class="flex gap-3">
-                    <button id=${p.id ? `${p.id}-previous` : undefined} type="button" class="rounded-md border border-input px-2 py-1 focus-visible:outline-2 aria-disabled:opacity-50" aria-disabled=${String(blocked || p.state.page <= 1)}
+                <nav aria-label=${`${p.caption} pages`} class="cs-data-table__pages">
+                    <button id=${p.id ? `${p.id}-previous` : undefined} type="button" class="cs-data-table__button" aria-disabled=${String(blocked || p.state.page <= 1)}
                         @click=${() => { const state = this.baseState(); if (!this.props.loading && !this.props.error && state.page > 1) this.change({ page: Math.min(state.page - 1, this.pageCount(state)) }); }}>Previous page</button>
                     <span>Page ${p.state.page} of ${pages}</span>
-                    <button id=${p.id ? `${p.id}-next` : undefined} type="button" class="rounded-md border border-input px-2 py-1 focus-visible:outline-2 aria-disabled:opacity-50" aria-disabled=${String(blocked || p.state.page >= pages)}
+                    <button id=${p.id ? `${p.id}-next` : undefined} type="button" class="cs-data-table__button" aria-disabled=${String(blocked || p.state.page >= pages)}
                         @click=${() => { const state = this.baseState(); if (!this.props.loading && !this.props.error && state.page < this.pageCount(state)) this.change({ page: state.page + 1 }); }}>Next page</button>
                 </nav>
             </section>

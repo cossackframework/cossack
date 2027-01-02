@@ -14,7 +14,7 @@ import { loadUpgradeScaffold, resolveOwnRelease, resolveRegistryVersion, resolve
 import { mergeEjected } from '../eject.js';
 import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
 import { readPackageVersion } from '../pkg.js';
-import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
+import { COSSACK_PACKAGE, missingS3Packages, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
 import { currentScript } from '../removed-names.js';
@@ -124,6 +124,7 @@ async function upgradeCommandInner(args, ctx) {
   let original;
   try {
     const projectName = projectPkg.name || path.basename(root);
+    const s3Packages = await missingS3Packages(root, projectPkg, target.api.s3Dependencies?.());
     let rendered = null;
     let merged = null;
     if (record) {
@@ -139,11 +140,14 @@ async function upgradeCommandInner(args, ctx) {
       for (const rel of rendered.keys()) if (!safeRelative(rel)) throw Object.assign(new Error('Target scaffold contains an invalid relative path.'),
         { code: 'COSSACK_UPGRADE_TEMPLATE_INVALID' });
       const migratedPkg = wrangler?.writes.get('package.json');
-      merged = await planUpgradeDependencies(root, projectPkg, JSON.parse(rendered.get('package.json').content.toString()),
+      const desired = JSON.parse(rendered.get('package.json').content.toString());
+      desired.dependencies = { ...desired.dependencies, ...s3Packages };
+      merged = await planUpgradeDependencies(root, projectPkg, desired,
         JSON.parse(prior.get('package.json').content.toString()),
         { version: target.version, scripts: (migratedPkg ? JSON.parse(migratedPkg) : projectPkg).scripts, resolveVersion: resolveRegistryVersion });
     }
-    const resolved = merged ?? await resolveVersions(collectCossackDeps(projectPkg), version);
+    const resolved = merged ?? { ...await resolveVersions(collectCossackDeps(projectPkg), version),
+      additions: Object.entries(s3Packages).map(([name, to]) => ({ name, section: 'dependencies', to })) };
     const unresolved = resolved.updates.filter(update => !update.to);
     const markers = flagString(ctx.flags.conflicts) === 'markers';
     const ejectedPreview = await mergeEjected(root, { markers, dryRun: true });
@@ -198,7 +202,8 @@ async function upgradeCommandInner(args, ctx) {
     for (const item of dependencies.removals) ctx.out.line(`  remove ${item.name}: ${item.from} (${item.section})`);
     for (const item of dependencies.conflicts) ctx.out.line(`  preserve ${item.name}: ${item.reason}`);
     for (const item of dependencies.preserved) {
-      if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
+      if (item.reason === 'used-by-style') ctx.out.line(`  preserve ${item.name}: src/style.css uses it.`);
+      else if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
       else if (item.reason === 'user-owned' && COSSACK_PACKAGE.test(item.name) && !dependencies.conflicts.some(conflict => conflict.name === item.name)) {
         ctx.out.line(`  preserve ${item.name}: it was not updated to ${target.version}. Check its version.`);
       }
@@ -241,8 +246,9 @@ async function upgradeCommandInner(args, ctx) {
       if (dependencyChanges) {
         const next = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
         if (merged) Object.assign(next, merged.next);
-        else for (const update of dependencies.updates) {
-          if (update.changed) next[update.section][update.name] = update.to;
+        else {
+          for (const update of dependencies.updates) if (update.changed) next[update.section][update.name] = update.to;
+          for (const item of dependencies.additions) next[item.section] = { ...next[item.section], [item.name]: item.to };
         }
         await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(next, null, 2) + '\n');
         applied.dependencies = true;
@@ -482,6 +488,7 @@ pnpm into temporary storage and runs its upgrade.
 The dependencies the recipe owns and the Cossack packages you added follow the
 release. Local pins and deleted dependencies are preserved and reported, except
 for hono and @cloudflare/vite-plugin below the major version that the release needs.
+A project whose sources import @cossackframework/framework/storage/s3 gets the AWS SDK packages.
 Other packages you added are preserved, and so is a package that a script in
 package.json uses. Scripts in package.json get the current names of cossack commands and options.
 The upgrade changes the project's own files only in two cases: a project with

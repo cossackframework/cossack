@@ -1,4 +1,4 @@
-import { Cossack, Page, State, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, server$, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody, Icon } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { PERMISSIONS } from '@cossackframework/cms';
@@ -10,21 +10,19 @@ interface Row { name: string; label: string; singular: string; icon: string; bui
 
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class CollectionsPage extends Cossack {
-    @State() rows: Row[] = [];
-
-    head(): HeadValue {
-        return { title: 'Collections' };
-    }
-
-    async init() {
+    rows = server$(async (): Promise<Row[]> => {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
         const labels = new Map(cms.taxonomies.declarations.map(taxonomy => [taxonomy.name, taxonomy.label]));
-        this.rows = await Promise.all(cms.collections.all().filter(collection => !collection.managed).map(async collection => ({
+        return Promise.all(cms.collections.all().filter(collection => !collection.managed).map(async collection => ({
             name: collection.name, label: collection.label, singular: collection.singular, icon: collection.icon ?? 'document-text', builtin: collection.builtin === true,
             entries: await cms.resource(`cms/${collection.name}`).count({}, { principal }).catch(() => 0),
             fields: Object.keys(collection.fields).length, taxonomies: (collection.taxonomies ?? []).map(name => labels.get(name) ?? name), path: collection.path ?? null,
         })));
+    }, { initial: [] });
+
+    head(): HeadValue {
+        return { title: 'Collections' };
     }
 
     render() {

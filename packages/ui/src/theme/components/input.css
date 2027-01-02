@@ -1,0 +1,71 @@
+@layer components {
+    .cs-input {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        height: 2.25rem;
+        margin: 0;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: transparent;
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: inherit;
+        font: inherit;
+        /* iOS zooms in on a focused field with text below 16px. */
+        font-size: 1rem;
+        line-height: 1.5;
+        letter-spacing: inherit;
+    }
+    .cs-input--sm {
+        height: 2rem;
+        padding: 0 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-input--lg {
+        height: 2.5rem;
+        padding: 0 1rem;
+    }
+    @media (width >= 48rem) {
+        .cs-input {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+    }
+    .cs-input--error { border-color: var(--destructive); }
+    .cs-input::placeholder {
+        color: var(--muted-foreground);
+        opacity: 1;
+    }
+    .cs-input::file-selector-button {
+        display: inline-flex;
+        margin: 0;
+        margin-inline-end: 4px;
+        padding: 0;
+        border: 0;
+        background-color: transparent;
+        color: var(--foreground);
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+    }
+
+    /* The ring is an outline, so a shadow class from the application cannot remove it. */
+    .cs-input:focus-visible {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-input--error:focus-visible { outline-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
+    .cs-input[aria-invalid="true"] {
+        border-color: var(--destructive);
+        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    }
+    .cs-input:disabled {
+        opacity: 0.5;
+        pointer-events: none;
+        cursor: not-allowed;
+    }
+}

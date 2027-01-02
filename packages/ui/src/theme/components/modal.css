@@ -1,0 +1,57 @@
+@layer components {
+    .cs-modal {
+        max-width: none;
+        max-height: none;
+        margin: auto;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background-color: transparent;
+        transition-property: opacity, overlay, display;
+        transition-duration: 200ms;
+        transition-timing-function: ease;
+        /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
+        transition-behavior: allow-discrete;
+    }
+    .cs-modal[open] {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .cs-modal::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background-color: rgb(0 0 0 / 0.5);
+        transition-property: opacity, overlay, display;
+        transition-duration: 200ms;
+        transition-timing-function: ease;
+        transition-behavior: allow-discrete;
+    }
+    .cs-modal:not([open]),
+    .cs-modal:not([open])::backdrop { opacity: 0; }
+    @starting-style {
+        .cs-modal[open],
+        .cs-modal::backdrop { opacity: 0; }
+    }
+    .cs-modal__panel {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 32rem;
+        padding: 1.5rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background-color: var(--popover);
+        box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        color: var(--popover-foreground);
+        animation: cs-panel-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 200ms ease, transform 200ms ease;
+    }
+    @starting-style {
+        .cs-modal__panel {
+            animation: none;
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+        }
+    }
+}

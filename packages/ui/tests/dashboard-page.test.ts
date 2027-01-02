@@ -14,14 +14,14 @@ it('renders a screen heading with its description and actions', () => {
 it('leaves out the description and actions a heading does not have', () => {
     const out = renderToString(pageHeader('Bookmarks'));
     expect(out).not.toContain('<p');
-    expect(out).not.toContain('flex-wrap items-center gap-2');
+    expect(out).not.toContain('cs-dashboard-page__actions');
 });
 
 it('announces errors at once and other messages politely', () => {
     const error = renderToString(notice('Could not save.', 'error'));
     expect(error).toContain('data-notice="error"');
     expect(error).toContain('role="alert"');
-    expect(error).toContain('text-destructive');
+    expect(error).toContain('cs-alert--destructive');
     const saved = renderToString(notice('Saved.', 'success'));
     expect(saved).toContain('data-notice="success"');
     expect(saved).toContain('role="status"');

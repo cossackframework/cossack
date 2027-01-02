@@ -1,4 +1,4 @@
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component, Client, createRef, type RefObject } from "@cossackframework/core";
 import { DialogController, type DialogControlProps } from "../internal/dialog";
 
@@ -40,16 +40,15 @@ export class Drawer extends Cossack<DrawerProps> {
         const attrs = { ...rest, 'aria-label': rest['aria-label'] ?? (rest['aria-labelledby'] ? undefined : title), ...this.dialog.events() };
         return html`<dialog ref=${(element: Element) => { this.dialogRef.value = element as HTMLDialogElement; this.dialog.connect(element as HTMLDialogElement); }}
             closedby=${this.dialog.closedBy()}
-            class="cs-drawer overscroll-contain backdrop:overflow-hidden backdrop:overscroll-contain" ...=${attrs}>
-            <div data-dialog-panel class=${classMap({ 'cs-drawer__panel fixed bg-popover text-popover-foreground shadow-lg flex flex-col z-[100]': true,
-                [`cs-drawer--${side}`]: true, 'rounded-t-2xl': side === 'bottom', 'rounded-b-2xl': side === 'top', 'rounded-r-2xl': side === 'left', 'rounded-l-2xl': side === 'right' })} style=${style}>
-                ${side === 'top' || side === 'bottom' ? html`<div aria-hidden="true" class="cs-drawer__handle pt-3 pb-2 flex justify-center"><span class="block w-10 h-1.5 rounded-full bg-muted-foreground/30"></span></div>` : null}
-                ${title || showCloseButton ? html`<div class="cs-drawer__header px-4 py-3 border-b flex items-center justify-between gap-2">
-                    ${title ? html`<h2 class="text-sm font-semibold">${title}</h2>` : null}
-                    ${showCloseButton ? html`<button type="button" class="cs-drawer__close size-7 rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label=${closeLabel}
+            class="cs-drawer" ...=${attrs}>
+            <div data-dialog-panel class=${`cs-drawer__panel cs-drawer--${side}`} style=${style}>
+                ${side === 'top' || side === 'bottom' ? html`<div aria-hidden="true" class="cs-drawer__handle"><span class="cs-drawer__grip"></span></div>` : null}
+                ${title || showCloseButton ? html`<div class="cs-drawer__header">
+                    ${title ? html`<h2 class="cs-drawer__title">${title}</h2>` : null}
+                    ${showCloseButton ? html`<button type="button" class="cs-drawer__close" aria-label=${closeLabel}
                         @click=${() => this.close()}><span aria-hidden="true">×</span></button>` : null}
                 </div>` : null}
-                <div class="cs-drawer__body flex-1 overflow-y-auto px-4 py-3">${this.children}</div>
+                <div class="cs-drawer__body">${this.children}</div>
             </div>
         </dialog>`;
     }

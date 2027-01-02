@@ -28,7 +28,6 @@ it('preserves typography native variants and Item child actions through hydratio
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
@@ -80,7 +79,7 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await row.hover(); expect(await row.evaluate(el=>getComputedStyle(el).cursor)).toBe('auto');
     await page.evaluate(()=>window.update({compact:true,divider:false,variant:'h2'}));await browserExpect(page.locator('#changing')).toHaveRole('heading');expect(await row.evaluate(el=>getComputedStyle(el).paddingTop)).toBe('6px');expect(await row.evaluate(el=>getComputedStyle(el).borderBottomWidth)).toBe('0px');
     await page.evaluate(()=>window.update({variant:'ol'}));expect(await page.locator('#changing').evaluate(el=>el.tagName)).toBe('OL');await browserExpect(page.locator('#changing li')).toHaveText('Changed');
-    await page.emulateMedia({reducedMotion:'reduce'});expect(await row.evaluate(el=>getComputedStyle(el).transitionProperty)).toBe('none');
+    await page.emulateMedia({reducedMotion:'reduce'});expect(await row.evaluate(el=>getComputedStyle(el).transitionDuration)).toMatch(/^1e-05s/);
     await page.evaluate(()=>window.unmount());expect(await page.locator('.cs-item,.cs-typography').count()).toBe(0);await page.evaluate(()=>window.fresh());await edit.click();expect(await page.evaluate(()=>window.actions)).toBe(2);expect(errors).toEqual([]);
   } finally {
     await browser?.close();

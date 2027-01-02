@@ -24,11 +24,11 @@ it('preserves explicit icon choices and omits empty optional content', () => {
 });
 it('uses explicit status styling independently of English or translated text', () => {
     const neutral = render({ name: 'file.pdf', status: 'Upload failed' });
-    expect(neutral).toContain('Upload failed'); expect(neutral).not.toContain('text-success'); expect(neutral).not.toContain('text-destructive');
+    expect(neutral).toContain('Upload failed'); expect(neutral).toContain('cs-attachment__status--neutral');
     const failure = render({ name: 'file.pdf', status: 'Upload failed', statusVariant: 'error' });
-    expect(failure).toContain('text-destructive'); expect(failure).not.toContain('text-success');
+    expect(failure).toContain('cs-attachment__status--error');
     const success = render({ name: 'file.pdf', status: '完了', statusVariant: 'success' });
-    expect(success).toContain('text-success'); expect(success).not.toContain('text-destructive');
+    expect(success).toContain('cs-attachment__status--success');
     expect(success).not.toContain('aria-live'); expect(success).not.toContain('role="status"');
 });
 it('localizes removal while retaining escaped filename text', () => {

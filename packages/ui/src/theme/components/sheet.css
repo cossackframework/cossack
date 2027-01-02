@@ -1,0 +1,4 @@
+/* The rules that Sheet and Drawer share are in shared.css. */
+@layer components {
+    .cs-sheet__panel { border: 1px solid var(--border); }
+}

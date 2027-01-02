@@ -8,7 +8,7 @@ function output(props: Partial<SegmentBarProps> = {}) {
 }
 it('draws a segment per nonzero part and names the whole with each share', () => {
     const out = output();
-    expect(out.match(/<div class="h-full bg-chart-\d"[^>]*data-segment/g)).toHaveLength(2);
+    expect(out.match(/<div class="cs-segment-bar__segment"[^>]*background-color:var\(--chart-\d\)[^>]*data-segment/g)).toHaveLength(2);
     expect(out).toContain('width:75%');
     expect(out).toContain('aria-label="Files by kind: Images: 3 MB (75%), Video: 1 (25%), Audio: 0 (0%)"');
     expect(out).toContain('3 MB · 75%');

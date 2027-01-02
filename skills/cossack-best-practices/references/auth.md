@@ -20,16 +20,15 @@ Do not create `src/auth.ts` in such a project. In server code, import from `@cos
 ```typescript
 @Page()
 export default class Account extends Cossack {
-    @State() name = '';
+    name = server$(() => this.user?.name ?? '', { initial: '' });
 
-    async init() {
-        if (!this.user) { this.redirect('/auth/login'); return; }
-        this.name = this.user.name;
+    init() {
+        if (!this.user) this.redirect('/auth/login');
     }
 }
 ```
 
-The browser gets only `this.user.id`. Copy other values that the page shows into `@State`, or add them with `createApp({ publicUser })`.
+The browser gets only `this.user.id`. Read other values that the page shows with `server$`, or add them with `createApp({ publicUser })`.
 
 Protect a page or layout with `@Page({ middlewares: [guard.requireUser] })`, where `guard` comes from `createAuthorizer()` in `@cossackframework/auth`. A session is not a permission: also check access to the record in each `@Server()` method.
 
