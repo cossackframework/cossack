@@ -30,7 +30,6 @@ it('hydrates a labeled combobox and supports selection, cancellation, keyboard a
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
@@ -76,7 +75,7 @@ window.fresh=()=>{window.unmount();props={};draw();};
     await input.focus();await input.press('ArrowDown');
     await browserExpect(list).toBeVisible();await browserExpect(input).toBeFocused();
     await browserExpect(input).toHaveAttribute('aria-activedescendant','country-listbox-0');
-    expect(await input.evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none');
+    expect(await input.evaluate(el=>getComputedStyle(el).outlineWidth)).toBe('3px');
     const geometry=await page.evaluate(()=>{const input=document.querySelector('#country').getBoundingClientRect(),popup=document.querySelector('#country-listbox').getBoundingClientRect();return {input:input.width,popup:popup.width,left:popup.left,right:popup.right,viewport:innerWidth};});
     expect(Math.abs(geometry.input-geometry.popup)).toBeLessThan(1);
     expect(geometry.left).toBeGreaterThanOrEqual(0);expect(geometry.right).toBeLessThanOrEqual(geometry.viewport);

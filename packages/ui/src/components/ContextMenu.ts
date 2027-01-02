@@ -43,9 +43,9 @@ export class ContextMenu extends Cossack<ContextMenuProps> {
         };
         return html`<div ref=${(element: Element) => { this.contextElement = element as HTMLDivElement; }} id=${id} tabindex="0"
             aria-haspopup="menu" aria-expanded=${String(this.menu.expanded)} aria-controls=${`${id}-menu`} aria-disabled=${disabled ? 'true' : undefined}
-            class="cs-context-menu relative inline-block" ...=${context}>${this.children}
+            class="cs-context-menu" ...=${context}>${this.children}
             <div ref=${(element: Element) => { if (this.contextElement) this.menu.attach(element as HTMLDivElement, this.contextElement); }}
-                id=${`${id}-menu`} role="menu" tabindex="-1" popover="manual" class="cs-context-menu__panel min-w-[160px] bg-popover text-popover-foreground border rounded-md shadow-lg p-1 outline-none"
+                id=${`${id}-menu`} role="menu" tabindex="-1" popover="manual" class="cs-context-menu__panel"
                 ...=${panel}>${renderMenuItems(items, 'cs-context-menu')}</div>
         </div>`;
     }

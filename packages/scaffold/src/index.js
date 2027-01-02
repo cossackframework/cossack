@@ -375,6 +375,7 @@ const EXAMPLE_PATHS = new Set([
 ]);
 
 /** The CMS has its own screens for its content. */
+const TAILWIND_PACKAGES = ['@tailwindcss/vite', 'tailwindcss'];
 const RESOURCE_PATHS = ['src/pages/dashboard/[resource]/', 'src/dashboard/record-form.ts', 'src/services/resources.ts'];
 
 function capabilityFor(rel, recipe) {
@@ -573,14 +574,15 @@ function packageJson(recipe, projectName) {
   const devDependencies = {
     '@cossackframework/typescript-plugin': `^${templateVersion}`,
     '@types/node': dependencyVersion('@types/node'),
-    '@tailwindcss/vite': dependencyVersion('@tailwindcss/vite'),
     prettier: dependencyVersion('prettier'),
-    tailwindcss: dependencyVersion('tailwindcss'),
     tsx: dependencyVersion('tsx'),
     typescript: dependencyVersion('typescript'),
     vite: dependencyVersion('vite'),
     vitest: dependencyVersion('vitest'),
   };
+  if (recipe.resolvedFeatures.includes('ui')) {
+    for (const name of TAILWIND_PACKAGES) devDependencies[name] = dependencyVersion(name);
+  }
   if (recipe.resolvedFeatures.includes('studio')) {
     devDependencies['@cossackframework/studio'] = `^${templateVersion}`;
   }
@@ -1446,10 +1448,9 @@ function applyStyles(content, recipe) {
   if (recipe.config.theme !== 'default') imports.push(`@import "@cossackframework/ui/theme/themes/${recipe.config.theme}.css";`);
   if (recipe.resolvedFeatures.includes('cms')) imports.push('@import "@cossackframework/ui/theme/palettes.css";', `@import "${CMS_PACKAGE}/app/cms/blocks.css";`);
   const styled = content.replace(marker, imports.join('\n'));
-  // Tailwind does not scan node_modules.
-  const source = '@source "../node_modules/@cossackframework/ui/dist";';
   const served = recipe.resolvedFeatures.includes('cms') ? CMS_PACKAGE : mountsDashboard(recipe) ? DASHBOARD_PACKAGE : null;
-  return served ? styled.replace(source, `${source}\n@source "../node_modules/${served}/app/src";`) : styled;
+  // Tailwind does not scan node_modules.
+  return served ? styled.replace(imports.at(-1), `${imports.at(-1)}\n@source "../node_modules/${served}/app/src";`) : styled;
 }
 
 /** Older CMS projects do not use Workers Cache, and their entry must merge like that of a new project. */

@@ -125,23 +125,23 @@ export class Menubar extends Cossack<MenubarProps> {
         for (const [key, entry] of this.entries) if (!values.has(key)) { entry.menu.disconnect(); this.entries.delete(key); }
         const roving = menus.find(menu => menu.value === this.lastFocused)?.value ?? menus[0]?.value;
         return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} role="menubar" aria-label=${label} tabindex="-1"
-            class="cs-menubar inline-flex items-center gap-1 rounded-md bg-muted p-1" ...=${{ ...rest,
+            class="cs-menubar" ...=${{ ...rest,
                 '@keydown': menuEvent<ControlEvent<HTMLDivElement,KeyboardEvent>>(suppliedKey, event => this.keydown(event)),
                 '@focusin': menuEvent<ControlEvent<HTMLDivElement,FocusEvent>>(suppliedFocus, event => { const owned = this.owner(event.target as Node); if (owned) this.focusValue(owned[0]); }),
             }}>
             ${repeat(menus, menu => menu.value, menu => {
                 const entry = this.entry(menu.value), triggerProps = menu.triggerProps ?? {}, panelProps = menu.menuProps ?? {};
                 const triggerId = `${id}-trigger-${encodeURIComponent(menu.value)}`, panelId = `${id}-menu-${encodeURIComponent(menu.value)}`;
-                return html`<div role="none" class="cs-menubar__item relative">
+                return html`<div role="none" class="cs-menubar__item">
                     <button ref=${(element: Element) => { entry.trigger = element as HTMLButtonElement; }} id=${triggerId} type="button" role="menuitem"
                         aria-haspopup="menu" aria-controls=${panelId} aria-expanded=${String(entry.menu.expanded)} aria-disabled=${String(!!this.props.disabled || !!menu.disabled)} tabindex=${roving === menu.value ? 0 : -1}
-                        class="cs-menubar__trigger group px-3 py-1.5 text-sm font-medium rounded-sm cursor-pointer border-none inline-flex items-center bg-transparent text-muted-foreground hover:bg-accent aria-expanded:bg-accent aria-expanded:text-accent-foreground aria-disabled:opacity-50 aria-disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                        class="cs-menubar__trigger"
                         ...=${{ ...triggerProps,
                             '@click': menuEvent<ControlEvent<HTMLButtonElement,PointerEvent>>(triggerProps['@click'], () => { if (entry.menu.expanded) entry.menu.close(); else this.open(menu.value); }),
                             '@pointerenter': menuEvent<ControlEvent<HTMLButtonElement,PointerEvent>>(triggerProps['@pointerenter'], event => { if (event.pointerType !== 'touch' && [...this.entries.values()].some(item => item.menu.expanded)) this.open(menu.value); }),
-                        }}>${menu.label}${chevron ? html`<span aria-hidden="true" class="ml-1 inline-flex transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none">${component(Icon, { entry: altArrowDownIcon, size: 16 })}</span>` : null}</button>
+                        }}>${menu.label}${chevron ? html`<span aria-hidden="true" class="cs-menubar__chevron">${component(Icon, { entry: altArrowDownIcon, size: 16 })}</span>` : null}</button>
                     <div ref=${(element: Element) => { entry.panel = element as HTMLDivElement; if (entry.trigger) entry.menu.attach(entry.panel, entry.trigger); }} id=${panelId} role="menu" aria-labelledby=${triggerId} tabindex="-1" popover="auto"
-                        class="cs-menubar__dropdown cs-menu-popover bg-popover text-popover-foreground border rounded-md shadow-lg p-1 min-w-[160px] outline-none"
+                        class="cs-menubar__dropdown cs-menu-popover"
                         ...=${{ ...panelProps, '@click': menuEvent<ControlEvent<HTMLDivElement,PointerEvent>>(panelProps['@click'], event => entry.menu.click(event)) }}>${renderMenuItems(menu.items ?? [], 'cs-menubar__dropdown')}</div>
                 </div>`;
             })}

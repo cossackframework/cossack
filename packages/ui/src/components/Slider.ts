@@ -1,5 +1,5 @@
 import type { RangeAttributes } from "../native-attributes";
-import { html, classMap, live } from "@cossackframework/renderer";
+import { html, live } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SliderProps = RangeAttributes & {
@@ -35,20 +35,11 @@ export class Slider extends Cossack<SliderProps> {
             throw new Error('Slider requires finite values, max >= min and a positive step.');
         }
 
-        const classes = classMap({
-            "cs-slider": true,
-            "w-full cursor-pointer": true,
-            "disabled:opacity-50 disabled:cursor-not-allowed": true,
-        });
-
-        const style = "accent-color: var(--color-primary);";
-
         // Set min and max before the value, or the browser limits the value to the old range.
         return html`
             <input
                 type="range"
-                class=${classes}
-                style=${style}
+                class="cs-slider"
                 min=${min}
                 max=${max}
                 step=${step}

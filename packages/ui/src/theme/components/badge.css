@@ -1,0 +1,49 @@
+@layer components {
+    .cs-badge {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 0.25rem;
+        width: fit-content;
+        padding: 0.125rem 0.5rem;
+        border: 1px solid transparent;
+        border-radius: calc(var(--radius) - 2px);
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1rem;
+        white-space: nowrap;
+    }
+    .cs-badge--default {
+        background-color: var(--primary);
+        color: var(--primary-foreground);
+    }
+    .cs-badge--secondary {
+        background-color: var(--secondary);
+        color: var(--secondary-foreground);
+    }
+    .cs-badge--success {
+        background-color: color-mix(in oklab, var(--success) 10%, transparent);
+        color: var(--success-text);
+    }
+    .cs-badge--warning {
+        background-color: color-mix(in oklab, var(--warning) 10%, transparent);
+        color: var(--warning-text);
+    }
+    .cs-badge--destructive {
+        background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+        color: var(--destructive);
+    }
+    .cs-badge--outline {
+        border-color: var(--input);
+        color: var(--foreground);
+    }
+    .cs-badge svg {
+        flex-shrink: 0;
+        width: 0.75rem;
+        height: 0.75rem;
+    }
+    .cs-badge:focus-visible {
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+}

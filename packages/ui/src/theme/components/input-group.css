@@ -1,0 +1,51 @@
+@layer components {
+    .cs-input-group {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--background);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+    .cs-input-group:focus-within {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-input-group:has(> input[aria-invalid="true"]) {
+        border-color: var(--destructive);
+        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    }
+    .cs-input-group__input {
+        flex: 1;
+        min-width: 0;
+        height: 2.25rem;
+        padding-inline: 0.75rem;
+        outline: none;
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-input-group__input::placeholder { color: var(--muted-foreground); }
+    .cs-input-group__input:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-input-group__prefix,
+    .cs-input-group__suffix {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-input-group__prefix { padding-left: 0.75rem; }
+    .cs-input-group__suffix { padding-right: 0.75rem; }
+    .cs-input-group__prefix svg,
+    .cs-input-group__suffix svg {
+        width: 1rem;
+        height: 1rem;
+    }
+}

@@ -20,10 +20,10 @@ export class HoverCard extends Cossack<HoverCardProps> {
         const { id, label, content, contentProps = {}, openDelay: _openDelay, closeDelay: _closeDelay, disabled: _disabled, side: _side, ...rest } = this.props;
         validateHover(id, this.props);
         if (typeof label !== 'string' || !label.trim()) throw new Error('HoverCard requires a nonempty label.');
-        return html`<div ref=${(element: Element) => { this.wrapper = element as HTMLDivElement; }} class="cs-hover-card__wrapper relative inline-flex" ...=${rest}>
+        return html`<div ref=${(element: Element) => { this.wrapper = element as HTMLDivElement; }} class="cs-hover-card__wrapper" ...=${rest}>
             ${this.children}
             <div ref=${(element: Element) => { this.popoverRef.value = element as HTMLDivElement; if (this.wrapper) this.hover.attach(element as HTMLElement, this.wrapper); }}
-                id=${id} role="dialog" aria-label=${label} popover="manual" class="cs-hover-card bg-popover text-popover-foreground border rounded-lg shadow-lg p-4 w-64 outline-none"
+                id=${id} role="dialog" aria-label=${label} popover="manual" class="cs-hover-card"
                 ...=${contentProps}>${content}</div>
         </div>`;
     }

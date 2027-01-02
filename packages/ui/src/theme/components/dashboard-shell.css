@@ -1,0 +1,272 @@
+@layer components {
+    .cs-dashboard-shell {
+        --dashboard-header-height: 3.5rem;
+        display: flex;
+        min-height: 100vh;
+        background-color: var(--background);
+    }
+
+    .cs-dashboard-shell__menu {
+        inset-block: 0;
+        inset-inline: 0 auto;
+        max-width: 85vw;
+        height: 100dvh;
+        overflow: visible;
+        background-color: transparent;
+        box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        color: var(--foreground);
+    }
+    .cs-dashboard-shell__menu::backdrop { background-color: rgb(0 0 0 / 0.5); }
+
+    .cs-dashboard-shell__brand {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+    }
+    .cs-dashboard-shell__mark {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+    }
+    .cs-dashboard-shell__logo {
+        flex-shrink: 0;
+        width: auto;
+        max-width: 6rem;
+        height: 1.5rem;
+        object-fit: contain;
+    }
+    .cs-dashboard-shell__logo--only {
+        max-width: 10rem;
+        height: 2rem;
+    }
+    .cs-dashboard-shell__name {
+        overflow: hidden;
+        color: var(--foreground);
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.25rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cs-dashboard-shell__icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .cs-dashboard-shell__icon svg {
+        width: 1rem;
+        height: 1rem;
+    }
+    .cs-dashboard-shell__theme {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 0.375rem 0.5rem;
+        border-radius: calc(var(--radius) - 2px);
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+    }
+    .cs-sidebar--icon-rail .cs-dashboard-shell__theme { padding-inline: 0; }
+    .cs-dashboard-shell__theme-light,
+    .dark .cs-dashboard-shell__theme-dark {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .cs-dashboard-shell__theme-dark,
+    .dark .cs-dashboard-shell__theme-light { display: none; }
+    .cs-dashboard-shell__divider {
+        height: 1px;
+        margin-block: 0.25rem;
+        background-color: var(--border);
+    }
+
+    .cs-dashboard-shell__account {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        width: 100%;
+        padding: 0.25rem 0.375rem;
+        border-radius: calc(var(--radius) - 2px);
+        text-align: left;
+    }
+    .cs-sidebar--icon-rail .cs-dashboard-shell__account { justify-content: center; }
+    .cs-dashboard-shell__account-text {
+        flex: 1;
+        min-width: 0;
+    }
+    .cs-dashboard-shell__account-text > * {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .cs-dashboard-shell__account-details { padding: 0.5rem 0.75rem; }
+    .cs-dashboard-shell__account-name {
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+    }
+    .cs-dashboard-shell__account-email {
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+    .cs-dashboard-shell__account-arrow { color: var(--muted-foreground); }
+    .cs-sidebar--icon-rail :is(.cs-dashboard-shell__theme-label, .cs-dashboard-shell__theme + .cs-dashboard-shell__divider, .cs-dashboard-shell__account-text, .cs-dashboard-shell__account-arrow) { display: none; }
+    .cs-dashboard-shell__menu-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--radius) - 4px);
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: left;
+        cursor: pointer;
+    }
+    .cs-dashboard-shell__menu-item--danger { color: var(--destructive); }
+
+    .cs-dashboard-shell__content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .cs-dashboard-shell__header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 0.5rem;
+        height: 3.5rem;
+        padding-inline: 0.75rem;
+        border-bottom-width: 1px;
+        background-color: var(--background);
+    }
+    .cs-dashboard-shell__menu-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: calc(var(--radius) - 2px);
+        color: var(--foreground);
+        cursor: pointer;
+    }
+    .cs-dashboard-shell__main {
+        flex: 1;
+        padding: 1rem;
+        overflow-x: hidden;
+    }
+    .cs-dashboard-shell__error {
+        margin-bottom: 1rem;
+        color: var(--destructive);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-dashboard-shell__notices { margin-bottom: 1.5rem; }
+    .cs-dashboard-shell__notices > :not(:last-child) { margin-bottom: 0.5rem; }
+    .cs-dashboard-shell__notice { display: block; }
+
+    .cs-dashboard-shell__taskbar {
+        position: sticky;
+        bottom: 0;
+        z-index: 30;
+        display: none;
+        align-items: center;
+        gap: 0.25rem;
+        height: 2.5rem;
+        padding-inline: 0.75rem;
+        border-top-width: 1px;
+        background-color: color-mix(in oklab, var(--background) 95%, transparent);
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        line-height: 1rem;
+        backdrop-filter: blur(8px);
+    }
+    .cs-dashboard-shell__taskbar-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        height: 1.75rem;
+        padding-inline: 0.5rem;
+        border-radius: calc(var(--radius) - 2px);
+        cursor: pointer;
+    }
+    .cs-dashboard-shell__taskbar-item--warning { color: var(--warning-text); }
+    .cs-dashboard-shell__taskbar-item--error { color: var(--destructive); }
+    .cs-dashboard-shell:not(:has(#screen-options)) [popovertarget="screen-options"],
+    .cs-dashboard-shell:not(:has(#screen-help)) [popovertarget="screen-help"] { display: none; }
+    .cs-dashboard-shell__taskbar .cs-dashboard-shell__logo {
+        max-width: 4rem;
+        height: 1rem;
+    }
+    .cs-dashboard-shell__taskbar .cs-dashboard-shell__logo--only {
+        max-width: 7rem;
+        height: 1.5rem;
+    }
+    .cs-dashboard-shell__taskbar .cs-dashboard-shell__name {
+        max-width: 10rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1rem;
+    }
+    .cs-dashboard-shell__taskbar-separator {
+        width: 1px;
+        height: 1rem;
+        margin-inline: 0.25rem;
+        background-color: var(--border);
+    }
+    .cs-dashboard-shell__status-count {
+        padding: 1px 0.375rem;
+        border-radius: 9999px;
+        background-color: var(--muted);
+        color: var(--foreground);
+        font-size: 0.7rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .cs-dashboard-shell__taskbar-spacer { flex: 1; }
+    .cs-dashboard-shell__copyright { padding-inline: 0.5rem; }
+
+    @media (hover: hover) {
+        .cs-dashboard-shell__theme:hover {
+            background-color: var(--accent);
+            color: var(--accent-foreground);
+        }
+        .cs-dashboard-shell__menu-item:hover,
+        .cs-dashboard-shell__menu-button:hover { background-color: var(--muted); }
+        .cs-dashboard-shell__taskbar-item:hover {
+            background-color: var(--muted);
+            color: var(--foreground);
+        }
+    }
+    @media (width >= 40rem) {
+        .cs-dashboard-shell__main { padding: 2rem; }
+    }
+    @media (width >= 48rem) {
+        .cs-dashboard-shell { --dashboard-header-height: 0px; }
+        .cs-dashboard-shell__menu { display: contents; }
+        .cs-dashboard-shell__header { display: none; }
+        .cs-dashboard-shell__taskbar { display: flex; }
+    }
+
+    .cs-dashboard-shell__main:has([data-settings-toolbar]) { overflow: visible; }
+    .cs-dashboard-shell__main:has([data-subnav]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0;
+    }
+    .cs-dashboard-shell__main:has([data-subnav]) .cs-dashboard-shell__notices { margin: 1rem; }
+}

@@ -22,6 +22,6 @@ export class Skeleton extends Cossack<SkeletonProps> {
         const h = circle ? w : skeletonDimension(height ?? '1em', 'height');
         const suppliedStyle = style instanceof IfDefinedResult ? style.value : style;
         const dimensions = `width:${w};height:${h};${typeof suppliedStyle === 'string' ? suppliedStyle : ''}`;
-        return html`<div class=${`cs-skeleton animate-pulse motion-reduce:animate-none bg-muted ${circle ? 'rounded-full' : 'rounded-md'}`} style=${dimensions} aria-hidden="true" ...=${rest}></div>`;
+        return html`<div class=${`cs-skeleton${circle ? ' cs-skeleton--circle' : ''}`} style=${dimensions} aria-hidden="true" ...=${rest}></div>`;
     }
 }

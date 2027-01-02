@@ -20,7 +20,6 @@ export type InputOTPProps = OTPAttributes & {
     autocomplete?: 'one-time-code' | 'off';
 };
 
-const SIZES = { sm: 'size-9 text-base', default: 'size-11 text-lg', lg: 'size-12 text-xl' };
 const digits = (value: string, length: number) => value.replace(/[^0-9]/g, '').slice(0, length);
 type Listener<E extends Event> = ((event: E) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
 
@@ -78,20 +77,17 @@ export class InputOTP extends Cossack<InputOTPProps> {
             '@keyup': compose<ControlEvent<HTMLInputElement, KeyboardEvent>>(event => this.selection(event), rest['@keyup']),
             '@click': compose<ControlEvent<HTMLInputElement, PointerEvent>>(event => this.click(event), rest['@click']),
         };
-        return html`<div class="cs-input-otp group/otp relative inline-flex items-center gap-2">
+        return html`<div class=${classMap({ 'cs-input-otp': true, [`cs-input-otp--${size}`]: size !== 'default' })}>
             <input ref=${(input: Element) => this.connectInput(input as HTMLInputElement)} type="text" inputmode="numeric" autocomplete=${autocomplete} maxlength=${length} minlength=${length}
                 pattern=${`[0-9]{${length}}`} .value=${live(nativeValue)}
-                class="cs-input-otp__input absolute inset-0 z-10 h-full w-full min-w-0 opacity-0 cursor-text disabled:cursor-not-allowed read-only:cursor-default"
+                class="cs-input-otp__input"
                 ...=${{ ...rest, ...events }} />
             ${Array.from({ length }, (_, index) => html`<span aria-hidden="true" class=${classMap({
-                'cs-input-otp__box pointer-events-none relative inline-flex items-center justify-center shrink-0 rounded-md border border-input text-center font-medium shadow-xs': true,
-                'group-has-[>input:disabled]/otp:opacity-50 group-has-[>input[aria-invalid=true]]/otp:border-destructive': true,
-                'border-ring ring-ring/50 ring-[3px]': this.focused && this.start === this.end && index === Math.min(this.start, length - 1),
-                'bg-background text-foreground': !(this.focused && index >= this.start && index < this.end),
-                'bg-accent text-accent-foreground': this.focused && index >= this.start && index < this.end,
-                [SIZES[size]]: true,
+                'cs-input-otp__box': true,
+                'cs-input-otp__box--active': this.focused && this.start === this.end && index === Math.min(this.start, length - 1),
+                'cs-input-otp__box--selected': this.focused && index >= this.start && index < this.end,
             })}>${code[index] ?? ''}${this.focused && this.start === this.end && this.start === index && !code[index]
-                ? html`<span class="h-5 w-px bg-current"></span>` : null}</span>`)}
+                ? html`<span class="cs-input-otp__caret"></span>` : null}</span>`)}
         </div>`;
     }
 

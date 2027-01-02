@@ -1,0 +1,41 @@
+@layer components {
+    .cs-progress {
+        width: 100%;
+        height: 0.5rem;
+        overflow: hidden;
+        border-radius: 9999px;
+        background-color: var(--muted);
+    }
+    .cs-progress--sm { height: 0.25rem; }
+    .cs-progress--lg { height: 0.75rem; }
+    .cs-progress__bar {
+        position: relative;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 9999px;
+        background-color: var(--primary);
+        transition: width 300ms ease;
+    }
+    .cs-progress[data-state="indeterminate"] .cs-progress__bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.3) 50%,
+            transparent 100%
+        );
+        transform: translateX(-100%);
+        animation: cs-shimmer 1.8s ease-in-out infinite;
+    }
+    @keyframes cs-shimmer {
+        100% {
+            transform: translateX(100%);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .cs-progress[data-state="indeterminate"] .cs-progress__bar::after { animation: none; }
+    }
+}

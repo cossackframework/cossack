@@ -1,5 +1,5 @@
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
-import { html, classMap, live, repeat } from "@cossackframework/renderer";
+import { html, live, repeat } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type RadioGroupItem = { value: string; label?: unknown; disabled?: boolean; id?: string };
@@ -35,23 +35,11 @@ export class RadioGroup extends Cossack<RadioGroupProps> {
             values.add(item.value);
         }
 
-        const groupClasses = classMap({
-            "cs-radio-group": true,
-            "flex flex-col gap-2": orientation === "vertical",
-            "flex flex-row gap-4": orientation === "horizontal",
-        });
-
         return html`
-            <div class=${groupClasses} role="radiogroup" aria-orientation=${orientation} ...=${rest}>
+            <div class="cs-radio-group" role="radiogroup" aria-orientation=${orientation} ...=${rest}>
                 ${repeat(items, item => item.value,
                     (item) => html`
-                        <label
-                            class=${classMap({
-                                "cs-radio-group__item": true,
-                                "inline-flex items-center gap-2 text-sm text-foreground cursor-pointer": true,
-                                "has-[>input:disabled]:opacity-50 has-[>input:disabled]:cursor-not-allowed": true,
-                            })}
-                        >
+                        <label class="cs-radio-group__item">
                             <input
                                 type="radio"
                                 name=${name}
@@ -65,7 +53,7 @@ export class RadioGroup extends Cossack<RadioGroupProps> {
                                     const input = event.currentTarget as HTMLInputElement;
                                     if (input.checked) onValueChange?.(input.value, event as ControlEvent<HTMLInputElement>);
                                 }}
-                                class="cs-radio-group__input disabled:cursor-not-allowed size-4 shrink-0 border border-input text-primary accent-primary outline-none transition-[color,box-shadow] focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:border-ring"
+                                class="cs-radio-group__input"
                             />
                             ${item.label ?? item.value}
                         </label>

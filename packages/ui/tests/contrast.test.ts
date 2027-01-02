@@ -38,7 +38,7 @@ const AA = 4.5;
 
 describe.each(['neutral', 'zinc', 'gray', 'slate', 'stone'])('contrast of the %s palette', palette => {
     it.each([':root', '.dark'] as const)('is AA for destructive buttons, badges and alerts in %s', selector => {
-        const theme = { ...tokens(read('theme.css'), selector), ...tokens(read(`themes/${palette}.css`), selector) };
+        const theme = { ...tokens(read('tokens.css'), selector), ...tokens(read(`themes/${palette}.css`), selector) };
         const color = theme.destructive!;
         for (const surface of ['background', 'card', 'popover']) {
             const back = theme[surface]!, tinted = over(color, back, 0.1);

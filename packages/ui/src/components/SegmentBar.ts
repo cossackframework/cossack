@@ -20,7 +20,7 @@ export type SegmentBarProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'a
     legend?: boolean;
 };
 
-const COLORS = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5'];
+const color = (index: number) => `background-color:var(--chart-${index % 5 + 1})`;
 
 @Component()
 export class SegmentBar extends Cossack<SegmentBarProps> {
@@ -39,15 +39,15 @@ export class SegmentBar extends Cossack<SegmentBarProps> {
         const share = (value: number) => total ? Math.round(value / total * 1000) / 10 : 0;
         const text = (item: SegmentBarItem) => item.valueText ?? String(item.value);
         const summary = items.map(item => `${item.label}: ${text(item)} (${share(item.value)}%)`).join(', ');
-        return html`<div class="cs-segment-bar space-y-3" ...=${rest}>
-            <div class="flex h-3 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label=${`${label}: ${summary || '0'}`}>
-                ${items.map((item, index) => item.value > 0 ? html`<div class=${`h-full ${COLORS[index % COLORS.length]}`} style=${`width:${item.value / total * 100}%`} data-segment=${item.id}></div>` : null)}
+        return html`<div class="cs-segment-bar" ...=${rest}>
+            <div class="cs-segment-bar__bar" role="img" aria-label=${`${label}: ${summary || '0'}`}>
+                ${items.map((item, index) => item.value > 0 ? html`<div class="cs-segment-bar__segment" style=${`width:${item.value / total * 100}%;${color(index)}`} data-segment=${item.id}></div>` : null)}
             </div>
-            ${legend ? html`<ul class="cs-segment-bar__legend grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-                ${items.map((item, index) => html`<li class="flex items-center gap-2" data-segment=${item.id}>
-                    <span aria-hidden="true" class=${`size-2.5 shrink-0 rounded-sm ${COLORS[index % COLORS.length]}`}></span>
-                    <span class="min-w-0 flex-1 truncate text-foreground">${item.label}</span>
-                    <span class="tabular-nums text-muted-foreground">${text(item)} · ${share(item.value)}%</span>
+            ${legend ? html`<ul class="cs-segment-bar__legend">
+                ${items.map((item, index) => html`<li class="cs-segment-bar__item" data-segment=${item.id}>
+                    <span aria-hidden="true" class="cs-segment-bar__swatch" style=${color(index)}></span>
+                    <span class="cs-segment-bar__label">${item.label}</span>
+                    <span class="cs-segment-bar__value">${text(item)} · ${share(item.value)}%</span>
                 </li>`)}
             </ul>` : null}
         </div>`;

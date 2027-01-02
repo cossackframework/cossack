@@ -35,7 +35,7 @@ it.each(['package','ejected'])('renders the %s metric list with native values, e
       try{await fs.writeFile(path.join(root,'DashboardStat.ts'),UI_COMPONENTS['dashboard-stat'].template());}finally{spy.mockRestore();}
     }
     await fs.writeFile(path.join(root,'index.html'),`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app">${minifyHtml(renderToString(template(),{hydrate:true}))}</main><script type="module" src="/main.js"></script></body></html>`);
-    await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};\n@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};`);
+    await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};`);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';import {html,component,hydrate,render,ifDefined} from '@cossackframework/renderer';
 import {DashboardStat} from '${kind==='package'?'@cossackframework/ui/blocks':'./DashboardStat.ts'}';
@@ -70,7 +70,6 @@ hydrate(template(current()),container);window.retained=originalList===container.
     await list.locator('[data-stat-id="cost"] dt').click();expect(await page.evaluate(()=>window.targets)).toEqual(['UL']);
     await browserExpect(list.locator('[data-stat-id="cost"]')).toContainText('Increase: +2 this month · Unfavorable');
     await browserExpect(list.locator('[data-stat-id="errors"]')).toContainText('Decrease: -3 this month · Favorable');
-    await browserExpect(list.locator('[data-stat-id="zero"] .cs-dashboard-stat__change')).toHaveClass(/text-muted-foreground/);
     for(const dark of [false,true]){
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
       const colors=await list.locator('.cs-dashboard-stat__change').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).color));expect(new Set(colors).size).toBe(3);

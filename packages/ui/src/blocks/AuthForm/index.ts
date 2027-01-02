@@ -117,16 +117,16 @@ export class AuthForm extends Cossack<AuthFormProps> {
         };
         const fieldError = (field: 'name' | 'email' | 'password') => this.feedback?.fieldErrors?.[field];
         const help = (field: 'name' | 'email' | 'password') => fieldError(field)
-            ? html`<p id=${`${id}-${field}-error`} class="text-sm text-destructive">${fieldError(field)}</p>` : null;
-        return html`<div id=${id} class="cs-auth-form w-full max-w-sm mx-auto" ...=${root}>
-            <h2 id=${`${id}-title`} class="mb-6 text-center text-2xl font-bold text-foreground">${signup ? labels.signupTitle : labels.loginTitle}</h2>
-            ${providers.length ? html`<div class="mb-4 flex flex-col gap-2">${repeat(providers, provider => provider.id, provider => component(Button, {
+            ? html`<p id=${`${id}-${field}-error`} class="cs-auth-form__field-error">${fieldError(field)}</p>` : null;
+        return html`<div id=${id} class="cs-auth-form" ...=${root}>
+            <h2 id=${`${id}-title`} class="cs-auth-form__title">${signup ? labels.signupTitle : labels.loginTitle}</h2>
+            ${providers.length ? html`<div class="cs-auth-form__providers">${repeat(providers, provider => provider.id, provider => component(Button, {
                 type: 'button', variant: 'outline', disabled: unavailable || !this.hydrated,
                 'data-provider': provider.id, '@click': (event) => this.social(provider.id, event.currentTarget),
             }, provider.label))}</div>` : null}
             <form ...=${nativeForm} id=${`${id}-form`} method="post" aria-labelledby=${`${id}-title`} aria-busy=${busy}
                 @submit=${suppliedSubmit instanceof PreventDefaultResult ? preventDefault(submit, { novalidate: false }) : submit}>
-                <fieldset ?disabled=${unavailable} class="space-y-4 border-0 p-0 m-0 min-w-0">
+                <fieldset ?disabled=${unavailable} class="cs-auth-form__fields">
                     ${signup ? html`<div>${component(Label, { for: `${id}-name` }, labels.name)}
                         ${component(Input, { id: `${id}-name`, name: 'name', type: 'text', autocomplete: 'name',
                             'aria-invalid': !!fieldError('name'), 'aria-describedby': ifDefined(fieldError('name') ? `${id}-name-error` : undefined),
@@ -143,9 +143,9 @@ export class AuthForm extends Cossack<AuthFormProps> {
                             '@input': () => this.clearField('password') })}${help('password')}</div>
                     ${component(Button, { type: 'submit', block: true, disabled: unavailable || !this.hydrated }, signup ? labels.signupSubmit : labels.loginSubmit)}
                 </fieldset>
-                <div role="alert" class="mt-2 text-sm text-destructive">${this.feedback?.error ?? ''}</div>
-                <div role="status" class="mt-2 text-sm text-muted-foreground">${busy ? labels.pending : ''}</div>
-                ${!this.hydrated ? html`<p class="text-sm text-muted-foreground">${labels.javascriptRequired}</p>` : null}
+                <div role="alert" class="cs-auth-form__error">${this.feedback?.error ?? ''}</div>
+                <div role="status" class="cs-auth-form__status">${busy ? labels.pending : ''}</div>
+                ${!this.hydrated ? html`<p class="cs-auth-form__note">${labels.javascriptRequired}</p>` : null}
             </form>
             ${component(Button, { type: 'button', variant: 'link', disabled: unavailable || !this.hydrated,
                 '@click': () => this.changeMode() }, signup ? labels.loginSwitch : labels.signupSwitch)}

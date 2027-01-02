@@ -25,10 +25,9 @@ export class ColorPicker extends Cossack<ColorPickerProps> {
 
     render() {
         const { id, value = "", label, disabled = false } = this.props;
-        const size = this.props.class ?? "h-8 w-8";
-        return html`<span class=${`cs-color-picker relative inline-flex shrink-0 overflow-hidden rounded-md border border-border shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50 ${disabled ? "opacity-50" : "cursor-pointer"} ${size}`}
+        return html`<span class=${`cs-color-picker ${this.props.class ?? ""}`}
             style=${`background: ${value || "transparent"}`} title=${label}>
-            <input type="color" id=${id} class="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" .value=${HEX.test(value) ? value : "#000000"}
+            <input type="color" id=${id} class="cs-color-picker__input" .value=${HEX.test(value) ? value : "#000000"}
                 aria-label=${label} ?disabled=${disabled} @input=${(event: Event) => this.pick(event)} />
         </span>`;
     }

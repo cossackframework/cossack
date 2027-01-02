@@ -504,7 +504,7 @@ export default class EntriesPage extends Cossack {
             return html`<button type="button" data-action=${entry.id ?? ''} class=${`${tone} cursor-pointer border-none bg-transparent p-0 text-xs hover:underline`}
                 @click=${() => builtin ? this.runBuiltin(row, entry.id!) : this.pickAction(row, entry)}>${entry.label}</button>`;
         }).filter(item => item !== null);
-        return html`<div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-80 group-hover:opacity-100 focus-within:opacity-100" data-quick-actions>${items.flatMap((item, index) => index ? [separator, item] : [item])}</div>`;
+        return html`<div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-80 [tr:hover_&]:opacity-100 focus-within:opacity-100" data-quick-actions>${items.flatMap((item, index) => index ? [separator, item] : [item])}</div>`;
     }
 
     private optionalColumns(): { id: string; label: string }[] {

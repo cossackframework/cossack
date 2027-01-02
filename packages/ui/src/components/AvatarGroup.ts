@@ -45,17 +45,15 @@ export class AvatarGroup extends Cossack<AvatarGroupProps> {
         const overflowName = overflow ? overflowLabel(overflow) : '';
         if (overflow && (typeof overflowName !== 'string' || !overflowName.trim())) throw new Error('AvatarGroup overflowLabel must return nonempty text.');
         const edge = direction === 'row' ? 'margin-inline-start' : 'margin-inline-end';
-        const ringStyle = ring ? 'box-shadow:0 0 0 2px var(--color-card,var(--color-background,#fff));' : '';
-        const radius = shape === 'circle' ? '50%' : '0.375rem';
-        const itemStyle = (index: number) => `${edge}:${index ? -overlap : 0}px;border-radius:${radius};${ringStyle}`;
-        return html`<div class=${`cs-avatar-group inline-flex items-center ${direction === 'row-reverse' ? 'flex-row-reverse' : ''}`}
+        const itemStyle = (index: number) => `${edge}:${index ? -overlap : 0}px;`;
+        return html`<div class=${`cs-avatar-group cs-avatar-group--${shape} cs-avatar-group--${direction}${ring ? ' cs-avatar-group--ring' : ''}`}
             role="group" aria-label=${label} ...=${rest}>
-            ${repeat(visible, item => item.value, (item, index) => html`<span class="cs-avatar-group__item inline-flex shrink-0" data-value=${item.value} style=${itemStyle(index)}>
+            ${repeat(visible, item => item.value, (item, index) => html`<span class="cs-avatar-group__item" data-value=${item.value} style=${itemStyle(index)}>
                 ${component(Avatar, { src: item.src, alt: item.alt, size, shape })}
             </span>`)}
-            ${overflow ? html`<span class="cs-avatar-group__overflow inline-flex shrink-0 items-center justify-center bg-muted text-muted-foreground font-medium select-none"
+            ${overflow ? html`<span class="cs-avatar-group__overflow"
                 style=${`${itemStyle(visible.length)}width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;`}>
-                <span aria-hidden="true">+${overflow}</span><span class="sr-only">${overflowName}</span>
+                <span aria-hidden="true">+${overflow}</span><span class="cs-sr-only">${overflowName}</span>
             </span>` : null}
         </div>`;
     }

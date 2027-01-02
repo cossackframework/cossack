@@ -7,7 +7,7 @@ it('renders a read-only, named field with a Copy button', () => {
     expect(output).toMatch(/<input[^>]*readonly/);
     expect(output).toContain('aria-label="New API key"');
     expect(output).toContain('value="sk_live_1"');
-    expect(output).toContain('font-mono');
+    expect(output).toContain('cs-copy-field__value--mono');
     expect(output).toContain('id="key"');
     expect(output).toMatch(/class="[^"]*cs-copy-field[^"]*mt-2|class="[^"]*mt-2[^"]*cs-copy-field/);
     expect(output).toMatch(/>\s*Copy\s*</);
@@ -17,7 +17,7 @@ it('renders a read-only, named field with a Copy button', () => {
 it('shows a multi-line value in a text area, with plain text when asked', () => {
     const output = renderToString(component(CopyField, { label: 'Recovery codes', value: 'a1\nb2\nc3', mono: false }));
     expect(output).toMatch(/<textarea[^>]*rows="3"/);
-    expect(output).not.toContain('font-mono');
+    expect(output).not.toContain('cs-copy-field__value--mono');
 });
 
 it('requires a label and a string value', () => {
