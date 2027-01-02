@@ -75,25 +75,19 @@ describe("Button", () => {
         );
         expect(out).toContain("cs-button--destructive");
         expect(out).toContain("cs-button--lg");
-        expect(out).toContain("w-full");
+        expect(out).toContain("cs-button--block");
         expect(out).toContain("Delete");
+    });
+
+    it("names only the variant with the default class", () => {
+        expect(renderComp(Button, { variant: "outline" }, "Save")).not.toContain("cs-button--default");
+        expect(renderComp(Button, { size: "sm" }, "Save")).toContain("cs-button--default");
+        expect(renderComp(Input, { variant: "error" })).not.toContain("cs-input--default");
     });
 
     it("renders the icon size variant", () => {
         const out = renderComp(Button, { size: "icon" }, "X");
         expect(out).toContain("cs-button--icon");
-    });
-
-    it("uses shadcn hover/focus conventions", () => {
-        const out = renderComp(Button, { variant: "default" }, "Save");
-        expect(out).toContain("hover:bg-primary/90");
-        expect(out).toContain("focus-visible:ring-ring/50");
-    });
-
-    it("keeps the outline surface transparent", () => {
-        const out = renderComp(Button, { variant: "outline" }, "Outline");
-        expect(out).toContain("bg-transparent");
-        expect(out).not.toContain("bg-background");
     });
 
     it("forwards arbitrary attributes via spread", () => {
@@ -115,7 +109,6 @@ describe("Input", () => {
     it("applies the error variant", () => {
         const out = renderComp(Input, { variant: "error" });
         expect(out).toContain("cs-input--error");
-        expect(out).toContain("border-destructive");
     });
 });
 

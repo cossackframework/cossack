@@ -208,6 +208,7 @@ html`<${DataTable<Row>} id="orders" ... />`;
 - `event.currentTarget` is the control. Read it before an `await`.
 - Set `type` on a Button in a form.
 - Input's `size` is `default`, `sm` or `lg`.
+- A class that you pass to Button, Input or Modal wins over the style of the component, also on hover. Add a `hover:` class when you change the background.
 - Give each control a `Label` with `for`, or an `aria-label`.
 - Input supports `.value`, `.checked`, `bind()` and `live()`.
 - Form's `submit` callback prevents navigation and turns off native validation. Set

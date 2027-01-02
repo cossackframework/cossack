@@ -48,7 +48,7 @@ export class OptimisticCounter extends Cossack {
 
                 <div class="flex gap-2.5 items-center">
                     ${component(Button, { '@click': this.increment }, 'Increment (+1)')}
-                    ${component(Button, { '@click': this.toggleDetails, class: 'bg-gray-600 border-gray-400' }, this.showDetails ? 'Hide Info' : 'Show Info')}
+                    ${component(Button, { '@click': this.toggleDetails, class: 'bg-gray-600 border-gray-400 hover:bg-gray-700' }, this.showDetails ? 'Hide Info' : 'Show Info')}
                 </div>
 
                 ${this.showDetails ? html`

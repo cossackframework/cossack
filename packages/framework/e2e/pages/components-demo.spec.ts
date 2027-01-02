@@ -123,7 +123,7 @@ test.describe('Components demo: static rendering', () => {
     });
 
     test('theme tokens produce a non-default background on the primary button', async () => {
-      const primary = page.locator('button.cs-button.bg-primary').first();
+      const primary = page.locator('button.cs-button--default').first();
       const bg = await primary.evaluate(
         (el) => getComputedStyle(el).backgroundColor,
       );
@@ -136,7 +136,7 @@ test.describe('Components demo: static rendering', () => {
         const bg = (el: Element | null) =>
           el ? getComputedStyle(el).backgroundColor : 'missing';
         return {
-          primary: bg(document.querySelector('button.cs-button.bg-primary')),
+          primary: bg(document.querySelector('button.cs-button--default')),
           secondary: bg(document.querySelector('button.cs-button--secondary')),
           destructive: bg(document.querySelector('button.cs-button--destructive')),
           success: bg(document.querySelector('span.cs-badge--success')),

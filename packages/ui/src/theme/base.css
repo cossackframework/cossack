@@ -22,6 +22,10 @@
  *   @import "@cossackframework/ui/theme/theme.css";
  */
 
+/* The order that Tailwind declares, for applications without Tailwind. */
+@layer theme, base, components, utilities;
+@import "./components.css";
+
 /*
  * Base element defaults. Tailwind v4 preflight handles the reset; this layer
  * only sets token-driven defaults that preflight does NOT.
@@ -105,12 +109,6 @@ a:active {
     }
 }
 
-/* --- Button: smooth color fade on hover/active (no position change) ---
-   The active-state opacity dip is handled globally above (button:active). */
-.cs-button {
-    transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
-}
-
 /* --- Unknown progress: shimmer, with a static reduced-motion fallback --- */
 .cs-progress__bar {
     position: relative;
@@ -139,59 +137,7 @@ a:active {
     .cs-progress[data-state="indeterminate"] .cs-progress__bar::after { animation: none; }
 }
 
-/* --- Modal (<dialog>): scale + fade enter/exit --- */
-/* The backdrop gets a dark overlay; the dialog itself is transparent.
-   overflow:hidden prevents transient scrollbars during the animation. */
-.cs-modal::backdrop {
-    background-color: rgba(0, 0, 0, 0.5);
-    transition-property: opacity, overlay, display;
-    transition-duration: 200ms;
-    transition-timing-function: ease;
-    /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-    transition-behavior: allow-discrete;
-}
-@starting-style {
-    .cs-modal::backdrop {
-        opacity: 0;
-    }
-}
-.cs-modal:not([open])::backdrop {
-    opacity: 0;
-}
-.cs-modal {
-    transition-property: opacity, overlay, display;
-    transition-duration: 200ms;
-    transition-timing-function: ease;
-    /* Its own declaration: inside the shorthand, older browsers drop the whole transition. */
-    transition-behavior: allow-discrete;
-    opacity: 1;
-}
-.cs-modal[open] {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.cs-modal:not([open]) {
-    opacity: 0;
-}
-@starting-style {
-    .cs-modal[open] {
-        opacity: 0;
-    }
-}
-.cs-modal__panel {
-    animation: cs-panel-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@starting-style {
-    .cs-modal__panel {
-        animation: none;
-        opacity: 0;
-        transform: scale(0.92) translateY(10px);
-    }
-}
-.cs-modal__panel {
-    transition: opacity 200ms ease, transform 200ms ease;
-}
+/* --- Modal and AlertDialog panels --- */
 @keyframes cs-panel-in {
     from {
         opacity: 0;
@@ -203,7 +149,7 @@ a:active {
     }
 }
 
-/* --- AlertDialog (<dialog>): same scale/fade as Modal --- */
+/* --- AlertDialog (<dialog>): scale + fade enter/exit --- */
 .cs-alert-dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
     transition-property: opacity, overlay, display;

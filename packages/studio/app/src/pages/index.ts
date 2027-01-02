@@ -1677,7 +1677,7 @@ export default class StudioPage extends Cossack {
           <div class="space-y-2 border-b p-3">
             ${component(Button, {
               variant: 'outline',
-              class: 'w-full justify-between gap-3 bg-background',
+              class: 'w-full justify-between gap-3 bg-background hover:bg-accent',
               'data-testid': 'open-command-palette', type: 'button',
               'aria-haspopup': 'dialog', 'aria-controls': 'studio-command-palette', 'aria-expanded': this.paletteOpen,
               '@click': () => { this.paletteOpen = true; },

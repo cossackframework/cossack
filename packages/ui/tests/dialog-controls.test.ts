@@ -28,7 +28,7 @@ it.each([
     const opening = output.match(/<dialog\b[^>]*>/)![0];
     if (expected) expect(opening).toContain(`closedby="${expected}"`);
     else expect(opening).not.toContain('closedby');
-    expect(opening).toMatch(/overscroll-contain backdrop:overflow-hidden backdrop:overscroll-contain/);
+    if (Control !== Modal) expect(opening).toMatch(/overscroll-contain backdrop:overflow-hidden backdrop:overscroll-contain/);
 });
 it('uses Drawer title as a fallback accessible name and supports vertical size', () => {
     const output = renderToString(component(Drawer, { title: 'Details', side: 'bottom', size: '420px', closeLabel: 'Dismiss' }));
