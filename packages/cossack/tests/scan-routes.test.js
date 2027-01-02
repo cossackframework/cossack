@@ -197,7 +197,7 @@ describe('effective route metadata (RT-07)', () => {
   });
 
   it('reads plugin pages from their plugin folder and handlers at any path', async () => {
-    write('src/pages/feed.xml/index.ts', "export async function GET(c) { return c.text('<rss/>'); }");
+    write('src/pages/feed.xml/index.ts', "import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: ({ c }) => c.text('<rss/>') });");
     write('src/plugins/shop/pages/shop/index.ts', "@Page({ transport: 'sse' })\nexport default class Shop {}");
     write('src/plugins/shop/pages/shop/layout.ts', "@Page({ services: [Cart] })\nexport default class ShopLayout {}");
     const model = await buildEffectiveRouteModel(project());

@@ -119,40 +119,39 @@ export class Sidebar extends Cossack<SidebarProps> {
         }
         const suppliedStyle = style instanceof IfDefinedResult ? style.value : style;
         const dimensions = `width:${rail ? '72px' : width};min-width:${rail ? '72px' : width};${typeof suppliedStyle === 'string' ? suppliedStyle : ''}${hidden ? ';display:none!important;' : ''}`;
-        return html`<aside id=${id} class=${`cs-sidebar group sticky top-0 flex flex-col h-dvh bg-sidebar border-e border transition-[width,min-width] motion-reduce:transition-none duration-300 ${collapsed ? 'cs-sidebar--collapsed' : ''} ${rail ? 'cs-sidebar--icon-rail is-collapsed' : ''}`}
+        // `group` and `is-collapsed` are for classes of the application, such as `group-[.is-collapsed]:hidden`.
+        return html`<aside id=${id} class=${`cs-sidebar group ${collapsed ? 'cs-sidebar--collapsed' : ''} ${rail ? 'cs-sidebar--icon-rail is-collapsed' : ''}`}
             style=${dimensions} ...=${{...rest,'@keydown':sidebarListener(keydown,event=>this.keydown(event as KeyboardEvent))}}
             ?hidden=${hidden} ?inert=${hidden} aria-hidden=${hidden ? 'true' : 'false'} ref=${(el:Element)=>this.connect(el)}>
-            <div class=${`cs-sidebar__header group flex items-center gap-2 border-b shrink-0 ${rail ? 'justify-center px-0' : 'px-4'} h-14`}>
-                ${brand != null ? toggleOnly ? null : html`<div class=${`cs-sidebar__brand min-w-0 ${rail ? '' : 'flex-1'}`}>${brand}</div>` : html`<span class=${rail ? 'sr-only' : 'text-sm font-semibold truncate flex-1'}>${title}</span>`}
-                ${onCollapsedChange ? html`<button type="button" class="cs-sidebar__toggle size-7 inline-flex items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"
+            <div class="cs-sidebar__header">
+                ${brand != null ? toggleOnly ? null : html`<div class="cs-sidebar__brand">${brand}</div>` : html`<span class=${rail ? 'cs-sr-only' : 'cs-sidebar__title'}>${title}</span>`}
+                ${onCollapsedChange ? html`<button type="button" class="cs-sidebar__toggle"
                     aria-label=${collapsed ? expandLabel : collapseLabel} aria-expanded=${!collapsed} aria-controls=${`${id}-nav`}
                     @click=${()=>this.propose(!this.collapsedBase())}><span aria-hidden="true">${component(Icon,{entry:HamburgerMenuIcon,size:16})}</span></button>` : null}
             </div>
-            <nav ...=${navProps} id=${`${id}-nav`} aria-label=${label} tabindex="-1" class="cs-sidebar__nav flex-1 overflow-y-auto py-2 px-2"><ul class="space-y-0.5">${repeat(items,item=>item.value,item=>this.renderItem(item,rail))}</ul></nav>
-            ${footer != null ? html`<div class=${`cs-sidebar__footer group border-t p-2 shrink-0 ${rail ? 'is-collapsed' : ''}`}>${footer}</div>` : null}
+            <nav ...=${navProps} id=${`${id}-nav`} aria-label=${label} tabindex="-1" class="cs-sidebar__nav"><ul class="cs-sidebar__list">${repeat(items,item=>item.value,item=>this.renderItem(item,rail))}</ul></nav>
+            ${footer != null ? html`<div class=${`cs-sidebar__footer ${rail ? 'is-collapsed' : ''}`}>${footer}</div>` : null}
         </aside>`;
     }
     private icon(item: SidebarItem, rail: boolean) {
         if (!item.icon && !rail) return null;
-        return html`<span aria-hidden="true" class="cs-sidebar__icon w-4 h-4 shrink-0 inline-flex items-center justify-center">${item.icon ? component(Icon,{entry:item.icon,size:16}) : Array.from(item.label.trim())[0]}</span>`;
+        return html`<span aria-hidden="true" class="cs-sidebar__icon">${item.icon ? component(Icon,{entry:item.icon,size:16}) : Array.from(item.label.trim())[0]}</span>`;
     }
-    private link(item: SidebarItem, rail: boolean, depth = 0) {
+    private link(item: SidebarItem, rail: boolean) {
         const { '@click': supplied, ...props } = item.linkProps ?? {};
-        const tone = item.active ? 'bg-primary/10 text-primary font-medium' : depth ? 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground' : 'text-foreground hover:bg-sidebar-accent';
         return html`<a ...=${{...props,'@click':sidebarListener(supplied,event=>this.handleLinkNavigation(event as MouseEvent,item))}} href=${item.href}
-            aria-current=${item.active ? 'page' : undefined} title=${props.title ?? (rail ? item.label : undefined)}
-            class=${`cs-sidebar__link flex items-center gap-2.5 rounded-md text-sm transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring ${tone} ${rail ? 'justify-center px-0 py-2' : 'px-3 py-2'}`}>
-            ${this.icon(item,rail)}<span class=${rail ? 'sr-only' : 'flex-1 truncate'}>${item.label}</span></a>`;
+            aria-current=${item.active ? 'page' : undefined} title=${props.title ?? (rail ? item.label : undefined)} class="cs-sidebar__link">
+            ${this.icon(item,rail)}<span class=${rail ? 'cs-sr-only' : 'cs-sidebar__label'}>${item.label}</span></a>`;
     }
-    private renderItem(item: SidebarItem, rail: boolean, depth = 0): unknown {
+    private renderItem(item: SidebarItem, rail: boolean): unknown {
         const panelId = `${this.props.id}-group-${encodeURIComponent(item.value)}`;
         return html`<li data-sidebar-value=${item.value}>${item.children ? html`<details class="cs-sidebar__group" ?open=${this.isExpanded(item)}>
-            <summary class=${`cs-sidebar__group-trigger list-none [&::-webkit-details-marker]:hidden flex items-center gap-2.5 rounded-md text-sm text-foreground cursor-pointer hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring ${rail ? 'justify-center py-2' : 'px-3 py-2'}`}
+            <summary class="cs-sidebar__group-trigger"
                 title=${rail ? item.label : undefined} aria-controls=${panelId} @click=${(event:MouseEvent)=>this.toggleGroup(event,item)}>
-                ${this.icon(item,rail)}<span class=${rail ? 'sr-only' : 'flex-1 text-start truncate'}>${item.label}</span><span aria-hidden="true" class=${rail ? 'sr-only' : 'text-xs'}>${this.isExpanded(item) ? '−' : '+'}</span>
-            </summary><div id=${panelId} class=${`cs-sidebar__group-items ${rail ? '' : 'ms-4 border-s ps-2'}`}>
-                ${item.href ? this.link(item,rail,depth+1) : null}<ul>${repeat(item.children,child=>child.value,child=>this.renderItem(child,rail,depth+1))}</ul>
-            </div></details>` : this.link(item,rail,depth)}</li>`;
+                ${this.icon(item,rail)}<span class=${rail ? 'cs-sr-only' : 'cs-sidebar__label'}>${item.label}</span><span aria-hidden="true" class=${rail ? 'cs-sr-only' : 'cs-sidebar__sign'}>${this.isExpanded(item) ? '−' : '+'}</span>
+            </summary><div id=${panelId} class="cs-sidebar__group-items">
+                ${item.href ? this.link(item,rail) : null}<ul>${repeat(item.children,child=>child.value,child=>this.renderItem(child,rail))}</ul>
+            </div></details>` : this.link(item,rail)}</li>`;
     }
     @Client()
     private toggleGroup(event: MouseEvent, item: SidebarItem) {

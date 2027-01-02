@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead } from '#app/cms/content-api';
 import { menuLocationsList } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => menuLocationsList(c));
+export const GET = cmsRead(({ c }) => menuLocationsList(c));

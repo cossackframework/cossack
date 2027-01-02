@@ -1,0 +1,67 @@
+@layer components {
+    .cs-calendar {
+        display: inline-block;
+        padding: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background-color: var(--popover);
+        color: var(--popover-foreground);
+        user-select: none;
+    }
+    .cs-calendar__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+    .cs-calendar__title {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+    }
+    .cs-calendar__grid {
+        border-collapse: separate;
+        border-spacing: 0.25rem;
+    }
+    .cs-calendar__weekday {
+        width: 2rem;
+        height: 2rem;
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1rem;
+    }
+    .cs-calendar__prev,
+    .cs-calendar__next,
+    .cs-calendar__day {
+        width: 2rem;
+        height: 2rem;
+        border-radius: calc(var(--radius) - 2px);
+    }
+    .cs-calendar__day {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    @media (hover: hover) {
+        .cs-calendar__prev:hover,
+        .cs-calendar__next:hover { background-color: var(--accent); }
+        .cs-calendar__day:hover {
+            background-color: var(--accent);
+            color: var(--accent-foreground);
+        }
+    }
+    .cs-calendar__day[aria-current="date"] {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+    [aria-selected="true"] > .cs-calendar__day {
+        background-color: var(--primary);
+        color: var(--primary-foreground);
+    }
+    .cs-calendar__prev:disabled,
+    .cs-calendar__next:disabled,
+    .cs-calendar__day:disabled { opacity: 0.4; }
+    .cs-calendar__day:disabled { cursor: not-allowed; }
+}

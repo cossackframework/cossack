@@ -79,11 +79,10 @@ export class CodeEditor extends Cossack<CodeEditorProps> {
     }
 
     render(): TemplateResult {
-        const frame = this.props.class ?? "min-h-[8rem] rounded-md border border-input bg-background shadow-xs focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]";
-        return html`<div class=${`cs-code-editor ${frame} overflow-hidden text-sm`} data-language=${this.props.language ?? ""}>
-            ${this.failed ? html`<p role="alert" class="px-3 py-2 text-xs text-destructive">The code editor could not load. Reload the page to try again.</p>` : null}
+        return html`<div class=${`cs-code-editor ${this.props.class ?? "cs-code-editor--framed"}`} data-language=${this.props.language ?? ""}>
+            ${this.failed ? html`<p role="alert" class="cs-code-editor__error">The code editor could not load. Reload the page to try again.</p>` : null}
             <div id=${this.props.id} class="cs-code-editor__surface" ref=${(element: Element) => this.connect(element)}>
-                ${this.ready ? null : html`<pre class="m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[0.8125rem] leading-6 text-foreground">${this.props.value ?? ""}</pre>`}
+                ${this.ready ? null : html`<pre class="cs-code-editor__text">${this.props.value ?? ""}</pre>`}
             </div>
         </div>`;
     }

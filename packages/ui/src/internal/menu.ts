@@ -1,4 +1,4 @@
-import { html, classMap, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
+import { html, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
 import type { ControlEvent, GlobalAttributes } from '../native-attributes';
 
 export type MenuItem = { separator: true; label?: never; onClick?: never; disabled?: never; destructive?: never } | {
@@ -23,11 +23,10 @@ export function menuIdentity(id: string) {
 }
 export function renderMenuItems(items: readonly MenuItem[], prefix: string) {
     return items.map(item => {
-        if (item.separator) return html`<hr role="separator" class=${`${prefix}__separator -mx-1 my-1 border-t`} />`;
+        if (item.separator) return html`<hr role="separator" class=${`${prefix}__separator`} />`;
         if (typeof item.label !== 'string' || !item.label.trim()) throw new Error('Menu action labels must be nonempty strings.');
         return html`<button type="button" role="menuitem" tabindex="-1" aria-disabled=${item.disabled ? 'true' : undefined}
-            class=${classMap({ [`${prefix}__item w-full text-left px-3 py-2 text-sm rounded-sm cursor-pointer outline-none focus:bg-accent hover:bg-accent`]: true,
-                'opacity-50 cursor-not-allowed': !!item.disabled, 'text-destructive': !!item.destructive })}
+            class=${`${prefix}__item ${item.destructive ? `${prefix}__item--destructive` : ''}`}
             @click=${(event: MouseEvent) => { if (item.disabled) { event.preventDefault(); return; } item.onClick?.(event as ControlEvent<HTMLButtonElement, MouseEvent>); }}>${item.label}</button>`;
     });
 }

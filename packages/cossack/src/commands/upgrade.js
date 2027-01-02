@@ -16,6 +16,7 @@ import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
 import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
+import { LAST_RELEASE_WITH_COMPONENT_TAGS, planComponentTags } from '../component-tag-migration.js';
 import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
 import {
@@ -110,6 +111,11 @@ async function upgradeCommandInner(args, ctx) {
   const installedRelease = declaredRelease(projectPkg);
   const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) <= 0
     ? await planSourceMigration(root, wrangler?.writes) : { writes: new Map(), notes: [] };
+  if (installedRelease && compareVersions(installedRelease, LAST_RELEASE_WITH_COMPONENT_TAGS) <= 0) {
+    const tags = await planComponentTags(root, new Map([...wrangler?.writes ?? [], ...sources.writes]));
+    for (const [file, text] of tags.writes) sources.writes.set(file, text);
+    sources.notes.push(...tags.notes);
+  }
   const edited = [...new Set([...wrangler?.writes.keys() ?? [], ...sources.writes.keys()])];
   const target = await loadUpgradeScaffold(version);
   let original;
@@ -188,7 +194,8 @@ async function upgradeCommandInner(args, ctx) {
     for (const item of dependencies.removals) ctx.out.line(`  remove ${item.name}: ${item.from} (${item.section})`);
     for (const item of dependencies.conflicts) ctx.out.line(`  preserve ${item.name}: ${item.reason}`);
     for (const item of dependencies.preserved) {
-      if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
+      if (item.reason === 'used-by-style') ctx.out.line(`  preserve ${item.name}: src/style.css uses it.`);
+      else if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
       else if (item.reason === 'user-owned' && COSSACK_PACKAGE.test(item.name) && !dependencies.conflicts.some(conflict => conflict.name === item.name)) {
         ctx.out.line(`  preserve ${item.name}: it was not updated to ${target.version}. Check its version.`);
       }

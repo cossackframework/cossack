@@ -26,6 +26,9 @@
       ],
       "@cossackframework/framework/cache": [
         "./src/cache.ts"
+      ],
+      "@cossackframework/framework/api": [
+        "./src/api.ts"
       ]
     }
   },

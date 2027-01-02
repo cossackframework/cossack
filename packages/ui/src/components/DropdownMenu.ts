@@ -1,4 +1,4 @@
-import { html, classMap } from '@cossackframework/renderer';
+import { html } from '@cossackframework/renderer';
 import { Cossack, Component, Client, createRef, type RefObject } from '@cossackframework/core';
 import type { ButtonAttributes, ControlEvent } from '../native-attributes';
 import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem, type MenuPanelProps } from '../internal/menu';
@@ -30,13 +30,13 @@ export class DropdownMenu extends Cossack<DropdownMenuProps> {
             '@keydown': menuEvent<ControlEvent<HTMLDivElement, KeyboardEvent>>(menuProps['@keydown'], event => this.menu.key(event)),
             '@click': menuEvent<ControlEvent<HTMLDivElement, PointerEvent>>(menuProps['@click'], event => this.menu.click(event)),
         };
-        return html`<div class=${classMap({ 'cs-dropdown-menu__wrapper relative': true, 'inline-flex': !block, 'flex w-full': block })}>
+        return html`<div class=${`cs-dropdown-menu__wrapper ${block ? 'cs-dropdown-menu__wrapper--block' : ''}`}>
             <button ref=${(element: Element) => { this.triggerElement = element as HTMLButtonElement; }} id=${id} type="button"
                 popovertarget=${`${id}-menu`} popovertargetaction="toggle" aria-haspopup="menu" aria-expanded=${String(this.menu.expanded)} aria-controls=${`${id}-menu`}
-                class="cs-dropdown-menu__trigger flex items-center cursor-pointer w-full text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                class="cs-dropdown-menu__trigger"
                 ...=${{ ...rest, '@keydown': menuEvent<ControlEvent<HTMLButtonElement, KeyboardEvent>>(rest['@keydown'], event => this.menu.triggerKey(event)) }}>${trigger}</button>
             <div ref=${(element: Element) => { this.menuRef.value = element as HTMLDivElement; if (this.triggerElement) this.menu.attach(element as HTMLDivElement, this.triggerElement); }}
-                id=${`${id}-menu`} role="menu" tabindex="-1" popover="auto" class="cs-dropdown-menu bg-popover text-popover-foreground border rounded-md shadow-lg p-1 min-w-[180px] outline-none"
+                id=${`${id}-menu`} role="menu" tabindex="-1" popover="auto" class="cs-dropdown-menu"
                 ...=${panel}>${renderMenuItems(items, 'cs-dropdown-menu')}${this.children}</div>
         </div>`;
     }

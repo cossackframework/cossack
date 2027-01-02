@@ -92,8 +92,21 @@ describe('published package contract', () => {
     expect(packageJson.scripts.prepublishOnly).toBe('pnpm run build');
   });
 
+  it('styles its components without utility classes', () => {
+    const source = resolve(__dirname, '..', 'src');
+    const foreign = readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).flatMap(file =>
+      [...readFileSync(resolve(source, file), 'utf8').matchAll(/class(?:="([^"$]*)"|:\s*["']([^"'$]*)["'])/g)]
+        .flatMap(match => (match[1] ?? match[2]).split(/\s+/))
+        .filter(name => name && !name.startsWith('cs-')).map(name => `${file}: ${name}`));
+    expect(foreign).toEqual([]);
+    for (const file of readdirSync(resolve(source, 'theme/components'))) {
+      expect(readFileSync(resolve(source, 'theme/components', file), 'utf8'), file).not.toMatch(/var\(--(?:color|tw)-/);
+      expect(readFileSync(resolve(source, 'theme/components.css'), 'utf8')).toContain(`"./components/${file}"`);
+    }
+  });
+
   it('ships distinct accessible text tokens for tinted semantic surfaces', () => {
-    const theme = readFileSync(resolve(__dirname, '..', 'src/theme/theme.css'), 'utf8');
+    const theme = ['tokens.css', 'theme.css'].map(file => readFileSync(resolve(__dirname, '..', 'src/theme', file), 'utf8')).join('');
     const neutral = readFileSync(
       resolve(__dirname, '..', 'src/theme/themes/neutral.css'),
       'utf8',

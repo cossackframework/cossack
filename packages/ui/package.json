@@ -40,6 +40,7 @@
       "import": "./dist/blocks/index.js"
     },
     "./theme/base.css": "./src/theme/base.css",
+    "./theme/tokens.css": "./src/theme/tokens.css",
     "./theme/theme.css": "./src/theme/theme.css",
     "./theme/palettes.css": "./src/theme/palettes.css",
     "./theme/themes/default.css": "./src/theme/themes/default.css",

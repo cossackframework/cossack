@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { webhookCreate, webhooksList } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => webhooksList(c));
+export const GET = cmsRead(({ c }) => webhooksList(c));
 
-export const POST = (c: Context) => answer(c, body => webhookCreate(c, body), { write: true, status: 201 });
+export const POST = cmsWrite(({ c, body }) => webhookCreate(c, body), { status: 201 });

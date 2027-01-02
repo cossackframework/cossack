@@ -1,3 +1,6 @@
+import type { Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+
 export async function readBoundedBody(
     body: ReadableStream<Uint8Array>,
     limit: number,
@@ -62,9 +65,38 @@ export async function discardRequestBody(request: Request, limit: number, timeou
     }
 }
 
+/** Default for a body that a handler reads itself. */
+export const RAW_BODY_MAX_BYTES = 32 * 1024 * 1024;
+
 export const DISCARD_TIMEOUT_MS = 5000;
 
 export function declaredLengthExceeds(headers: Headers, limit: number): boolean {
     const declared = headers.get('Content-Length')?.trim();
     return declared !== undefined && /^\d+$/.test(declared) && Number(declared) > limit;
+}
+
+/** Wrap only a body without a declared length: R2 put() needs a stream of known length. */
+export function boundRequestBody(c: Context, limit: number): { refused: boolean; exceeded: () => boolean } {
+    const raw = c.req.raw;
+    const unbounded = { refused: false, exceeded: () => false };
+    if (!raw.body) return unbounded;
+    const declared = raw.headers.get('content-length')?.trim();
+    if (declared && /^\d+$/.test(declared)) return Number(declared) > limit ? { refused: true, exceeded: () => true } : unbounded;
+    const cache = (c.req as unknown as { bodyCache?: Record<string, unknown> }).bodyCache;
+    if (raw.bodyUsed || raw.body.locked || (cache && Object.keys(cache).length > 0)) return unbounded;
+    let exceeded = false;
+    let size = 0;
+    const bounded = raw.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+            size += chunk.byteLength;
+            if (size > limit) {
+                exceeded = true;
+                controller.error(new HTTPException(413, { message: 'Request body is too large.' }));
+                return;
+            }
+            controller.enqueue(chunk);
+        },
+    }));
+    c.req.raw = new Request(raw, { body: bounded, duplex: 'half' } as RequestInit);
+    return { refused: false, exceeded: () => exceeded };
 }

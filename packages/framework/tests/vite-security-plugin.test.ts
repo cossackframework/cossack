@@ -1082,31 +1082,23 @@ export class CounterHttp extends Cossack {
       expect(result).toContain('Count:');
     });
 
-    it('stubs get()/init() on a pure API route (no @Server required)', () => {
+    it('stubs init() and post() of a page that has no @Server method', () => {
       const code = `
 import { Cossack, Page } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
-export class ClassBasedApi extends Cossack {
-    async get() {
-        return this.c.json({ message: 'Hello from class!' });
-    }
-
-    async post() {
-        const body = await this.c.req.json();
-        return this.c.json({ echo: body }, 201);
-    }
+export default class Contact extends Cossack {
+    async init() { this.c.header('x', 'Hello from init!'); }
+    async post() { return this.c.json({ echo: await this.c.req.json() }, 201); }
+    render() { return ''; }
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-      expect(result).toContain('get() {');
-      expect(result).toContain("__cossack_proxies?.get('get')");
-      expect(result).not.toContain("Hello from class!");
-
-      expect(result).toContain('post() {');
+      expect(result).toContain("__cossack_proxies?.get('init')");
       expect(result).toContain("__cossack_proxies?.get('post')");
-      expect(result).not.toContain('this.c.req.json()');
+      expect(result).not.toContain('Hello from init!');
+      expect(result).not.toContain('echo');
     });
 
     it('should handle the optimistic-counter pattern', () => {

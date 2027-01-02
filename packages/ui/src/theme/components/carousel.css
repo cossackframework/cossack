@@ -1,0 +1,32 @@
+@layer components {
+    .cs-carousel {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+    }
+    .cs-carousel__controls {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+    .cs-carousel__prev,
+    .cs-carousel__next {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+    }
+    :is(.cs-carousel__prev, .cs-carousel__next)[aria-disabled="true"] { opacity: 0.5; }
+    .cs-carousel__arrow:dir(rtl) { rotate: 180deg; }
+    .cs-carousel__viewport {
+        display: flex;
+        min-width: 0;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+    }
+    .cs-carousel__slide { scroll-snap-align: start; }
+}

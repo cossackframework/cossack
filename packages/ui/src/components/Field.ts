@@ -45,13 +45,13 @@ export class Field extends Cossack<FieldProps> {
         const hintId = `${htmlFor}-hint`, errorId = `${htmlFor}-error`;
         const description = [hasHint ? hintId : '', hasError ? errorId : ''].filter(Boolean).join(' ') || undefined;
         const content = control({ ...field?.input, id: htmlFor, required, 'aria-describedby': description, 'aria-invalid': hasError ? 'true' : undefined });
-        return html`<div class="cs-field flex flex-col gap-1.5" ...=${rest}>
-            <label class="text-sm font-medium leading-none text-foreground" for=${htmlFor}>
-                ${label}${required ? html`<span aria-hidden="true" class="text-destructive ml-0.5">*</span>` : null}
+        return html`<div class="cs-field" ...=${rest}>
+            <label class="cs-field__label" for=${htmlFor}>
+                ${label}${required ? html`<span aria-hidden="true" class="cs-field__required">*</span>` : null}
             </label>
             ${content}
-            ${hasHint ? html`<span id=${hintId} class="cs-field__hint text-xs text-muted-foreground">${hint}</span>` : null}
-            ${hasError ? html`<span id=${errorId} class="cs-field__error text-xs text-destructive">${error}</span>` : null}
+            ${hasHint ? html`<span id=${hintId} class="cs-field__hint">${hint}</span>` : null}
+            ${hasError ? html`<span id=${errorId} class="cs-field__error">${error}</span>` : null}
         </div>`;
     }
 }

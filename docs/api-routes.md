@@ -1,25 +1,30 @@
 ---
 title: "API Routes"
-description: "Build backend endpoints with functions or classes in src/pages/api/."
+description: "Answer HTTP requests with data, with defineApi in src/pages/."
 ---
 
 # API Routes
 
-An API route is a file that answers HTTP requests with data instead of a page. Export a [Hono](https://hono.dev) handler:
+An API route is a file under `src/pages/` that answers HTTP requests with data instead of a page. Export one `defineApi` handler for each HTTP method:
 
 ```typescript
 // src/pages/api/users.ts → /api/users
-export const GET = (c) => c.json([{ id: 1, name: 'Alice' }]);
+import { input } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 
-export const POST = async (c) => {
-  const data = await c.req.json();
-  return c.json({ success: true }, 201);
-};
+export const GET = defineApi({
+  handler: ({ c }) => c.json([{ id: 1, name: 'Alice' }]),
+});
+
+export const POST = defineApi({
+  input: { body: input.object({ name: input.string() }) },
+  handler: ({ c, input }) => c.json({ name: input.body.name }, 201),
+});
 ```
 
-To offer functions to an AI agent instead, see [Assistants and MCP](./ai.md).
+The names are `GET`, `POST`, `PUT`, `PATCH` and `DELETE`. `GET` also answers `HEAD`. Another method gets status 405 with the code `COSSACK_METHOD_NOT_ALLOWED`.
 
-Name the export `GET`, `POST`, `PUT`, `DELETE` or `PATCH`. A default export handles every method and takes precedence over named exports. Use explicit exports, because `export *` fails the build.
+To offer functions to an AI agent instead, see [Assistants and MCP](./ai.md).
 
 | File | URL |
 | --- | --- |
@@ -29,7 +34,9 @@ Name the export `GET`, `POST`, `PUT`, `DELETE` or `PATCH`. A default export hand
 | `src/pages/webhooks/crm/index.ts` | `/webhooks/crm` |
 | `src/pages/feed.xml/index.ts` | `/feed.xml` |
 
-A functional route works at any path. A [class route](#class-based-api-routes) must be under `/api`, because elsewhere a class is a page.
+These other functions also make a handler for an export: [`defineMcp`](./ai.md#mcp-server), [`RateLimit`](#rate-limiting) around another handler, [`auth.createLoginHandler`](./authentication.md#sign-in-through-an-endpoint) and [`oauth.redirect` and `oauth.callback`](./oauth.md#your-own-flow-with-createoauth).
+
+Anything else is an error with the code `COSSACK_ENDPOINT_FORM`: a plain function, a default export of a function, and a class without `render()`. `export *` fails the build.
 
 These files run only on the server. From the browser, call the URL instead of importing the handler. Put code that the browser also needs in a separate module outside `src/pages`.
 
@@ -49,9 +56,9 @@ CORS_PATHS=/webhooks,/feed.xml
 
 An origin can be exact, `*`, or a subdomain pattern such as `https://*.example.com` or `*.example.com`. A pattern does not include `example.com` itself. You cannot combine `*` with credentials. See [Configuration](./config.md#cors).
 
-## Declared input and output
+## Input and output
 
-`defineApi` validates the request and the response, and gives the handler typed input:
+With schemas, `defineApi` validates the request and the response, and gives the handler typed input:
 
 ```typescript
 // src/pages/api/items/[id].ts
@@ -79,24 +86,56 @@ export const POST = defineApi({
 | `input` | Schemas for `params`, `query` and `body`. Only the declared parts appear in the handler's `input`. |
 | `queryArrays` | Query keys that can repeat, for example `['tags']`. The value is always an array. Another repeated key is an error. |
 | `authorize` | Runs after input validation. Anything other than `true` answers 403. |
-| `handler` | Receives `{ input, c, signal }`. |
+| `handler` | Receives `{ input, c, signal, inject }`. `c` is the Hono context. |
 | `output` | Schema of the returned data. Without it, the handler must return a `Response`. |
-| `timeoutMs` | Time limit until the response starts (default: 10 seconds, at most 300,000 ms). |
-| `maxBodyBytes` | Largest JSON body (default: 1 MiB, at most 16 MiB). |
+| `timeoutMs` | Time limit until the response starts in milliseconds (default: 10,000, at most 300,000). `Infinity` sets no limit. |
+| `maxBodyBytes` | Largest request body. With `input.body`: default 1 MiB, at most 16 MiB. Without it: see [Uploads](#uploads-and-other-bodies). |
 
 The query can have at most 1,024 pairs and 64 KiB. Pass `signal` to your I/O, because a timeout does not stop work that already started or undo writes.
 
 To send cookies, redirects or a stream, omit `output` and return a `Response`:
 
 ```typescript
-import { defineApi } from '@cossackframework/framework/api';
-export default defineApi({
+export const GET = defineApi({
   handler: ({ c }) => {
     c.header('Set-Cookie', 'seen=yes; HttpOnly; SameSite=Lax');
     return c.redirect('/home', 303);
   },
 });
 ```
+
+### The user and services
+
+Your [authentication middleware](./authentication.md) sets the user, and `c.get('user')` reads it. The middlewares of layouts and pages do not run for an API route. `inject` gives a [service](./services.md) that a layout above the file declares:
+
+```typescript
+export const GET = defineApi({
+  authorize: ({ c }) => Boolean(c.get('user')),
+  handler: async ({ c, inject }) => {
+    const reports = await inject(ReportService);
+    return c.json(await reports.list());
+  },
+});
+```
+
+### Uploads and other bodies
+
+Without `input.body`, the handler reads the body itself, for example with `c.req.formData()`, `c.req.text()` or `c.req.raw.body`. The body can be at most 32 MiB (`rpc.maxUploadBytes` in `createApp()`). A larger body answers 413. An API route can set its own limit, and `Infinity` sets no limit:
+
+```typescript
+// src/pages/api/import.ts
+export const POST = defineApi({
+  maxBodyBytes: 1024 * 1024 * 1024,
+  timeoutMs: Infinity,
+  authorize: ({ c }) => Boolean(c.get('user')),
+  handler: async ({ c }) => {
+    await importRows(c.req.raw.body!);
+    return c.body(null, 204);
+  },
+});
+```
+
+A long upload or export also needs a higher `timeoutMs`. To send a large file from a component, see [Stream a large file](./rpc.md#stream-a-large-file).
 
 ### Errors
 
@@ -120,7 +159,7 @@ A Hono `HTTPException` keeps its own response.
 
 ## Generated API types
 
-Set up the [typed route import](./routing.md#typed-urls) to get the types of declared handlers:
+Set up the [typed route import](./routing.md#typed-urls) to get the types of your handlers:
 
 ```typescript
 import type { ApiRequest, ApiResponse } from 'virtual:cossack-routes';
@@ -128,36 +167,11 @@ type SaveInput = ApiRequest<'/api/items/[id]', 'POST'>;
 type SaveResult = ApiResponse<'/api/items/[id]', 'POST'>;
 ```
 
-A default handler has the method `'*'`. To get the types from a handler directly, use `ApiInput`, `ApiRawInput` and `ApiOutput` from `@cossackframework/framework/api`.
+To get the types from a handler directly, use `ApiInput`, `ApiRawInput` and `ApiOutput` from `@cossackframework/framework/api`.
 
-## Class-based API Routes
+## HTTP methods of a page
 
-A class without a `render()` method is also an API route. It can use [services](./services.md), `this.user` and `this.env`:
-
-```typescript
-import { Cossack, Page } from '@cossackframework/core';
-
-@Page()
-export default class MyApi extends Cossack {
-    async get() {
-        return this.c.json({ message: 'Hello from class!' });
-    }
-
-    async post() {
-        const body = await this.c.req.json();
-        return this.c.json({ echo: body }, 201);
-    }
-}
-```
-
-- `get()`, `post()`, `put()`, `patch()` and `delete()` handle their HTTP method. For `GET`, `init()` runs only if the class has no `get()`.
-- If a method does not return a `Response`, the answer is the public state of the class as JSON.
-- `@Server({ authorize })` on a method runs before the class is constructed, and answers 401 or 403.
-- `get()` and `init()` are removed from the browser code.
-
-A class with a `render()` method is a page: `GET` renders HTML, and `post()`, `put()`, `patch()` and `delete()` are JSON endpoints on the same URL.
-
-The request body can be at most 32 MiB (`rpc.maxUploadBytes` in `createApp()`). A larger body answers 413. A class can set its own limit with `static maxBodyBytes = 1024 * 1024 * 1024`. To send a large file from a component, see [Stream a large file](./rpc.md#stream-a-large-file).
+A page can answer plain form posts on its own URL with the methods `post()`, `put()`, `patch()` and `delete()`. See [Forms](./forms.md#your-own-handler).
 
 ## Rate Limiting
 
@@ -165,9 +179,10 @@ The request body can be at most 32 MiB (`rpc.maxUploadBytes` in `createApp()`). 
 
 ```typescript
 import { RateLimit } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 
 // 3 requests per 10 seconds per caller.
-export const GET = RateLimit({ window: 10_000, max: 3 }, (c) => {
-    return c.json([{ id: 1, name: 'Alice' }]);
-});
+export const GET = RateLimit({ window: 10_000, max: 3 }, defineApi({
+  handler: ({ c }) => c.json([{ id: 1, name: 'Alice' }]),
+}));
 ```

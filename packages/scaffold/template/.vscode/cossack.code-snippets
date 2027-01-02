@@ -28,19 +28,19 @@
     "scope": "typescript",
     "body": [
       "import { Cossack, Page } from '@cossackframework/core';",
-      "import { html } from '@cossackframework/renderer';",
+      "import { component, html } from '@cossackframework/renderer';",
       "import { Layout } from '@/components/Layout';",
       "",
       "@Page({ transport: '${1|http,sse,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
       "  render() {",
       "    return html`",
-      "      <\\${Layout} dir=\"ltr\">",
+      "      \\${component(Layout, { dir: 'ltr' }, html`",
       "        <div>",
       "          <h1>${3:Page Title}</h1>",
       "          <p>${4:Page content}</p>",
       "        </div>",
-      "      </\\${Layout}>",
+      "      `)}",
       "    `;",
       "  }",
       "}",
@@ -97,6 +97,21 @@
       ""
     ],
     "description": "Create a new Cossack component"
+  },
+  "Cossack API Route": {
+    "prefix": "capi",
+    "scope": "typescript",
+    "body": [
+      "import { defineApi } from '@cossackframework/framework/api';",
+      "",
+      "export const ${1|GET,POST,PUT,PATCH,DELETE|} = defineApi({",
+      "  handler: async ({ c }) => {",
+      "    return c.json({ ${2:ok: true} });",
+      "  },",
+      "});",
+      ""
+    ],
+    "description": "Create an HTTP endpoint"
   },
   "Cossack Middleware": {
     "prefix": "cmiddleware",
@@ -306,9 +321,9 @@
     "prefix": "ccompose",
     "scope": "typescript",
     "body": [
-      "<\\${${1:ComponentName}} ${2:propName}=\"${3:value}\"${4: @click=\\${this.${5:handler}\\}}>${6:<span>slot content</span>}</\\${$1}>"
+      "\\${component(${1:ComponentName}, { ${2:propName}: ${3:'value'} }, ${4:html`<span>children</span>`})}"
     ],
-    "description": "Insert a component tag to compose a child component"
+    "description": "Insert a child component with props and children"
   },
   "Cossack Auth Guard Middleware": {
     "prefix": "cauthguard",

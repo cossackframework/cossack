@@ -100,31 +100,25 @@ html`<p title=${title ?? nothing}>${showMessage ? message : nothing}</p>`
 
 ## Using Components in Templates
 
-Bind the class in tag position. The closing tag binds the same class:
+`component(Class, props, children)` renders a child component:
 
 ```typescript
 html`
-  <${ChildComponent} someProp="value" count=${3} @select=${(event: Event) => console.log(event.type)}>
-    <span>Child content</span>
-  </${ChildComponent}>
+  <main>
+    ${component(ChildComponent, { count: 3, '@select': (event) => console.log(event.type) }, html`
+      <span>Child content</span>
+    `)}
+  </main>
 `
 ```
 
-| Attribute | Prop |
-| --- | --- |
-| `name="text"` | `name: 'text'` |
-| `name` | `name: true` |
-| `name=${value}` | `name: value` |
-| `name="a ${b}"` | Text. `nothing` removes the prop |
-| `.prop=${v}`, `?bool=${v}`, `@event=${f}` | The same key with its prefix |
-| `...=${props}` | Every key of `props`. Later attributes override earlier ones |
+Leave out the props when the component requires none. A prop name keeps the prefix
+of a binding: `'@click'`, `'.value'`, `'?disabled'`. The component renders its
+children with `${this.children}`. For named slots, pass templates as props:
+``{ footer: html`<p>…</p>` }``.
 
-The content becomes `children`. Render it with `${this.children}`. For named
-slots, pass templates as props: ``footer=${html`<p>…</p>`}``.
-
-If the class is chosen at runtime, use `component(Class, props, children)`.
-TypeScript cannot infer types in template holes, so annotate callback parameters
-and write object props with `satisfies`.
+TypeScript checks the props and types the parameters of callbacks. A component
+cannot be a tag: `<${ChildComponent}>` fails with `COSSACK_TEMPLATE_COMPONENT_TAG`.
 
 ## Component Styles
 
@@ -165,7 +159,7 @@ class EmphasizedNotice extends Notice {
 
 `cossack check templates` and the Vite build check each `html` and `svg` template:
 element structure, binding forms, markup in a template without a tag, and the
-types of attributes, events, properties and component props. Errors fail the build.
+types of attributes, events and properties. Errors fail the build.
 `@cossackframework/typescript-plugin` shows the same problems in the editor.
 
 ## Directives
@@ -211,7 +205,7 @@ const ThemeContext = createContext('light'); // default value
 class App extends CossackElement {
   render() {
     this.provide(ThemeContext, 'dark');
-    return html`<${Child} />`;
+    return component(Child);
   }
 }
 

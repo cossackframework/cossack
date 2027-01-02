@@ -1,9 +1,11 @@
 import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure } from './server-logging.js';
-import { discardRequestBody, readBoundedBody } from './request-body.js';
+import { boundRequestBody, discardRequestBody, RAW_BODY_MAX_BYTES, readBoundedBody } from './request-body.js';
+import { endpointHost } from './endpoint.js';
+import type { ServiceScopeChain } from './service-scope-chain.js';
 import { HTTPException } from 'hono/http-exception';
 import { getAuthorizationFailure, isClientVisibleError, validate, type FieldErrors, type InputOf, type JsonSerialized, type RawInputOf, type Schema } from '@cossackframework/core';
-import { isSchema, parseInput, snapshotRpcValue } from '@cossackframework/core/internal';
+import { isSchema, markEndpoint, parseInput, snapshotRpcValue } from '@cossackframework/core/internal';
 
 export type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema };
 type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? InputOf<NonNullable<S[K]>> : never };
@@ -11,7 +13,13 @@ type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Sch
 type ArrayKeys<S extends ApiSchemas> = 'query' extends keyof S ? {
     [K in keyof RawInputOf<NonNullable<S['query']>>]: NonNullable<RawInputOf<NonNullable<S['query']>>[K]> extends readonly unknown[] ? K : never
 }[keyof RawInputOf<NonNullable<S['query']>>] & string : never;
-export interface ApiContext<I> { input: I; c: Context; signal: AbortSignal; }
+export interface ApiContext<I> {
+    input: I;
+    c: Context;
+    signal: AbortSignal;
+    /** A service that a layout above the file declares. */
+    inject<T>(service: new () => T): Promise<T>;
+}
 declare const CONTRACT: unique symbol;
 export type ApiHandler<I, R, O> = ((c: Context) => Promise<Response>) & {
     readonly [CONTRACT]: { input: I; raw: R; output: O };
@@ -19,17 +27,16 @@ export type ApiHandler<I, R, O> = ((c: Context) => Promise<Response>) & {
 export type ApiInput<H> = H extends ApiHandler<infer I, any, any> ? I : unknown;
 export type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown;
 export type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown;
-export type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...args: any[]) => any ? { '*': Default } : {}
-    : Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>;
+export type ApiMethods<M> = Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>;
 
 interface Common<S extends ApiSchemas> {
     input?: S & { [K in Exclude<keyof S, keyof ApiSchemas>]: never };
     /** Keys that stay arrays with one value. Other repeated keys are an error. */
     queryArrays?: readonly ArrayKeys<S>[];
     authorize?: (context: ApiContext<Parsed<S>>) => boolean | Promise<boolean>;
-    /** Default 10 seconds, including parsing and authorization. */
+    /** Default 10 seconds, including parsing and authorization. `Infinity` sets no limit. */
     timeoutMs?: number;
-    /** Default 1 MiB, maximum 16 MiB. */
+    /** With `input.body`: default 1 MiB, maximum 16 MiB. Without it: default 32 MiB, and `Infinity` sets no limit. */
     maxBodyBytes?: number;
 }
 export function defineApi<const S extends ApiSchemas = {}, O extends Schema = never>(
@@ -40,29 +47,38 @@ export function defineApi<const S extends ApiSchemas = {}>(
 ): ApiHandler<Parsed<S>, Raw<S>, Response>;
 export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; handler: (context: ApiContext<any>) => unknown }): ApiHandler<any, any, any> {
     const config = configuration(definition);
-    return (async (c: Context) => {
+    return markEndpoint(async (c: Context) => {
         const action = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(c.req.method) ? c.req.method : 'unknown';
         const logContext = createServerFailureContext(c, { action });
         const requestId = logContext.requestId;
         const controller = new AbortController();
         const disconnect = () => controller.abort(new ApiFailure(499, 'COSSACK_API_CANCELLED', 'Request cancelled.'));
         const signal = controller.signal;
-        c.req.raw.signal.addEventListener('abort', disconnect, { once: true });
-        if (c.req.raw.signal.aborted) disconnect();
+        const request = c.req.raw;
+        request.signal.addEventListener('abort', disconnect, { once: true });
+        if (request.signal.aborted) disconnect();
         const deadline = performance.now() + config.timeoutMs;
         const timeout = () => controller.abort(new ApiFailure(504, 'COSSACK_API_TIMEOUT', 'Request timed out.'));
-        const timer = setTimeout(timeout, config.timeoutMs);
+        const timer = config.timeoutMs === Infinity ? undefined : setTimeout(timeout, config.timeoutMs);
+        const host = endpointHost(c);
+        const body = config.input.body ? undefined : boundRequestBody(c, config.maxBodyBytes ?? host?.maxBodyBytes ?? RAW_BODY_MAX_BYTES);
+        let services: Promise<ServiceScopeChain> | undefined;
+        const inject = async <T>(service: new () => T): Promise<T> => {
+            if (!host) throw new Error('[Cossack] inject() works only in an endpoint under src/pages.');
+            return (await (services ??= host.services(c))).scope.resolve(service);
+        };
         let stage: 'input' | 'authorize' | 'handler' | 'output' = 'input';
         const check = () => {
             if (!signal.aborted && performance.now() >= deadline) timeout();
             if (signal.aborted) throw signal.reason;
         };
         try {
+            if (body?.refused) throw new ApiFailure(413, 'COSSACK_API_INPUT_TOO_LARGE', 'Request body is too large.');
             check();
             const input: Record<string, unknown> = Object.create(null);
             for (const [location, schema] of Object.entries(config.input)) {
                 check();
-                const raw = location === 'body' ? await readJsonBody(c.req.raw, config.maxBodyBytes, signal)
+                const raw = location === 'body' ? await readJsonBody(c.req.raw, config.maxBodyBytes!, signal)
                     : location === 'params' ? c.req.param() : readQuery(c.req.url, config.queryArrays);
                 const result = await owned(() => validate(schema, raw, { signal }), signal);
                 if (!result.valid) {
@@ -71,7 +87,7 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; ha
                 }
                 input[location] = result.data;
             }
-            const context = { input, c, signal };
+            const context = { input, c, signal, inject };
             check();
             stage = 'authorize';
             if (config.authorize && await owned(() => config.authorize!(context), signal) !== true) {
@@ -81,6 +97,7 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; ha
             stage = 'handler';
             const value = await owned(() => config.handler(context), signal);
             try { check(); } catch (error) { cancelBody(value); throw error; }
+            if (body?.exceeded()) { cancelBody(value); throw new Error(); }
             stage = 'output';
             if (!config.output) {
                 if (!(value instanceof Response)) throw new Error('Native API handler must return a Response.');
@@ -99,6 +116,7 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; ha
         } catch (error) {
             const denial = stage !== 'output' && getAuthorizationFailure(error);
             const failure = signal.aborted ? signal.reason
+                : body?.exceeded() ? new ApiFailure(413, 'COSSACK_API_INPUT_TOO_LARGE', 'Request body is too large.')
                 : error instanceof ApiFailure ? error
                 : denial ? new ApiFailure(denial.status, denial.code, denial.message)
                 : stage === 'handler' && isClientVisibleError(error) ? new ApiFailure(400, 'COSSACK_API_REJECTED', error.message)
@@ -121,7 +139,8 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; ha
             return c.json({ error: 'Internal Server Error', code: 'COSSACK_API_INTERNAL', requestId }, 500);
         } finally {
             clearTimeout(timer);
-            c.req.raw.signal.removeEventListener('abort', disconnect);
+            request.signal.removeEventListener('abort', disconnect);
+            await services?.then(({ root }) => root.disposeAsync(), () => {});
         }
     }) as ApiHandler<any, any, any>;
 }
@@ -148,7 +167,7 @@ function configuration(definition: any) {
         || typeof copy.handler !== 'function' || copy.authorize !== undefined && typeof copy.authorize !== 'function') fail();
     const bounded = (value: unknown, fallback: number, max: number) => {
         const result = value === undefined ? fallback : value;
-        if (typeof result !== 'number' || !Number.isInteger(result) || result < 1 || result > max) fail();
+        if (typeof result !== 'number' || (result !== Infinity && !Number.isInteger(result)) || result < 1 || result > max) fail();
         return result as number;
     };
     const queryArrays = copy.queryArrays === undefined ? [] : copy.queryArrays;
@@ -157,12 +176,16 @@ function configuration(definition: any) {
     return Object.freeze({ input: Object.freeze(input), output: copy.output as Schema | undefined,
         handler: copy.handler as (context: ApiContext<any>) => unknown,
         authorize: copy.authorize as Common<ApiSchemas>['authorize'], queryArrays: new Set<string>(queryArrays),
-        timeoutMs: bounded(copy.timeoutMs, 10_000, 300_000), maxBodyBytes: bounded(copy.maxBodyBytes, 1024 * 1024, 16 * 1024 * 1024) });
+        timeoutMs: copy.timeoutMs === Infinity ? Infinity : bounded(copy.timeoutMs, 10_000, 300_000),
+        maxBodyBytes: input.body ? bounded(copy.maxBodyBytes, 1024 * 1024, 16 * 1024 * 1024)
+            : copy.maxBodyBytes === undefined ? undefined : bounded(copy.maxBodyBytes, 1, Infinity) });
 }
 function cancelBody(value: unknown) {
     if (value instanceof Response && value.body && !value.body.locked) void value.body.cancel().catch(() => {});
 }
 function preserveResponse(c: Context, response: Response) {
+    // A copy loses the socket of a WebSocket upgrade.
+    if (response.status === 101) return response;
     const headers = new Headers(response.headers);
     const cookies = [...new Set([...c.res.headers.getSetCookie(), ...headers.getSetCookie()])];
     // Hono merges the cookies of the context again, so set the list once.

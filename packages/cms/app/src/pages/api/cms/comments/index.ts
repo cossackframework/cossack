@@ -5,11 +5,12 @@ import { isSameOriginPost, type CommentShape } from '@cossackframework/cms/inter
 import type { CmsHost } from '@cossackframework/cms/server';
 import { getCookie } from 'hono/cookie';
 import { getClientIp } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError, cappedRequest } from '#app/cms/content-api';
 import { mailOrigin } from '#app/cms/seo';
 import { isMembersOnly, isProtected, requestLock, unlockCookie } from '#app/cms/site';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     try {
         const collection = cms.collections.get(c.req.query('collection') ?? '');
@@ -20,13 +21,13 @@ export const GET = async (c: Context) => {
         c.header('cache-control', lock.lockable ? 'private, no-store' : 'public, max-age=60');
         return c.json({ items: comments.map(comment => ({ id: comment.id, parentId: comment.parentId, author: comment.authorName, authorUrl: comment.authorUrl || null, content: comment.content, createdAt: comment.createdAt })) });
     } catch (error) { return apiError(c, error); }
-};
+} });
 
 const COMMENT_MAX_BYTES = 64 * 1024;
 
 const REASONS: Record<string, string> = { CMS_FORBIDDEN: 'closed', CMS_UNAUTHENTICATED: 'sign-in', CMS_LIMIT: 'too-fast', CMS_VALIDATION: 'invalid', CMS_NOT_FOUND: 'closed' };
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Cross-site comments are not allowed.', code: 'CMS_FORBIDDEN' }, 403);
     const cms = c.get('cms');
     const json = (c.req.header('content-type') ?? '').includes('application/json');
@@ -61,7 +62,7 @@ export const POST = async (c: Context) => {
         if (json || !isCmsError(error)) return apiError(c, error);
         return back(REASONS[error.code] ?? 'invalid', await entryUrl(cms, input));
     }
-};
+} });
 
 async function lockedFor(c: Context, cms: CmsHost, collection: string, entry: { id: string }): Promise<{ locked: boolean; lockable: boolean }> {
     // The anonymous read removes the password, and the lock check needs it.

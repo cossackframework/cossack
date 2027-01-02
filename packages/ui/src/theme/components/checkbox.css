@@ -1,0 +1,29 @@
+@layer components {
+    .cs-checkbox {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-checkbox:has(> input:disabled) {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-checkbox__input {
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid var(--input);
+        border-radius: 4px;
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        accent-color: var(--primary);
+    }
+    .cs-checkbox__input:focus-visible {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-checkbox__input:disabled { cursor: not-allowed; }
+}

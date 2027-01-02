@@ -60,7 +60,7 @@ it('passes the template check for every example in docs and skills', () => {
   host.getSourceFile = (file, ...rest) => sources.has(file)
     ? ts.createSourceFile(file, sources.get(file), options.target, true) : getSourceFile.call(host, file, ...rest);
   const program = ts.createProgram([...sources.keys()], options, host);
-  const problems = examples.flatMap(example => checkTemplates(ts, program, program.getSourceFile(example.name), { hints: false })
+  const problems = examples.flatMap(example => checkTemplates(ts, program, program.getSourceFile(example.name))
     .filter(diagnostic => diagnostic.severity === 'error')
     .map(diagnostic => `${example.file}:${example.line + diagnostic.line - 1} ${diagnostic.code}: ${diagnostic.message}`));
   expect(problems).toEqual([]);

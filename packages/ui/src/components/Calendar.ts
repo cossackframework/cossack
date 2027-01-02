@@ -1,4 +1,4 @@
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
@@ -76,28 +76,25 @@ export class Calendar extends Cossack<CalendarProps> {
         const rows = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
         const previous = clampDate(shiftMonths(focus, -1), range.first, range.last), next = clampDate(shiftMonths(focus, 1), range.first, range.last);
         return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} role="group" aria-label="Calendar"
-            class="cs-calendar inline-block rounded-lg border bg-popover text-popover-foreground p-3 select-none" ...=${rest}>
-            <div class="cs-calendar__header flex items-center justify-between mb-3 gap-2">
+            class="cs-calendar" ...=${rest}>
+            <div class="cs-calendar__header">
                 <button type="button" aria-label=${previousLabel} ?disabled=${disabled || previous.slice(0, 7) === focus.slice(0, 7)}
-                    class="cs-calendar__prev size-8 rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+                    class="cs-calendar__prev"
                     @click=${(event: ControlEvent<HTMLButtonElement, MouseEvent>) => this.move(previous, event.currentTarget, false)}><span aria-hidden="true">‹</span></button>
-                <span id=${`${id}-month`} aria-live="polite" aria-atomic="true" class="cs-calendar__title text-sm font-medium">${monthTitle.format(date)}</span>
+                <span id=${`${id}-month`} aria-live="polite" aria-atomic="true" class="cs-calendar__title">${monthTitle.format(date)}</span>
                 <button type="button" aria-label=${nextLabel} ?disabled=${disabled || next.slice(0, 7) === focus.slice(0, 7)}
-                    class="cs-calendar__next size-8 rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+                    class="cs-calendar__next"
                     @click=${(event: ControlEvent<HTMLButtonElement, MouseEvent>) => this.move(next, event.currentTarget, false)}><span aria-hidden="true">›</span></button>
             </div>
-            <table role="grid" aria-labelledby=${`${id}-month`} aria-readonly=${String(readonly)} class="cs-calendar__grid border-separate border-spacing-1">
+            <table role="grid" aria-labelledby=${`${id}-month`} aria-readonly=${String(readonly)} class="cs-calendar__grid">
                 <thead><tr>${Array.from({ length: 7 }, (_, i) => {
                     const weekday = dateFromParts(2024, 1, 7 + (weekStartsOn + i) % 7);
-                    return html`<th scope="col" abbr=${longWeekday.format(weekday)} class="text-xs font-medium text-muted-foreground size-8">${shortWeekday.format(weekday)}</th>`;
+                    return html`<th scope="col" abbr=${longWeekday.format(weekday)} class="cs-calendar__weekday">${shortWeekday.format(weekday)}</th>`;
                 })}</tr></thead>
                 <tbody>${rows.map(row => html`<tr>${row.map(iso => iso ? html`<td aria-selected=${iso === this.selected ? 'true' : undefined}>
                     <button type="button" data-date=${iso} tabindex=${iso === focus ? 0 : -1} aria-label=${fullDate.format(parseDate(iso)!)} aria-current=${iso === this.referenceDay ? 'date' : undefined}
                         ?disabled=${disabled || iso < range.first || iso > range.last}
-                        class=${classMap({ 'cs-calendar__day size-8 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40 disabled:cursor-not-allowed': true,
-                            'bg-primary text-primary-foreground': iso === this.selected,
-                            'bg-accent text-accent-foreground': iso !== this.selected && iso === this.referenceDay,
-                            'hover:bg-accent hover:text-accent-foreground': iso !== this.selected && iso !== this.referenceDay })}
+                        class="cs-calendar__day"
                         @focus=${() => { this.cursorOwner = this.contextKey; this.cursor = iso; }}
                         @keydown=${(event: ControlEvent<HTMLButtonElement, KeyboardEvent>) => this.keydown(event)}
                         @click=${(event: ControlEvent<HTMLButtonElement, MouseEvent>) => this.select(iso, event.currentTarget)}>${dayNumber.format(parseDate(iso)!.getUTCDate())}</button>

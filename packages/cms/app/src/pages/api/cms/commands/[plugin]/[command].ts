@@ -1,8 +1,8 @@
-import type { Context } from 'hono';
 import { isCmsError } from '@cossackframework/cms';
 import { commandInput, isSameOriginPost } from '@cossackframework/cms/internal';
+import { defineApi } from '@cossackframework/framework/api';
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Forbidden', code: 'CMS_FORBIDDEN' }, 403);
     const cms = c.get('cms');
     const plugin = c.req.param('plugin') ?? '';
@@ -20,4 +20,4 @@ export const POST = async (c: Context) => {
         if (isCmsError(error)) return c.json({ error: error.message, code: error.code }, error.status as 401 | 403 | 404 | 409 | 422 | 503);
         throw error;
     }
-};
+} });

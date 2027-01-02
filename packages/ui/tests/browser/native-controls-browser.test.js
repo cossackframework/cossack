@@ -20,7 +20,6 @@ it('keeps native labels, keyboard state, validation, form data and event targets
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'), `
 import './style.css';
@@ -133,7 +132,7 @@ window.verifySelectBindings=async()=>{
     await email.fill('user@example.test');
     await checkbox.focus();await page.keyboard.press('Space');await browserExpect(checkbox).toBeChecked();
     await page.keyboard.press('Tab');await browserExpect(toggle).toBeFocused();
-    await browserExpect(page.locator('.cs-switch__track')).not.toHaveCSS('box-shadow','none');
+    await browserExpect(page.locator('.cs-switch__track')).toHaveCSS('outline-width','3px');
     await page.keyboard.press('Space');await browserExpect(toggle).toBeChecked();
     await browserExpect(toggle).not.toHaveAttribute('aria-checked');
     await page.getByRole('button',{name:'Save',exact:true}).click();await browserExpect(page.locator('#submits')).toHaveText('1');
@@ -219,7 +218,7 @@ window.verifySelectBindings=async()=>{
     await page.keyboard.press('Space');await browserExpect(password).toHaveAttribute('type','password');
     const hiddenToggle=page.getByRole('button',{name:'Reveal secret',exact:true});
     await browserExpect(hiddenToggle).toBeFocused();
-    await browserExpect(hiddenToggle).not.toHaveCSS('box-shadow','none');
+    await browserExpect(hiddenToggle).toHaveCSS('outline-width','3px');
     await page.keyboard.press('Enter');await browserExpect(password).toHaveAttribute('type','text');
     await browserExpect(page.getByRole('button',{name:'Conceal secret',exact:true})).toBeFocused();
     expect(await page.evaluate(()=>window.addonSubmits)).toBe(0);

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
+import { defineApi } from '../src/api';
 import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { getModuleDefault } from '../src/module-default';
@@ -15,7 +16,7 @@ class Layout extends Cossack { render() { return html`<section>selected default 
 @Page()
 class Wrong extends Cossack { constructor() { super(); throw new Error('named helper must not be constructed'); } }
 registry.pages['/src/pages/index.ts'] = { AHelper: Wrong, default: Actual };
-registry.pages['/src/pages/api/items.ts'] = { GET: (c: any) => c.json({ ok: true }) };
+registry.pages['/src/pages/api/items.ts'] = { GET: defineApi({ handler: ({ c }) => c.json({ ok: true }) }) };
 registry.layouts['/src/pages/layout.ts'] = { AHelper: Wrong, default: Layout };
 const { createApp } = await import('../src/router');
 it('renders the default page and layout even when named helpers come first', async () => {
@@ -28,7 +29,7 @@ it('renders the default page and layout even when named helpers come first', asy
 it('discovers the same default component for static generation', () => {
   expect(collectSsgRoutes(registry.pages, registry.layouts)).toMatchObject([{ component: Actual }]);
 });
-it('keeps named functional HTTP handlers working without a default export', async () => {
+it('serves endpoints without a default export', async () => {
   const response = await createApp().request('/api/items');
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ok: true });

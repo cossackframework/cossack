@@ -14,7 +14,7 @@ it('renders a list table with English defaults and no global __()', () => {
     expect(output).toContain('aria-sort="ascending"');
     expect(output).toContain('aria-label="Select all"');
     expect(output).toContain('aria-label="Select Ada"');
-    expect(output).toContain('bg-primary/5');
+    expect(output).toContain('cs-list-page__row--selected');
     expect(renderToString(listTable({ rows: [], key: () => '', columns: [] }))).toContain('Nothing found.');
     expect(renderToString(listTable({ rows: [], key: () => '', columns: [], empty: 'Rien.' }))).toContain('Rien.');
 });
@@ -36,7 +36,7 @@ it('takes translated labels for the filter bar, the footer and the bulk bar', ()
 it('keeps row actions, counts and tabs as before', () => {
     const actions = renderToString(rowActions([{ id: 'edit', label: 'Edit', href: '/edit' }, { id: 'delete', label: 'Delete', danger: true, run: () => {} }]));
     expect(actions).toContain('href="/edit"');
-    expect(actions).toContain('text-destructive');
+    expect(actions).toContain('cs-list-page__action--danger');
     expect(renderToString(countBadge(0))).toBe('');
     expect(text(renderToString(countBadge(3)))).toContain('3');
     expect(tabFromQuery('drafts', ['all', 'drafts'] as const)).toBe('drafts');
@@ -47,7 +47,7 @@ it('keeps row actions, counts and tabs as before', () => {
 
 it('names the table with a caption and takes a template as the empty text, marked data-empty', () => {
     const named = renderToString(listTable({ rows: [{ id: 'a' }], key: row => row.id, columns: [{ label: 'ID', cell: row => row.id }], caption: 'Members' }));
-    expect(named).toMatch(/<caption class="sr-only">\s*Members\s*<\/caption>/);
+    expect(named).toMatch(/<caption class="cs-sr-only">\s*Members\s*<\/caption>/);
     expect(renderToString(listTable({ rows: [{ id: 'a' }], key: row => row.id, columns: [] }))).not.toContain('<caption');
     const empty = renderToString(listTable({ rows: [], key: () => '', columns: [], empty: html`No keys. <a href="/keys/new">Create the first key</a>.` }));
     expect(empty).toMatch(/<p data-empty[^>]*>/);

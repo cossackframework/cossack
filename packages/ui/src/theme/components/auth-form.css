@@ -1,0 +1,35 @@
+@layer components {
+    .cs-auth-form {
+        width: 100%;
+        max-width: 24rem;
+        margin-inline: auto;
+    }
+    .cs-auth-form__title {
+        margin-bottom: 1.5rem;
+        color: var(--foreground);
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 2rem;
+        text-align: center;
+    }
+    .cs-auth-form__providers {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    .cs-auth-form__fields { min-width: 0; }
+    .cs-auth-form__fields > :not(:last-child) { margin-bottom: 1rem; }
+    .cs-auth-form__field-error,
+    .cs-auth-form__error,
+    .cs-auth-form__status,
+    .cs-auth-form__note {
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-auth-form__field-error,
+    .cs-auth-form__error { color: var(--destructive); }
+    .cs-auth-form__error,
+    .cs-auth-form__status { margin-top: 0.5rem; }
+}

@@ -13,7 +13,7 @@ export class Separator extends Cossack<SeparatorProps> {
     render() {
         const { orientation = 'horizontal', decorative = false, ...rest } = this.props;
         if (!['horizontal', 'vertical'].includes(orientation)) throw new Error('Separator orientation must be horizontal or vertical.');
-        if (orientation === 'horizontal') return html`<hr class="cs-separator shrink-0 bg-border border-0 h-px w-full" aria-hidden=${decorative ? 'true' : undefined} ...=${rest}>`;
-        return html`<div class="cs-separator cs-separator--vertical shrink-0 bg-border self-stretch w-px" role=${decorative ? undefined : 'separator'} aria-orientation=${decorative ? undefined : 'vertical'} aria-hidden=${decorative ? 'true' : undefined} ...=${rest}></div>`;
+        if (orientation === 'horizontal') return html`<hr class="cs-separator" aria-hidden=${decorative ? 'true' : undefined} ...=${rest}>`;
+        return html`<div class="cs-separator cs-separator--vertical" role=${decorative ? undefined : 'separator'} aria-orientation=${decorative ? undefined : 'vertical'} aria-hidden=${decorative ? 'true' : undefined} ...=${rest}></div>`;
     }
 }

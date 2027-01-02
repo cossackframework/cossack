@@ -5,7 +5,7 @@ import { findRemovedImports } from './removed-exports.js';
 import { cossackSecurityPlugin, findComponentMistakes, findTemplateEndpoint, findUncheckedServerMethods, findUndecoratedHandlers, type ComponentMistake } from './vite-security-plugin.js';
 
 export interface BrowserCodeProblem {
-  code: ComponentMistake['code'] | 'COSSACK_EXPORT_REMOVED' | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
+  code: ComponentMistake['code'] | 'COSSACK_EXPORT_REMOVED' | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_ENDPOINT_FORM' | 'COSSACK_METHOD_REMOVED' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
   severity: 'error' | 'warning';
   message: string;
   file: string;
@@ -70,8 +70,9 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
     const add = (message: string, severity: BrowserCodeProblem['severity']) => {
       const line = Number(new RegExp(`${file!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:(\\d+)`).exec(message)?.[1]);
       diagnostics.push({
-        code: message.startsWith('[Cossack server$]') ? 'COSSACK_SERVER_RESOURCE_INVALID' : 'COSSACK_BROWSER_CODE_UNSAFE', severity,
-        message: message.replace(/^\[Cossack[^\]]*\]\s*/, '').replaceAll(`${file}:`, '').replaceAll(file!, name).trim(), file: name, ...(line ? { line } : {}),
+        code: message.startsWith('[Cossack server$]') ? 'COSSACK_SERVER_RESOURCE_INVALID'
+          : (/COSSACK_(?:ENDPOINT_FORM|METHOD_REMOVED)/.exec(message)?.[0] as BrowserCodeProblem['code'] | undefined) ?? 'COSSACK_BROWSER_CODE_UNSAFE', severity,
+        message: message.replace(/^\[Cossack[^\]]*\]\s*/, '').replace(/COSSACK_(?:ENDPOINT_FORM|METHOD_REMOVED): /, '').replace(/^\S+:\d+ /, '').replaceAll(`${file}:`, '').replaceAll(file!, name).trim(), file: name, ...(line ? { line } : {}),
       });
     };
     const context = { environment: { name: 'client' }, warn: (message: string) => add(message, 'warning') };
@@ -81,7 +82,8 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
       const template = name.startsWith('src/pages/') ? findTemplateEndpoint(source) : null;
       if (template !== null) {
         diagnostics.push({ code: 'COSSACK_PAGE_NOT_A_CLASS', severity: 'error', file: name, line: lineOf(template),
-          message: 'A file that exports a function is an HTTP endpoint, so it must return a Response, not a template. For a page, export a class that extends Cossack.' });
+          message: 'The function returns a template, but a page is a class. Export a class that extends Cossack, with the template in render().' });
+        continue;
       }
       const stub = await plugin.load.call(context, file);
       if (stub) continue;

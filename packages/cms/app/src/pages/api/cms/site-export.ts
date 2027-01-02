@@ -1,9 +1,9 @@
-import type { Context } from 'hono';
 import { hasPermission, PERMISSIONS } from '@cossackframework/cms';
 import { holdsAll, isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
+import { defineApi } from '@cossackframework/framework/api';
 import { exportResponse, fileExportResponse } from '#app/cms/site-export';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const principal = c.get('principal');
     if (principal.kind !== 'user' || c.get('cms.token')) return c.json({ error: 'Sign in to export the site.', code: 'CMS_UNAUTHENTICATED' }, 401);
     if (!hasPermission(principal, PERMISSIONS.manageSettings)) return c.json({ error: 'Only the site\'s admins export it.', code: 'CMS_FORBIDDEN' }, 403);
@@ -21,4 +21,4 @@ export const GET = async (c: Context) => {
     }
     const title = await cms.settings.get('general.siteTitle').catch(() => '');
     return exportResponse(cms, site, site.id === MAIN_SITE ? title : site.name ?? title);
-};
+} });

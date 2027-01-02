@@ -29,7 +29,7 @@ function blocks(css) {
 }
 
 async function source(palette) {
-    return blocks(await readFile(new URL(palette.id === 'neutral' ? 'theme.css' : `themes/${palette.id}.css`, THEME), 'utf8'));
+    return blocks(await readFile(new URL(palette.id === 'neutral' ? 'tokens.css' : `themes/${palette.id}.css`, THEME), 'utf8'));
 }
 
 const declarations = entries => entries.map(([name, value]) => `    --${name}: ${value};`).join('\n');
@@ -39,11 +39,11 @@ export async function palettesCss() {
     for (const palette of PALETTES) {
         if (palette.id === 'neutral') continue;
         const { light, dark: own } = await source(palette);
-        // The light block wins over .dark in theme.css, so set every token again for dark mode.
+        // The light block wins over .dark in tokens.css, so set every token again for dark mode.
         const base = (await source({ id: 'neutral' })).dark;
         const dark = [...own, ...light.filter(([name]) => !own.some(([token]) => token === name)).map(([name]) => {
             const value = base.find(([token]) => token === name);
-            if (!value) throw new Error(`${palette.id}: theme.css has no dark value for --${name}`);
+            if (!value) throw new Error(`${palette.id}: tokens.css has no dark value for --${name}`);
             return value;
         })];
         const chosen = `meta[name="ui-palette"][content~="${palette.id}"]`;

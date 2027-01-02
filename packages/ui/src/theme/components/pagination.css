@@ -1,0 +1,39 @@
+@layer components {
+    .cs-pagination {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    .cs-pagination__button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: calc(var(--radius) - 2px);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+        transition: background-color 150ms ease, color 150ms ease;
+    }
+    @media (hover: hover) {
+        .cs-pagination__button:hover {
+            background-color: var(--accent);
+            color: var(--accent-foreground);
+        }
+    }
+    .cs-pagination__button[aria-current="page"] {
+        background-color: var(--primary);
+        color: var(--primary-foreground);
+    }
+    .cs-pagination__button:disabled,
+    .cs-pagination__button[aria-disabled="true"] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-pagination__icon:dir(rtl) { rotate: 180deg; }
+    .cs-pagination__gap {
+        padding-inline: 0.25rem;
+        color: var(--muted-foreground);
+    }
+}

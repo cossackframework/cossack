@@ -57,7 +57,7 @@ export default class DataPage extends Cossack {
 }
 ```
 
-`this.loading.init` is set while `init()`, `get()` or `clientInit()` runs. During that time Cossack renders `loadingTemplate()` instead of `render()`.
+`this.loading.init` is set while `init()` or `clientInit()` runs. During that time Cossack renders `loadingTemplate()` instead of `render()`.
 
 ## During a server call
 

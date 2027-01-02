@@ -58,9 +58,14 @@ export async function planUpgradeDependencies(root, project, desired, prior, { v
   for (const name of REQUIRED_MAJOR) if (majorOf(rangeOf(current, name)) < majorOf(rangeOf(target, name))) adopt(name);
 
   const plan = planDependencyChanges(project, target, previous);
+  const styles = await fs.readFile(path.join(root, 'src/style.css'), 'utf8').catch(() => '');
   const used = [];
   for (const { name } of plan.removals) {
     if (sectionsWith(target, name).length || used.some(entry => entry.name === name)) continue;
+    if (['tailwindcss', '@tailwindcss/vite'].includes(name) && /@import\s+["']tailwindcss/.test(styles)) {
+      used.push({ name, reason: 'used-by-style', sections: sectionsWith(current, name) });
+      continue;
+    }
     const users = scriptsThatRun(scripts, await commandsOf(root, name));
     if (!users.length) continue;
     used.push({ name, reason: 'used-by-script', sections: sectionsWith(current, name), scripts: users });

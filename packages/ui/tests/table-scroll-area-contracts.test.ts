@@ -7,7 +7,7 @@ it('separates table and overflow wrapper attributes and consumes options', () =>
     const output = renderToString(component(Table, { id: 'table', 'aria-label': 'People', striped: true, wrapperProps: { id: 'wrapper', tabindex: 0 } }, html`<caption>People</caption>`));
     expect(output).toMatch(/<div[^>]*id="wrapper"[^>]*tabindex="0"/);
     expect(output).toMatch(/<table[^>]*id="table"[^>]*aria-label="People"/);
-    expect(output).toContain('[&amp;&gt;tbody&gt;tr:nth-child(even)]:bg-muted/50');
+    expect(output).toContain('cs-table--striped');
     expect(output).toContain('<caption>People</caption>');
     expect(output).not.toMatch(/\s(?:striped|wrapperProps)=/);
 });
@@ -15,7 +15,6 @@ it('renders all native table sections and cell attributes in composition', () =>
     const output = renderToString(component(Table, {}, html`${component(TableHeader, {id:'head'}, component(TableRow, {}, component(TableHead, {id:'name',scope:'col',abbr:'Name',colspan:2}, 'Full name')))}${component(TableBody, {id:'body'}, component(TableRow, {id:'row'}, component(TableCell, {headers:'name',rowspan:2}, 'Alice')))}`));
     for (const tag of ['table','thead','tbody','tr','th','td']) expect(output).toContain(`<${tag}`);
     for (const attr of ['scope="col"','abbr="Name"','colspan="2"','headers="name"','rowspan="2"']) expect(output).toContain(attr);
-    expect(output).toContain('motion-reduce:transition-none');
 });
 it('rejects invalid striped flags', () => {
     expect(() => renderToString(component(Table, {striped:'yes'} as any))).toThrow('Table striped');

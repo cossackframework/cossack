@@ -1,5 +1,5 @@
-import type { Context } from 'hono';
 import { isSameOriginPost } from '@cossackframework/cms/internal';
+import { defineApi } from '@cossackframework/framework/api';
 import { passesBotCheck } from '#app/auth-bot-check';
 import { auth, completeTwoFactor, beginTwoFactor, createSession, loginUser, logout, SignInLockedError, SignInPasskeyError } from '#app/auth';
 
@@ -30,9 +30,9 @@ export const POST = auth.createLoginHandler({
     },
 });
 
-export const DELETE = async (c: Context) => {
+export const DELETE = defineApi({ handler: async ({ c }) => {
     if (!c.get('user')) return c.json({ error: 'No session.', code: 'CMS_UNAUTHENTICATED' }, 401);
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Cross-site requests are not allowed.', code: 'CMS_FORBIDDEN' }, 403);
     const { headers } = await logout(c);
     return new Response(null, { status: 204, headers });
-};
+} });

@@ -7,7 +7,7 @@ import { codeFrame } from './vite-development-errors.js';
 
 export interface TemplateDiagnosticRecord {
   code: string;
-  severity: 'error' | 'warning' | 'hint';
+  severity: 'error' | 'warning';
   message: string;
   file: string;
   line: number;
@@ -113,7 +113,6 @@ export function startDevelopmentTemplateChecks(root: string, report: (file: stri
     else {
       const byFile = new Map<string, TemplateDiagnosticRecord[]>();
       for (const diagnostic of message.diagnostics ?? []) {
-        if (diagnostic.severity === 'hint') continue;
         const list = byFile.get(diagnostic.file) ?? [];
         list.push(diagnostic);
         byFile.set(diagnostic.file, list);

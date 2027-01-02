@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
+import { defineApi } from '../src/api';
 import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
@@ -12,18 +13,16 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 class Home extends Cossack { render() { return html`<main>home</main>`; } }
 @Page()
 class NotFound extends Cossack { render() { return html`<h1>app not found</h1>`; } }
-class NotAComponent { static handled = false; }
 
 registry.pages['/src/pages/index.ts'] = { default: Home };
 registry.pages['/src/pages/404/index.ts'] = { default: NotFound };
-registry.pages['/src/pages/feed.xml/index.ts'] = { GET: (c: any) => c.text('<rss/>', 200, { 'content-type': 'application/rss+xml' }) };
-registry.pages['/src/pages/webhooks/crm/index.ts'] = { POST: async (c: any) => c.json({ received: await c.req.json() }) };
-registry.pages['/src/pages/downloads/[file]/index.ts'] = { default: (c: any) => c.text(`download ${c.req.param('file')}`) };
-registry.pages['/src/pages/private/report/index.ts'] = { GET: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } };
-registry.pages['/src/pages/legacy/index.ts'] = { default: NotAComponent, GET: () => { NotAComponent.handled = true; return new Response('leaked'); } };
+registry.pages['/src/pages/feed.xml/index.ts'] = { GET: defineApi({ handler: ({ c }) => c.text('<rss/>', 200, { 'content-type': 'application/rss+xml' }) }) };
+registry.pages['/src/pages/webhooks/crm/index.ts'] = { POST: defineApi({ handler: async ({ c }) => c.json({ received: await c.req.json() }) }) };
+registry.pages['/src/pages/downloads/[file]/index.ts'] = { DELETE: defineApi({ handler: ({ c }) => c.text(`download ${c.req.param('file')}`) }) };
+registry.pages['/src/pages/private/report/index.ts'] = { GET: defineApi({ handler: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } }) };
 const { createApp } = await import('../src/router');
 
-describe('functional HTTP handlers outside /api', () => {
+describe('endpoints outside /api', () => {
   const app = createApp();
 
   it('serve their exported methods at the file path', async () => {
@@ -38,13 +37,13 @@ describe('functional HTTP handlers outside /api', () => {
     expect(await download.text()).toBe('download report.pdf');
   });
 
-  it('leave other methods to the usual 404 rules', async () => {
-    const page = await app.request('/webhooks/crm', { headers: { accept: 'text/html' } });
+  it('answer 405 for another method, and 404 for another path', async () => {
+    const other = await app.request('/webhooks/crm', { headers: { accept: 'text/html' } });
+    expect([other.status, other.headers.get('allow')]).toEqual([405, 'POST']);
+    expect(await other.json()).toEqual({ error: 'Method Not Allowed', code: 'COSSACK_METHOD_NOT_ALLOWED' });
+    const page = await app.request('/webhooks/other', { headers: { accept: 'text/html' } });
     expect(page.status).toBe(404);
     expect(await page.text()).toContain('app not found');
-    const json = await app.request('/webhooks/crm', { headers: { accept: 'application/json' } });
-    expect(json.status).toBe(404);
-    expect(await json.json()).toEqual({ error: 'Not Found', code: 'COSSACK_NOT_FOUND' });
   });
 
   it('answer denials as JSON even to a browser navigation', async () => {
@@ -54,9 +53,8 @@ describe('functional HTTP handlers outside /api', () => {
     expect(await denied.json()).toMatchObject({ code: 'COSSACK_AUTH_FORBIDDEN' });
   });
 
-  it('ignore a module whose default export is not a component or a function', async () => {
-    const response = await app.request('/legacy', { headers: { accept: 'text/html' } });
-    expect(response.status).toBe(404);
-    expect(NotAComponent.handled).toBe(false);
+  it('refuse a default class that is not a page', () => {
+    registry.pages['/src/pages/legacy/index.ts'] = { default: class NotAComponent {} };
+    expect(() => createApp()).toThrow('/src/pages/legacy/index.ts');
   });
 });

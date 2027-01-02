@@ -1,0 +1,23 @@
+@layer components {
+    .cs-avatar-group {
+        display: inline-flex;
+        align-items: center;
+    }
+    .cs-avatar-group--row-reverse { flex-direction: row-reverse; }
+    .cs-avatar-group__item,
+    .cs-avatar-group__overflow {
+        display: inline-flex;
+        flex-shrink: 0;
+        border-radius: 9999px;
+    }
+    .cs-avatar-group--square > * { border-radius: calc(var(--radius) - 2px); }
+    .cs-avatar-group--ring > * { box-shadow: 0 0 0 2px var(--card); }
+    .cs-avatar-group__overflow {
+        align-items: center;
+        justify-content: center;
+        background-color: var(--muted);
+        color: var(--muted-foreground);
+        font-weight: 500;
+        user-select: none;
+    }
+}

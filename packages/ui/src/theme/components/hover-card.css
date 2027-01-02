@@ -1,0 +1,13 @@
+/* The surface and the animation are in shared.css. */
+@layer components {
+    .cs-hover-card__wrapper {
+        position: relative;
+        display: inline-flex;
+    }
+    .cs-hover-card {
+        --cs-closed-transform: translateY(6px) scale(0.96);
+        width: 16rem;
+        padding: 1rem;
+        transform-origin: bottom center;
+    }
+}

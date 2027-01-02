@@ -104,12 +104,13 @@ const LABELS: Required<DashboardShellLabels> = {
 
 const ICONS: Required<DashboardShellIcons> = { light: { line: SunIconLine }, dark: { line: MoonIconLine }, expand: { line: AltArrowRightIconLine }, logout: { line: Logout3IconLine } };
 
-function logo(brand: DashboardShellBrand, size: number, className: string, alt = ''): TemplateResult | null {
+function logo(brand: DashboardShellBrand, size: number): TemplateResult | null {
+    const alt = brand.logoOnly ? brand.name : '';
     if (brand.mark) return alt
-        ? html`<span class="inline-flex shrink-0 items-center justify-center" role="img" aria-label=${alt}>${brand.mark}</span>`
-        : html`<span class="inline-flex shrink-0 items-center justify-center" aria-hidden="true">${brand.mark}</span>`;
+        ? html`<span class="cs-dashboard-shell__mark" role="img" aria-label=${alt}>${brand.mark}</span>`
+        : html`<span class="cs-dashboard-shell__mark" aria-hidden="true">${brand.mark}</span>`;
     if (!brand.logo) return null;
-    return Image({ src: brand.logo, alt, width: size, height: size, loading: 'eager', class: className });
+    return Image({ src: brand.logo, alt, width: size, height: size, loading: 'eager', class: `cs-dashboard-shell__logo${brand.logoOnly ? ' cs-dashboard-shell__logo--only' : ''}` });
 }
 
 @Component()
@@ -146,24 +147,17 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
         const icons = { ...ICONS, ...props.icons };
         const { brand, account } = props;
         const home = brand.href ?? '/';
-        const iconClass = 'inline-flex items-center justify-center [&_svg]:size-4';
-        const themeIcon = 'items-center justify-center [&_svg]:size-4';
-        const statusTone = (tone: DashboardShellStatus['tone']) => tone === 'error' ? 'text-destructive' : tone === 'warning' ? 'text-warning-text' : 'text-muted-foreground';
-        const taskbarButton = 'hidden h-7 cursor-pointer items-center gap-1 rounded-md border-none bg-transparent px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground';
         const accountLinks = props.accountLinks ?? [];
         const notices = props.notices ?? [];
         return html`
-            <div class="cs-dashboard-shell group/dashboard flex min-h-screen bg-background [--dashboard-header-height:3.5rem] md:[--dashboard-header-height:0px]">
+            <div class="cs-dashboard-shell">
                 <div id="dashboard-menu" popover @beforetoggle=${(event: ToggleEvent) => this.menuToggled(event)} @click=${(event: MouseEvent) => this.menuClicked(event)}
-                    class="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-none max-w-[85vw] overflow-visible border-0 bg-transparent p-0 text-foreground shadow-lg backdrop:bg-black/50 md:contents">
+                    class="cs-dashboard-shell__menu">
                 ${component(Sidebar, {
                     id: 'dashboard-navigation', label: labels.navigation, expandLabel: labels.expand, collapseLabel: labels.collapse,
                     title: brand.name,
-                    brand: html`<a href=${home} class="flex items-center gap-2 no-underline" aria-label=${`${brand.name}: ${labels.viewSite}`} title=${labels.viewSite}>
-                        ${brand.logoOnly
-                            ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
-                            : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}
-                        <span class="text-sm font-semibold text-foreground truncate">${brand.name}</span>`}
+                    brand: html`<a href=${home} class="cs-dashboard-shell__brand" aria-label=${`${brand.name}: ${labels.viewSite}`} title=${labels.viewSite}>
+                        ${brand.logoOnly ? logo(brand, 32) : html`${logo(brand, 24)}<span class="cs-dashboard-shell__name">${brand.name}</span>`}
                     </a>`,
                     width: props.width ?? '248px',
                     collapsible: 'icon',
@@ -173,82 +167,71 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                     // The server does not know the theme, so render both labels and let CSS hide one.
                     footer: html`
                         ${props.sidebarFooter ? html`<div data-sidebar-footer>${props.sidebarFooter}</div>` : null}
-                        ${props.onThemeToggle ? html`<div class="flex items-center gap-1">
-                            <button type="button" @click=${() => props.onThemeToggle?.()} title=${labels.toggleTheme}
-                                class="flex-1 flex items-center justify-center gap-2 px-2 py-1.5 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer border-none bg-transparent group-[.is-collapsed]:px-0">
-                                <span class=${`${themeIcon} inline-flex dark:hidden`}>${component(Icon, { entry: icons.light, size: 16 })}</span>
-                                <span class=${`${themeIcon} hidden dark:inline-flex`}>${component(Icon, { entry: icons.dark, size: 16 })}</span>
-                                <span class="group-[.is-collapsed]:hidden dark:hidden">${labels.lightMode}</span>
-                                <span class="hidden group-[.is-collapsed]:hidden dark:inline">${labels.darkMode}</span>
-                            </button>
-                        </div>
-                        <div class="h-px bg-border my-1 group-[.is-collapsed]:hidden"></div>` : null}
+                        ${props.onThemeToggle ? html`<button type="button" @click=${() => props.onThemeToggle?.()} title=${labels.toggleTheme} class="cs-dashboard-shell__theme">
+                            <span class="cs-dashboard-shell__theme-light"><span class="cs-dashboard-shell__icon">${component(Icon, { entry: icons.light, size: 16 })}</span><span class="cs-dashboard-shell__theme-label">${labels.lightMode}</span></span>
+                            <span class="cs-dashboard-shell__theme-dark"><span class="cs-dashboard-shell__icon">${component(Icon, { entry: icons.dark, size: 16 })}</span><span class="cs-dashboard-shell__theme-label">${labels.darkMode}</span></span>
+                        </button>
+                        <div class="cs-dashboard-shell__divider"></div>` : null}
                         ${component(DropdownMenu, {
                             id: 'dashboard-account-menu', block: true, side: 'right', align: 'end',
                             trigger: html`
-                                <span class="flex items-center gap-2.5 w-full px-1.5 py-1 rounded-md text-left group-[.is-collapsed]:justify-center">
+                                <span class="cs-dashboard-shell__account">
                                     ${component(Avatar, { src: account.avatar ?? '', alt: account.name, size: 32 })}
-                                    <span class="flex-1 min-w-0 group-[.is-collapsed]:hidden">
-                                        <span class="block text-sm font-medium text-foreground truncate">${account.name}</span>
-                                        <span class="block text-xs text-muted-foreground truncate">${account.email}</span>
+                                    <span class="cs-dashboard-shell__account-text">
+                                        <span class="cs-dashboard-shell__account-name">${account.name}</span>
+                                        <span class="cs-dashboard-shell__account-email">${account.email}</span>
                                     </span>
-                                    <span class="text-muted-foreground group-[.is-collapsed]:hidden ${iconClass}">${component(Icon, { entry: icons.expand, size: 16 })}</span>
+                                    <span class="cs-dashboard-shell__icon cs-dashboard-shell__account-arrow">${component(Icon, { entry: icons.expand, size: 16 })}</span>
                                 </span>`,
                         }, html`
-                            <div class="px-3 py-2">
-                                <div class="text-sm font-medium">${account.name}</div>
-                                <div class="text-xs text-muted-foreground">${account.email}</div>
+                            <div class="cs-dashboard-shell__account-details">
+                                <div class="cs-dashboard-shell__account-name">${account.name}</div>
+                                <div class="cs-dashboard-shell__account-email">${account.email}</div>
                             </div>
-                            ${accountLinks.length ? html`<div class="h-px bg-border my-1"></div>` : null}
+                            ${accountLinks.length ? html`<div class="cs-dashboard-shell__divider"></div>` : null}
                             ${accountLinks.map(link => html`
-                                <a role="menuitem" tabindex="-1" href=${link.href} class="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-sm hover:bg-muted text-foreground no-underline">
-                                    ${link.icon ? html`<span class=${iconClass}>${component(Icon, { entry: link.icon, size: 16 })}</span>` : null}
+                                <a role="menuitem" tabindex="-1" href=${link.href} class="cs-dashboard-shell__menu-item">
+                                    ${link.icon ? html`<span class="cs-dashboard-shell__icon">${component(Icon, { entry: link.icon, size: 16 })}</span>` : null}
                                     ${link.label}
                                 </a>`)}
-                            <div class="h-px bg-border my-1"></div>
+                            <div class="cs-dashboard-shell__divider"></div>
                             <button type="button" role="menuitem" tabindex="-1" @click=${() => props.onLogout()}
-                                class="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-sm hover:bg-muted cursor-pointer border-none bg-transparent text-left text-destructive">
-                                <span class=${iconClass}>${component(Icon, { entry: icons.logout, size: 16 })}</span>
+                                class="cs-dashboard-shell__menu-item cs-dashboard-shell__menu-item--danger">
+                                <span class="cs-dashboard-shell__icon">${component(Icon, { entry: icons.logout, size: 16 })}</span>
                                 ${labels.logOut}
                             </button>`)}`,
                 })}
                 </div>
-                <div class="flex-1 min-w-0 flex flex-col">
-                    <header data-dashboard-header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:hidden">
+                <div class="cs-dashboard-shell__content">
+                    <header data-dashboard-header class="cs-dashboard-shell__header">
                         <button type="button" popovertarget="dashboard-menu" aria-label=${labels.expand}
-                            class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-foreground hover:bg-muted">
+                            class="cs-dashboard-shell__menu-button">
                             ${component(Icon, { entry: HamburgerMenuIcon, size: 20 })}
                         </button>
-                        <a href=${home} class="flex min-w-0 items-center gap-2 no-underline" aria-label=${`${brand.name}: ${labels.viewSite}`}>
-                            ${brand.logoOnly
-                                ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
-                                : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}
-                            <span class="truncate text-sm font-semibold text-foreground">${brand.name}</span>`}
+                        <a href=${home} class="cs-dashboard-shell__brand" aria-label=${`${brand.name}: ${labels.viewSite}`}>
+                            ${brand.logoOnly ? logo(brand, 32) : html`${logo(brand, 24)}<span class="cs-dashboard-shell__name">${brand.name}</span>`}
                         </a>
                     </header>
                     ${props.commands ? component(CommandPalette, { id: 'dashboard-commands', label: labels.palette, placeholder: labels.palettePlaceholder, shortcut: true,
                         commands: props.commands, onSelect: (id: string) => props.onCommand?.(id), onSearchChange: (text: string) => props.onCommandSearch?.(text) }) : null}
-                    <main class="flex-1 p-4 sm:p-8 overflow-x-hidden has-[[data-settings-toolbar]]:overflow-visible has-[[data-subnav]]:grid has-[[data-subnav]]:grid-cols-1 has-[[data-subnav]]:p-0">
-                        ${props.error ? html`<p role="alert" class="mb-4 text-sm text-destructive">${props.error}</p>` : null}
-                        ${notices.length ? html`<div data-dashboard-notices class="mb-6 space-y-2 group-has-[[data-subnav]]/dashboard:m-4">${notices.map(item => item.href
-                            ? html`<a href=${item.href} data-notice-id=${item.id} class="block no-underline">${notice(item.message, item.tone)}</a>`
+                    <main class="cs-dashboard-shell__main">
+                        ${props.error ? html`<p role="alert" class="cs-dashboard-shell__error">${props.error}</p>` : null}
+                        ${notices.length ? html`<div data-dashboard-notices class="cs-dashboard-shell__notices">${notices.map(item => item.href
+                            ? html`<a href=${item.href} data-notice-id=${item.id} class="cs-dashboard-shell__notice">${notice(item.message, item.tone)}</a>`
                             : html`<div data-notice-id=${item.id}>${notice(item.message, item.tone)}</div>`)}</div>` : null}
                         ${this.children}
                     </main>
-                    ${props.taskbar === false ? null : html`<footer data-dashboard-taskbar aria-label=${labels.taskbar} class="sticky bottom-0 z-30 hidden h-10 items-center gap-1 border-t border-border bg-background/95 px-3 text-xs text-muted-foreground backdrop-blur md:flex">
-                        <a href=${home} class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground no-underline hover:bg-muted" title=${labels.viewSite}>
-                            ${brand.logoOnly
-                                ? logo(brand, 24, 'h-6 w-auto max-w-28 shrink-0 object-contain', brand.name)
-                                : html`${logo(brand, 16, 'h-4 w-auto max-w-16 shrink-0 object-contain')}
-                            <span class="max-w-40 truncate">${brand.name}</span>`}
+                    ${props.taskbar === false ? null : html`<footer data-dashboard-taskbar aria-label=${labels.taskbar} class="cs-dashboard-shell__taskbar">
+                        <a href=${home} class="cs-dashboard-shell__taskbar-item" title=${labels.viewSite}>
+                            ${brand.logoOnly ? logo(brand, 24) : html`${logo(brand, 16)}<span class="cs-dashboard-shell__name">${brand.name}</span>`}
                         </a>
-                        <span aria-hidden="true" class="mx-1 h-4 w-px bg-border"></span>
-                        ${(props.statuses ?? []).map(item => html`<a href=${item.href} data-status=${item.id} class=${`inline-flex h-7 items-center gap-1.5 rounded-md px-2 no-underline hover:bg-muted hover:text-foreground ${statusTone(item.tone)}`}>
-                            ${item.label}${item.count !== undefined ? html`<span class="rounded-full bg-muted px-1.5 py-px text-[0.7rem] font-semibold tabular-nums text-foreground">${item.count}</span>` : null}</a>`)}
-                        <span class="flex-1"></span>
-                        <button type="button" popovertarget="screen-options" class=${`${taskbarButton} group-has-[#screen-options]/dashboard:inline-flex`}>${labels.screenOptions}</button>
-                        <button type="button" popovertarget="screen-help" class=${`${taskbarButton} group-has-[#screen-help]/dashboard:inline-flex`}>${labels.help}</button>
-                        <span class="px-2">&copy; ${new Date().getFullYear()} ${brand.name}</span>
+                        <span aria-hidden="true" class="cs-dashboard-shell__taskbar-separator"></span>
+                        ${(props.statuses ?? []).map(item => html`<a href=${item.href} data-status=${item.id} class=${`cs-dashboard-shell__taskbar-item cs-dashboard-shell__taskbar-item--${item.tone ?? 'info'}`}>
+                            ${item.label}${item.count !== undefined ? html`<span class="cs-dashboard-shell__status-count">${item.count}</span>` : null}</a>`)}
+                        <span class="cs-dashboard-shell__taskbar-spacer"></span>
+                        <button type="button" popovertarget="screen-options" class="cs-dashboard-shell__taskbar-item">${labels.screenOptions}</button>
+                        <button type="button" popovertarget="screen-help" class="cs-dashboard-shell__taskbar-item">${labels.help}</button>
+                        <span class="cs-dashboard-shell__copyright">&copy; ${new Date().getFullYear()} ${brand.name}</span>
                     </footer>`}
                 </div>
             </div>`;

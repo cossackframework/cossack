@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CossackElement } from './cossack-element';
-import { html, renderToString, render } from './cossack-html';
+import { component, html, renderToString, render } from './cossack-html';
 import type { ComponentResult } from './component';
 import { cache } from './directives';
 
@@ -130,6 +130,28 @@ describe('cache directive', () => {
       render(tpl(2), container);
       expect(container.querySelector('.i2')).toBe(n2);
     });
+  });
+
+  it('keeps the state of each component, also for a class chosen at runtime', async () => {
+    const created: CossackElement[] = [];
+    class First extends CossackElement {
+      connectedCallback() { created.push(this); super.connectedCallback(); }
+      render() { return html`<input class=${this.constructor.name}>`; }
+    }
+    class Second extends First {}
+    const container = document.createElement('div');
+    const show = async (clazz: typeof First) => {
+      render(html`<div>${cache(component(clazz))}</div>`, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return container.querySelector('input')!;
+    };
+    const first = await show(First);
+    first.value = 'typed';
+    const second = await show(Second);
+    expect(second.className).toBe('Second');
+    expect(await show(First)).toBe(first);
+    expect(await show(Second)).toBe(second);
+    expect(created.map((instance) => instance.constructor)).toEqual([First, Second]);
   });
 
   describe('cleanup / no leaks', () => {
