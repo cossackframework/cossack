@@ -112,8 +112,9 @@ An error in a `@Server()` method does not render the `error` page. The call in t
 
 ```typescript
 import { ClientVisibleError, Server } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 
-@Server()
+@Server({ input: input.string({ email: true }) })
 async register(email: string) {
     if (await emailTaken(email)) throw new ClientVisibleError('An account with this email already exists.');
 }

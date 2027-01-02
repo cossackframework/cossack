@@ -461,7 +461,7 @@ Check the whole project. Run it after each change and in CI. It does not run you
 cossack check
 ```
 
-It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` also lists notes about settings that are not in use.
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), names in `@Optimistic()` and `track` that do not exist, conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` also lists notes about settings that are not in use.
 
 It also warns about code that compiles and then fails or does nothing:
 
@@ -470,6 +470,7 @@ It also warns about code that compiles and then fails or does nothing:
 | `COSSACK_ENV_IN_BROWSER_CODE` | `render()` or a browser method reads `process.env`. |
 | `COSSACK_BROWSER_GLOBAL_ON_SERVER` | A field or `render()` uses `window`, `document` or browser storage, which the server does not have. |
 | `COSSACK_FIELD_NOT_STATE` | A method changes a field that `render()` shows, and the field has no `@State()`. |
+| `COSSACK_STATE_MUTATED_IN_PLACE` | A method changes a list or an object inside a `@State()` field, and does not assign a new value. |
 | `COSSACK_INIT_LOADS_DATA` | `init()` only fills state that nothing else changes. Use [`server$`](./server-functions.md). |
 
 It also reports code of an earlier version, which the build and the server refuse. These are errors:

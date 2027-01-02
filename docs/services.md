@@ -158,7 +158,8 @@ A service injects other services with `@Inject()`, as a component does. Declare 
 ```typescript
 @Service()
 export class AuditService {
-    @Server()
+    // Only server code can call it
+    @Server({ rpc: false })
     record(message: string) {
         // Persist the audit event.
     }
@@ -168,7 +169,7 @@ export class AuditService {
 export class BillingService {
     @Inject(AuditService) private audit!: AuditService;
 
-    @Server()
+    @Server({ input: input.number({ min: 1 }) })
     async charge(amount: number) {
         this.audit.record(`Charging ${amount}`);
         // Process the charge.

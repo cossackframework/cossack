@@ -47,7 +47,7 @@ it('emits one versioned JSON result', async () => {
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
   expect(await checkCommand(['templates'], { cwd, flags: { json: true } })).toBe(1);
   const result = JSON.parse(output.mock.calls[0][0]);
-  expect(result).toMatchObject({ schemaVersion: 1, command: 'check', ok: false, data: { scope: 'templates', errors: 15, warnings: 3 } });
+  expect(result).toMatchObject({ schemaVersion: 1, command: 'check', ok: false, data: { scope: 'templates', errors: 16, warnings: 3 } });
   expect(result.diagnostics).toContainEqual({
     code: 'COSSACK_TEMPLATE_SELF_CLOSING_ELEMENT', severity: 'error', file: 'defects/self-closing-element.ts', line: 5, column: 3,
     source: 'defects/self-closing-element.ts:5:3', message: expect.stringContaining('<div /> does not close the element'),

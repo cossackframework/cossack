@@ -14,7 +14,7 @@ export default class Todos extends Cossack {
     todos = server$(() => db.todos.findMany(), { initial: [] });
 
     // Removed: a click calls it on the server.
-    @Server()
+    @Server({ input: input.number({ integer: true }) })
     async remove(id: number) { await db.todos.delete(id); }
 
     // Kept: it runs in the browser.
@@ -56,7 +56,7 @@ The build follows only direct calls. If you pass a removed method instead of cal
 A method that a template uses as an event handler needs `@Server()` or `@Client()`. Without one, the build stops with `COSSACK_HANDLER_UNDECORATED`:
 
 ```typescript
-@Server() async remove(id: string) { /* runs on the server */ }
+@Server({ input: input.string() }) async remove(id: string) { /* runs on the server */ }
 
 @Client() toggle() { /* runs in the browser */ }
 

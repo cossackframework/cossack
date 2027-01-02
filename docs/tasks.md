@@ -63,7 +63,7 @@ export default class CheckoutForm extends Cossack {
 - `track: ['address']` runs when `address` gets a new value, also when only its `zip` is different. A path such as `address.zip` is an error. Make a part that needs its own task its own field.
 - Without `track`, the task runs after every state change.
 
-Pass the component type to check the names, for example `@Task<SearchPage>({ track: ['query'] as const })`. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
+A name that is not a reactive field of the component throws `COSSACK_TASK_FIELD_UNKNOWN`. Pass the component type to see the mistake in the editor, for example `@Task<SearchPage>({ track: ['query'] as const })`. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
 
 ### Async tasks
 
@@ -124,9 +124,21 @@ export default class MyComponent extends Cossack {
 
 | Hook | Runs |
 | --- | --- |
+| `init()` | On the server when the page renders. It does not run for a server method call. |
 | `onMount()` | Once, after the first render in the browser. |
 | `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, the page, and then the mounted components. |
 | `onCleanup()` | Before the component is destroyed. It can return a promise. |
+
+Over HTTP, each server method call creates the page again and gives it the public state from the browser. So a check in `init()` does not protect a server method, and a private field that `init()` sets is empty there. Check and load in the method:
+
+```typescript
+private project() { return findProject(this.c.req.param('id'), this.user!.id); }
+
+@Server({ input: input.string({ maxLength: 200 }) })
+async rename(title: string) { await (await this.project()).rename(title); }
+```
+
+On a WebSocket page, `init()` runs once when the server creates the live component. Its private fields stay for later calls.
 
 A page is created again on each navigation, so its `onMount()` runs again. The App, the layouts and the components in them stay, so use `onNavigateComplete()` there, for example to mark the active link of a menu. A component that mounts after the navigation, such as in a list that loads later, gets only `onMount()`.
 
@@ -172,7 +184,7 @@ async runSearch(query: string) {
     this.results = await this.searchServer(query);
 }
 
-@Server()
+@Server({ input: input.string({ maxLength: 200 }) })
 async searchServer(query: string) {
     return await db.search(query);
 }

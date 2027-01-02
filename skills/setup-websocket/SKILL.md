@@ -61,6 +61,7 @@ If users may see different data, do not put it in shared `@State`. Broadcast an 
 
 ```typescript
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 
 @Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
@@ -69,7 +70,7 @@ export default class Tasks extends Cossack {
     @Server()
     async loadTasks() { return await listTasks(this.user!.id); }
 
-    @Server()
+    @Server({ input: input.number({ integer: true }) })
     async deleteTask(id: number) {
         await removeTask(this.user!.id, id);
         this.broadcastEvent('tasks:changed');

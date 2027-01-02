@@ -6,7 +6,7 @@ vi.mock('../src/shared/environment', () => ({
 }));
 
 import { Cossack } from '../src/shared/cossack';
-import { Task, VisibleTask, ServerTask, ClientTask } from '../src/shared/decorators';
+import { ClientState, Task, VisibleTask, ServerTask, ClientTask } from '../src/shared/decorators';
 import * as renderer from '@cossackframework/renderer';
 import type { TemplateResult } from '@cossackframework/renderer';
 
@@ -394,6 +394,7 @@ describe('Lifecycle Hooks', () => {
     describe('@Task({ track }) filtering', () => {
         it('runs a tracked task when a tracked dep changes', async () => {
             class TrackedComponent extends Cossack {
+                @ClientState() a = 0;
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -414,6 +415,7 @@ describe('Lifecycle Hooks', () => {
 
         it('does NOT run a tracked task when a non-tracked dep changes', async () => {
             class TrackedComponent extends Cossack {
+                @ClientState() a = 0;
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -452,6 +454,7 @@ describe('Lifecycle Hooks', () => {
 
         it('preserves dirty paths when runTasks is re-entered (race guard)', async () => {
             class RaceComponent extends Cossack {
+                @ClientState() a = 0;
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -475,6 +478,7 @@ describe('Lifecycle Hooks', () => {
         it('runs the previous cleanup before re-running a tracked task', async () => {
             const cleanups: string[] = [];
             class CleanupComponent extends Cossack {
+                @ClientState() a = 0;
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })

@@ -449,7 +449,7 @@ function registerTask(
 ): PropertyDescriptor {
     for (const field of options.track ?? []) {
         if (typeof field === 'string' && field.includes('.')) {
-            throw new Error(`[Cossack] ${target.constructor.name}.${String(propertyKey)} tracks '${field}'. track takes field names: use '${field.split('.')[0]}'.`);
+            throw Object.assign(new Error(`[Cossack] ${target.constructor.name}.${String(propertyKey)} tracks '${field}'. track takes field names: use '${field.split('.')[0]}'.`), { code: 'COSSACK_TASK_FIELD_UNKNOWN' });
         }
     }
     const tasks: TaskRegistration[] =
