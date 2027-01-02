@@ -133,8 +133,6 @@ class UnsafeHTMLResult
 const bind: (component: unknown, fieldName: string) => BindResult
 const cache: (value: unknown) => CacheResult
 const captureRenderDrafts: (container: Node) => { restore(current: () => boolean, owners?: Iterable<readonly [ CossackElement, CossackElement ]>): void; discard(): void }
-const choose: <T>(value: T, cases: Array<[ T, (v: T, i: number) => unknown ]>, defaultCase?: () => unknown) => unknown
-const classMap: (classInfo: Record<string, string | boolean | number>) => string
 const collectComponentStyles: <T>(render: () => T) => { result: T; styles: ComponentStyle[] }
 function component<T extends CossackElement>(clazz: (new () => T) & ({} extends T['props'] ? unknown : 'This component has required props.'), props?: undefined, children?: unknown): TemplateResult<1>
 function component<T extends CossackElement>(clazz: new () => T, props: T['props'], children?: unknown): TemplateResult<1>
@@ -153,12 +151,10 @@ const isUnsafeHTML: (value: unknown) => value is UnsafeHTMLResult
 const join: <T>(iterable: Iterable<T> | ArrayLike<T>, valueFn: (item: T, index: number) => unknown, joiner: unknown | ((index: number) => unknown)) => unknown[]
 const key: (value: unknown, template: unknown) => KeyResult
 const live: (value: unknown) => LiveResult
-const map: <T>(iterable: Iterable<T> | ArrayLike<T>, identityFn: (item: T, index: number) => unknown) => unknown[]
 const nothing: unique symbol
 const popCurrentInstance: () => CossackElement<Record<string, any>> | undefined
 const preventDefault: (handler: EventListener, options?: { novalidate?: boolean }) => PreventDefaultResult
 const pushCurrentInstance: (instance: CossackElement) => number
-const range: (startOrEnd: number, end?: number, step?: number) => number[]
 const render: (result: TemplateResult, container: Node) => void
 const renderComponentStyles: (styles: readonly ComponentStyle[]) => string
 const renderToString: (result: TemplateResult, opts?: { hydrate?: boolean }) => string
@@ -167,11 +163,9 @@ function repeat<T>(items: readonly T[], keyFn: (item: T, index: number) => unkno
 function resolveField(component: unknown, path: string): unknown
 const setComponentRange: (instance: object, range: ComponentRange | undefined) => void
 function setField(component: unknown, path: string, value: unknown): void
-const styleMap: (styleInfo: Record<string, string | undefined | null>) => string
 const svg: (strings: TemplateStringsArray, ...values: unknown[]) => SVGTemplateResult
 const unsafeCSS: (value: unknown) => CSSResult
 const unsafeHTML: (value: string) => UnsafeHTMLResult
-const when: (condition: unknown, trueCase: (c: unknown) => unknown, falseCase?: (c: unknown) => unknown) => unknown
 
 # @cossackframework/renderer/server
 

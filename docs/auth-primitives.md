@@ -11,7 +11,7 @@ This example connects a session store to [`createAuth()`](./authentication.md#cu
 
 ```typescript
 import { createAuth, createSessionManager, type AuthSessionStore } from '@cossackframework/auth';
-import { getCookie } from 'hono/cookie';
+import { cookie } from '@cossackframework/core';
 
 type PublicUser = { id: string; email: string };
 
@@ -21,7 +21,7 @@ export function configureSessions(
 ) {
   const sessions = createSessionManager({ store });
   const auth = createAuth<PublicUser>({
-    extractSessionId: c => getCookie(c, sessions.cookieName),
+    extractSessionId: () => cookie().get(sessions.cookieName),
     validateSessionId: async (id, c) => (await sessions.validate(id, c))?.userId ?? null,
     resolveUserById,
     createSession: (user, c) => sessions.create(user.id, c),

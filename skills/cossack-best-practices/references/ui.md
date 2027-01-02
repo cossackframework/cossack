@@ -73,10 +73,10 @@ Use `toast` only for messages that belong to no screen. It works only in the bro
 `Modal` and `Sheet` use `<dialog>`, which traps focus itself. For other overlays, use `focusTrap`, `focusNext`, `focusFirst`, `focusLast` and `getTabbable` from `@cossackframework/core`:
 
 ```typescript
-import { Cossack, On, Ref, focusTrap, focusNext, type RefObject } from '@cossackframework/core';
+import { Cossack, On, createRef, focusTrap, focusNext } from '@cossackframework/core';
 
 class CommandPalette extends Cossack {
-    @Ref() declare panelRef: RefObject<HTMLDivElement>;
+    panelRef = createRef<HTMLDivElement>();
     private release?: () => void;
 
     onMount() { if (this.panelRef.value) this.release = focusTrap(this.panelRef.value); }

@@ -1,4 +1,4 @@
-import { Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue } from '@cossackframework/core';
+import { cookie, Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
 import { blockTags } from '#app/cms/cache';
@@ -6,7 +6,6 @@ import { html } from '@cossackframework/renderer';
 import { hasPermission, PERMISSIONS, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
 import { PLACEHOLDER_SCRIPT, usesUserBinding } from '@cossackframework/cms/internal';
 import { areaViews, bindableEntry, bindingScopes, languageLinks, resolvedOptions, siteMenus, siteView, themeData, themeState, unlockCookie, type Resolved, type ThemeState } from '#app/cms/site';
-import { getCookie } from 'hono/cookie';
 import { blockOptions } from '#app/cms/content';
 import { areaDraftBlocks, patternDraftBlocks } from '#app/cms/site-editing';
 import type { EditorBlock } from '#app/cms/editor';
@@ -161,7 +160,7 @@ export default class SiteLayout extends Cossack {
             if (!(resolved && 'locale' in resolved)) setRequestLocale(languages.default);
             const template = resolved?.kind === 'entry' && typeof resolved.record.template === 'string' && resolved.record.template ? resolved.record.template : null;
             const principal = this.c.get('principal');
-            const entry = resolved?.kind === 'entry' ? await bindableEntry(cms, resolved.collection.name, resolved.record, principal, getCookie(this.c, unlockCookie(resolved.record))) : null;
+            const entry = resolved?.kind === 'entry' ? await bindableEntry(cms, resolved.collection.name, resolved.record, principal, cookie().get(unlockCookie(resolved.record))) : null;
             const user = principal.kind === 'user' && this.user ? { name: this.user.name } : null;
             const usage = { user: Object.values(this.theme.options).some(value => usesUserBinding(value)) };
             this.theme = { ...this.theme, options: resolvedOptions(this.theme.options, bindingScopes(settings, { entry, user })) };

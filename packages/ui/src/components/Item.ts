@@ -1,5 +1,5 @@
 import type { GlobalAttributes } from "../native-attributes";
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type ItemProps = GlobalAttributes<HTMLDivElement> & {
@@ -30,12 +30,7 @@ export class Item extends Cossack<ItemProps> {
         if ([divider, hoverable, compact].some(value => typeof value !== 'boolean')) throw new Error('Item divider, hoverable and compact must be boolean.');
         return html`
             <div
-                class=${classMap({
-                    "cs-item": true,
-                    "cs-item--compact": compact,
-                    "cs-item--divider": divider,
-                    "cs-item--hoverable": hoverable,
-                })}
+                class=${`cs-item${compact ? " cs-item--compact" : ""}${divider ? " cs-item--divider" : ""}${hoverable ? " cs-item--hoverable" : ""}`}
                 ...=${rest}
             >
                 ${media != null

@@ -144,7 +144,8 @@ export default class NetworkSite extends Cossack {
         this.importing = true;
         this.importError = '';
         const result = await sendExport(form);
-        if (result.next) { location.assign(result.next); return; }
+        // The upload is a plain request, so the pages that the browser keeps are still the old ones.
+        if (result.next) { window.location.assign(result.next); return; }
         this.importing = false;
         this.importError = result.error ?? '';
     }

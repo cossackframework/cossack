@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, expect, it, vi } from 'vitest';
 import { __, getLocale } from '@cossackframework/core';
-import { setLocaleStoreGetter, type LocaleStore } from '@cossackframework/core/internal';
+import { setLocaleStoreGetter, setRequestContextGetter, type LocaleStore } from '@cossackframework/core/internal';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
@@ -11,7 +11,7 @@ vi.mock('../src/auth', () => ({ apiTokenUser: vi.fn(), secondFactorRequired: vi.
 const { useSiteLanguage } = await import('../src/cms/middleware');
 
 const catalogs = { en: { hello: 'Hello' }, vi: { hello: 'Xin chào' } };
-afterEach(() => setLocaleStoreGetter(null));
+afterEach(() => { setLocaleStoreGetter(null); setRequestContextGetter(null); });
 
 async function visit(siteDefault: string, options: { cookie?: string; content?: string; catalogs?: Record<string, Record<string, string>> } = {}) {
     const available = options.catalogs ?? catalogs;
@@ -19,6 +19,7 @@ async function visit(siteDefault: string, options: { cookie?: string; content?: 
     setLocaleStoreGetter(() => store);
     const app = new Hono();
     app.use(async (c, next) => {
+        setRequestContextGetter(() => c);
         if (options.content) c.set('cossack.contentLocale' as never, options.content as never);
         await useSiteLanguage(c, { languages: { get: async () => ({ default: siteDefault }) } });
         await next();

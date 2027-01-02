@@ -1,5 +1,5 @@
+import { cookie } from '@cossackframework/core';
 import type { Context } from 'hono';
-import { setCookie } from 'hono/cookie';
 import { defineApi } from '@cossackframework/framework/api';
 import { issueTenantHandoff, sharedSignInAvailable, tenantHandoffTarget, tenantSignInUrl, type PublicUser } from '#app/auth';
 import { returnPath } from '#app/auth-input';
@@ -50,7 +50,7 @@ export const GET = defineApi({ timeoutMs: 60_000, handler: async ({ c }) => {
     }
     if (!user) {
         const secure = new URL(c.req.url).protocol === 'https:';
-        setCookie(c, TENANT_RETURN_COOKIE, new URLSearchParams({ host, state, ...(next ? { next } : {}) }).toString(), { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 600, secure });
+        cookie().set(TENANT_RETURN_COOKIE, new URLSearchParams({ host, state, ...(next ? { next } : {}) }).toString(), { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 600, secure });
         return c.redirect('/auth/login');
     }
     const target = await tenantHandoffTarget(host);

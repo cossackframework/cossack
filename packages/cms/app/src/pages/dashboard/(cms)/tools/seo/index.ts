@@ -114,7 +114,7 @@ export default class SeoEditorPage extends Cossack {
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
             <form method="get" action="/dashboard/tools/seo" class="flex flex-wrap items-end gap-3">
-                <label class="text-sm text-foreground">${__('Collection')}<br>${component(NativeSelect, { name: 'collection', '@change': (event: Event) => { window.location.href = href({ collection: (event.target as HTMLSelectElement).value }); } }, html`
+                <label class="text-sm text-foreground">${__('Collection')}<br>${component(NativeSelect, { name: 'collection', '@change': (event: Event) => { void this.navigate(href({ collection: (event.target as HTMLSelectElement).value })); } }, html`
                     ${this.collections.map(entry => html`<option value=${entry.name} ?selected=${entry.name === this.collection}>${entry.label}</option>`)}`)}</label>
                 <nav aria-label=${__('Filter')} class="flex gap-3 text-sm">
                     <a href=${href({ filter: 'all' })} class=${this.filter === 'all' ? 'font-semibold text-foreground no-underline' : 'text-primary hover:underline'}>${__('All published')}</a>

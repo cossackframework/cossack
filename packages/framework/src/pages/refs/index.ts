@@ -1,13 +1,11 @@
-import { Client, Cossack, Page, Ref, State, html, type RefObject } from '@cossackframework/core';
+import { Client, Cossack, Page, State, createRef, html } from '@cossackframework/core';
 
 @Page()
 export default class RefPage extends Cossack {
 
-    @Ref()
-    declare inputRef: RefObject<HTMLInputElement>;
+    inputRef = createRef<HTMLInputElement>();
 
-    @Ref()
-    declare boxRef: RefObject<HTMLDivElement>;
+    boxRef = createRef<HTMLDivElement>();
 
     @State()
     status: string = 'Waiting for input...';

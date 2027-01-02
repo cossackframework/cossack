@@ -4,7 +4,6 @@ import { isServer } from './environment';
 import { validateRpcByteLimit, validateServerMethodTimeout } from './server-method-metadata';
 import { validateServerUpload, type ServerUploadOptions } from './upload-stream';
 import { CossackOptions } from './cossack';
-import { createRef } from './ref';
 import type { ServiceClass } from './container';
 import type { ArgsSchema } from './input-schema';
 import type { InputOf, Schema } from './standard-schema';
@@ -245,27 +244,6 @@ export function ClientState(): PropertyDecorator {
     Reflect.defineMetadata('cossack:client-state', clientStateProperties, target.constructor);
   };
 }
-
-export function Ref(): PropertyDecorator {
-  return (target: any, propertyKey: string | symbol) => {
-    const privateKey = Symbol(String(propertyKey));
-
-    Object.defineProperty(target, propertyKey, {
-      get: function() {
-        if (!this[privateKey]) {
-          this[privateKey] = createRef();
-        }
-        return this[privateKey];
-      },
-      set: function(val) {
-        this[privateKey] = val;
-      },
-      enumerable: true,
-      configurable: true
-    });
-  };
-}
-
 
 export type HTMLElementEventName =
   | 'click'

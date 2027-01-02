@@ -5,7 +5,7 @@ test.describe('Refs Page', () => {
     await page.goto('/refs');
   });
 
-  test('should focus input on mount via @Ref', async ({ page }) => {
+  test('should focus input on mount via createRef()', async ({ page }) => {
     const input = page.getByPlaceholder('I was focused automatically');
     await expect(input).toBeVisible();
 
@@ -13,7 +13,7 @@ test.describe('Refs Page', () => {
     await expect(page.locator('.status')).toHaveText('Input focused via Ref!');
   });
 
-  test('should animate element via @Ref when button clicked', async ({ page }) => {
+  test('should animate element via createRef() when button clicked', async ({ page }) => {
     const animateButton = page.locator('button:has-text("Animate Box")');
     const targetBox = page.locator('.target-box');
 

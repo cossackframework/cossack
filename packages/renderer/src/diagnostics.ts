@@ -256,13 +256,12 @@ const renderedExpressions = (ts: TypeScript, expression: TS.Expression, out: TS.
   } else if (ts.isCallExpression(node)) {
     const callee = unwrap(ts, node.expression);
     const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : '';
-    const callbacks = name === 'map' || name === 'flatMap' ? (ts.isPropertyAccessExpression(callee) ? [node.arguments[0]] : [node.arguments[1]])
+    const callbacks = (name === 'map' || name === 'flatMap') && ts.isPropertyAccessExpression(callee) ? [node.arguments[0]]
       : name === 'repeat' ? [node.arguments[node.arguments.length - 1]]
-        : name === 'when' ? [node.arguments[1], node.arguments[2]]
-          : name === 'guard' ? [node.arguments[1]]
-            : name === 'cache' ? [node.arguments[0]]
-              : name === 'key' ? [node.arguments[1]]
-                : [];
+        : name === 'guard' ? [node.arguments[1]]
+          : name === 'cache' ? [node.arguments[0]]
+            : name === 'key' ? [node.arguments[1]]
+              : [];
     for (const callback of callbacks) if (callback) callbackResults(ts, callback, out);
   }
   return out;

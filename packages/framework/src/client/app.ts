@@ -806,7 +806,8 @@ export async function createClientApp({
       setProgress(30);
 
       const urlObj = new URL(url, window.location.href);
-      if (isHandlerUrl(urlObj.href)) throw new NotAPageError(urlObj.href);
+      const otherSite = /^https?:$/.test(urlObj.protocol) && urlObj.origin !== window.location.origin;
+      if (otherSite || isHandlerUrl(urlObj.href)) throw new NotAPageError(urlObj.href);
       const cleanPath = urlObj.pathname.replace(/\/$/, '') || '/index';
       const potentialLoadingPath = `/src/pages${cleanPath}/loading.ts`;
       const LoadingCompClass = loadings[potentialLoadingPath] ? getModuleDefault(loadings[potentialLoadingPath]) as new () => Cossack : null;

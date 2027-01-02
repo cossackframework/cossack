@@ -89,7 +89,7 @@ export default class EditUserPage extends Cossack {
         }
         this.canSeeAccess = canManageAccess(this.user as PublicUser | undefined, user);
         if (this.canSeeAccess) {
-            this.sessions = await sessionsOf(this.c, id);
+            this.sessions = await sessionsOf(id);
             this.tokensAvailable = apiTokensAvailable && !this.locked;
             if (this.tokensAvailable) this.tokens = await listApiTokens(id);
         }
@@ -108,16 +108,16 @@ export default class EditUserPage extends Cossack {
     @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async endSession(reference: string) {
         const id = await this.accessOwner();
-        this.sessionsError = (await revokeSessionOf(this.c, id, reference)) ? '' : __('The session could not be ended.');
-        this.sessions = await sessionsOf(this.c, id);
+        this.sessionsError = (await revokeSessionOf(id, reference)) ? '' : __('The session could not be ended.');
+        this.sessions = await sessionsOf(id);
     }
 
     @Server()
     async endOtherSessions() {
         const id = await this.accessOwner();
-        await revokeSessionsOf(this.c, id);
+        await revokeSessionsOf(id);
         this.sessionsError = '';
-        this.sessions = await sessionsOf(this.c, id);
+        this.sessions = await sessionsOf(id);
     }
 
     /** The password acts as this user, not as the administrator who creates it. */

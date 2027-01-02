@@ -26,7 +26,6 @@ Import them from `@cossackframework/core`.
 |---|---|
 | `@State()` | Synced from the server to the browser. Assign a new value to change it |
 | `@ClientState()` | The same, but never sent to the server |
-| `@Ref()` | A DOM element |
 
 Objects and arrays follow the same rule. A nested change, such as `push()`, does not update the page: `this.form = { ...this.form, tags: [...this.form.tags, 'new'] }`.
 
@@ -34,8 +33,10 @@ Objects and arrays follow the same rule. A nested change, such as `push()`, does
 
 The browser receives every `@State` field, also `private` ones. Do not put secrets in them.
 
+For a DOM element, use a field with `createRef()`:
+
 ```typescript
-@Ref() declare inputRef: RefObject<HTMLInputElement>;
+inputRef = createRef<HTMLInputElement>();
 
 onMount() { this.inputRef.value?.focus(); }
 render() { return html`<input ref=${this.inputRef} />`; }

@@ -1,7 +1,6 @@
-import { Cossack, Page, State, Client, HeadContext, HeadValue, OnDocument, server$ } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Client, HeadContext, HeadValue, OnDocument, server$ } from '@cossackframework/core';
 import { NavigationMenu, Sheet, Icon, type NavigationMenuSection } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { getCookie } from 'hono/cookie';
 import { SunIconLine as sunIconSvg } from '@cossackframework/solar-icons/sun';
 import { MoonIconLine as moonIconSvg } from '@cossackframework/solar-icons/moon';
 import { HamburgerMenuIconLine as hamburgerIconSvg } from '@cossackframework/solar-icons/hamburger-menu';
@@ -37,7 +36,7 @@ export default class PublicLayout extends Cossack {
     }
 
     async init() {
-        const savedTheme = this.c ? getCookie(this.c, 'cs-theme') : undefined;
+        const savedTheme = this.c ? cookie().get('cs-theme') : undefined;
         if (savedTheme === 'light' || savedTheme === 'dark') {
             this.theme = savedTheme;
         }

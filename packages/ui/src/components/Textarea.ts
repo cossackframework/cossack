@@ -1,5 +1,5 @@
 import type { TextareaAttributes } from "../native-attributes";
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type TextareaProps = TextareaAttributes & {
@@ -21,11 +21,7 @@ export class Textarea extends Cossack<TextareaProps> {
             ...rest
         } = this.props;
 
-        const classes = classMap({
-            "cs-textarea": true,
-            [`cs-textarea--${variant}`]: true,
-            [`cs-textarea--${size}`]: size !== "default",
-        });
+        const classes = `cs-textarea cs-textarea--${variant}${size === "default" ? "" : ` cs-textarea--${size}`}`;
 
         return html`
             <textarea class=${classes} rows=${rows} ...=${rest}></textarea>

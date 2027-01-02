@@ -1,4 +1,4 @@
-import { html, classMap, live, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
+import { html, live, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
 import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
 import type { InputAttributes, GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
@@ -77,16 +77,14 @@ export class InputOTP extends Cossack<InputOTPProps> {
             '@keyup': compose<ControlEvent<HTMLInputElement, KeyboardEvent>>(event => this.selection(event), rest['@keyup']),
             '@click': compose<ControlEvent<HTMLInputElement, PointerEvent>>(event => this.click(event), rest['@click']),
         };
-        return html`<div class=${classMap({ 'cs-input-otp': true, [`cs-input-otp--${size}`]: size !== 'default' })}>
+        return html`<div class=${`cs-input-otp${size === 'default' ? '' : ` cs-input-otp--${size}`}`}>
             <input ref=${(input: Element) => this.connectInput(input as HTMLInputElement)} type="text" inputmode="numeric" autocomplete=${autocomplete} maxlength=${length} minlength=${length}
                 pattern=${`[0-9]{${length}}`} .value=${live(nativeValue)}
                 class="cs-input-otp__input"
                 ...=${{ ...rest, ...events }} />
-            ${Array.from({ length }, (_, index) => html`<span aria-hidden="true" class=${classMap({
-                'cs-input-otp__box': true,
-                'cs-input-otp__box--active': this.focused && this.start === this.end && index === Math.min(this.start, length - 1),
-                'cs-input-otp__box--selected': this.focused && index >= this.start && index < this.end,
-            })}>${code[index] ?? ''}${this.focused && this.start === this.end && this.start === index && !code[index]
+            ${Array.from({ length }, (_, index) => html`<span aria-hidden="true" class=${`cs-input-otp__box${
+                this.focused && this.start === this.end && index === Math.min(this.start, length - 1) ? ' cs-input-otp__box--active' : ''}${
+                this.focused && index >= this.start && index < this.end ? ' cs-input-otp__box--selected' : ''}`}>${code[index] ?? ''}${this.focused && this.start === this.end && this.start === index && !code[index]
                 ? html`<span class="cs-input-otp__caret"></span>` : null}</span>`)}
         </div>`;
     }

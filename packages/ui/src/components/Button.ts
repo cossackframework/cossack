@@ -1,5 +1,5 @@
 import type { ButtonAttributes } from "../native-attributes";
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type ButtonProps = ButtonAttributes & {
@@ -23,12 +23,7 @@ export class Button extends Cossack<ButtonProps> {
         const { variant = "default", size = "default", block = false, ...rest } =
             this.props;
 
-        const classes = classMap({
-            "cs-button": true,
-            [`cs-button--${size}`]: size !== "default",
-            [`cs-button--${variant}`]: true,
-            "cs-button--block": block,
-        });
+        const classes = `cs-button${size === "default" ? "" : ` cs-button--${size}`} cs-button--${variant}${block ? " cs-button--block" : ""}`;
 
         return html`
             <button class="${classes}" ...=${rest}>

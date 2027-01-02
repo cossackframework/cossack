@@ -62,10 +62,13 @@ describe('search box suggestions', () => {
         expect(list().querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
         key('ArrowDown');
         expect(input.getAttribute('aria-activedescendant')).toBe(list().querySelectorAll('[role="option"]')[0]!.id);
-        const assign = vi.fn();
-        vi.stubGlobal('location', { ...window.location, assign });
+        const followed: (string | null)[] = [];
+        document.addEventListener('click', event => { event.preventDefault(); followed.push((event.target as Element).getAttribute('href')); }, { once: true });
         expect(key('Enter').defaultPrevented).toBe(true);
-        expect(assign).toHaveBeenCalledWith('/posts/0');
+        expect(followed).toEqual(['/posts/0']);
+        expect(list().hidden).toBe(true);
+        await type('walru');
+        key('ArrowDown');
         expect(key('Escape').defaultPrevented).toBe(true);
         expect(list().hidden).toBe(true);
         expect(input.hasAttribute('aria-activedescendant')).toBe(false);

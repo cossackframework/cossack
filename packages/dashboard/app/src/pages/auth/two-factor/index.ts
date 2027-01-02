@@ -1,8 +1,7 @@
-import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Alert, Button, Field, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { deleteCookie, getCookie } from 'hono/cookie';
 import { completeTwoFactor, createSession, TWO_FACTOR_COOKIE } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
@@ -19,7 +18,7 @@ export default class TwoFactorPage extends Cossack {
 
     async init() {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
-        if (!getCookie(this.c, TWO_FACTOR_COOKIE)) this.error = __('Sign in first: this step follows your password or sign-in link.');
+        if (!cookie().get(TWO_FACTOR_COOKIE)) this.error = __('Sign in first: this step follows your password or sign-in link.');
     }
 
     @Client()
@@ -32,15 +31,15 @@ export default class TwoFactorPage extends Cossack {
     @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async verify(code: string) {
         this.error = '';
-        const pending = getCookie(this.c, TWO_FACTOR_COOKIE) ?? '';
+        const pending = cookie().get(TWO_FACTOR_COOKIE) ?? '';
         const result = await completeTwoFactor(pending, code);
         if ('error' in result) {
             this.error = result.error;
-            if (result.expired) deleteCookie(this.c, TWO_FACTOR_COOKIE, { path: '/' });
+            if (result.expired) cookie().delete(TWO_FACTOR_COOKIE, { path: '/' });
             this.code = '';
             return;
         }
-        deleteCookie(this.c, TWO_FACTOR_COOKIE, { path: '/' });
+        cookie().delete(TWO_FACTOR_COOKIE, { path: '/' });
         const { headers } = await createSession(result.user.id, this.c, { secondFactor: true });
         headers.forEach((value, key) => this.c.header(key, value));
         this.redirect(result.recovery ? '/dashboard/profile/security?recovered=1' : returnPath(this.returnTo) ?? config('auth.redirectAfterLogin'));

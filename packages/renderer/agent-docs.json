@@ -25,12 +25,12 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "`when` selects one of two branches. `choose` matches a value with `===`. `nothing` renders nothing. `ifDefined(undefined)` removes an attribute, but `null`, `false` and `0` are written as values.",
+      "markdown": "Write conditions, classes and styles as a ternary in the template. `nothing` renders nothing. `ifDefined(undefined)` removes an attribute, but `null`, `false` and `0` are written as values.",
       "examples": [
         {
           "id": "choose-safe-branches",
           "language": "typescript",
-          "source": "import { choose, ifDefined, nothing, when } from '@cossackframework/renderer';\nimport { html, renderToString } from '@cossackframework/renderer/server';\n\nconst status: string = 'ready';\nconst output = await renderToString(html`<main><a href=\"${ifDefined(undefined)}\">Home</a>${when(status !== 'hidden', () => html`<p>${choose(status, [['ready', () => 'Ready'], ['saving', () => 'Saving']], () => nothing)}</p>`, () => nothing)}</main>`);\nif (output !== '<main><a>Home</a><p>Ready</p></main>') throw new Error(`Unexpected conditional output: ${output}`);\n"
+          "source": "import { ifDefined, nothing } from '@cossackframework/renderer';\nimport { html, renderToString } from '@cossackframework/renderer/server';\n\nconst status: string = 'ready';\nconst output = await renderToString(html`<main><a href=\"${ifDefined(undefined)}\">Home</a>${status === 'hidden' ? nothing : html`<p class=\"status ${status === 'ready' ? 'done' : ''}\">${status === 'ready' ? 'Ready' : 'Saving'}</p>`}</main>`);\nif (output !== '<main><a>Home</a><p class=\"status done\">Ready</p></main>') throw new Error(`Unexpected conditional output: ${output}`);\n"
         }
       ]
     },
@@ -42,7 +42,7 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Use `repeat(items, keyFn, templateFn)` when items can move, or hold state such as focus or input. Otherwise `map` is enough. `join` puts a separator between items.",
+      "markdown": "Use `repeat(items, keyFn, templateFn)` when items can move, or hold state such as focus or input. Otherwise `items.map()` is enough. `join` puts a separator between items.",
       "examples": [
         {
           "id": "keyed-initial-markup",

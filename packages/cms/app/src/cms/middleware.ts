@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler, Next } from 'hono';
-import { getCookie } from 'hono/cookie';
-import { getClientIp, getSupportedLocales, setRequestLocale } from '@cossackframework/core';
+import { cookie, getClientIp, getSupportedLocales, setRequestLocale } from '@cossackframework/core';
 import { enforceRateLimit, LOCALE_COOKIE_NAME } from '@cossackframework/core/internal';
 import { ANONYMOUS, escapeHtml, hasPermission, PERMISSIONS, userPrincipal, type Principal } from '@cossackframework/cms';
 import { DEFAULT_ICON_STYLE, isIconStyle } from '@cossackframework/cms/internal';
@@ -24,7 +23,7 @@ const lastMaintenance = new Map<string, number>();
 
 /** A visitor without a language cookie gets the site's default language, when the project has a catalog for it. */
 export async function useSiteLanguage(c: Context, cms: { languages: { get(): Promise<{ default: string }> } }): Promise<void> {
-    if (getCookie(c, LOCALE_COOKIE_NAME) || c.get('cossack.contentLocale')) return;
+    if (cookie().get(LOCALE_COOKIE_NAME) || c.get('cossack.contentLocale')) return;
     const supported = getSupportedLocales();
     if (supported.length < 2) return;
     const main = (await cms.languages.get().catch(() => undefined))?.default?.toLowerCase();

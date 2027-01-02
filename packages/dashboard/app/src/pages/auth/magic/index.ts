@@ -1,8 +1,7 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
+import { cookie, Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { setCookie } from 'hono/cookie';
 import { authSessions, beginTwoFactor, consumeMagicLink, linkAccountEmail, SignInPasskeyError, TWO_FACTOR_COOKIE } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
@@ -45,7 +44,7 @@ export default class MagicLinkPage extends Cossack {
             this.failed = true; this.message = error.message; return;
         }
         if (pending) {
-            setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
+            cookie().set(TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
             const back = returnPath(this.returnTo);
             this.redirect(back ? `/auth/two-factor?redirect=${encodeURIComponent(back)}` : '/auth/two-factor');
             return;

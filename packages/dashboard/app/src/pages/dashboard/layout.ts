@@ -1,9 +1,8 @@
-import { Cossack, Page, Server, State, Client, server$, type HeadValue } from '@cossackframework/core';
+import { cookie, Cossack, Page, Server, State, Client, server$, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import type { SidebarItem } from '@cossackframework/ui';
 import { DashboardShell, type CommandItem } from '@cossackframework/ui/blocks';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { getCookie } from 'hono/cookie';
 import { dashboardFind, dashboardNotices, dashboardSearch, dashboardStatus, navigation } from '#app/dashboard/access';
 import { shellIcons } from '#app/dashboard/icons';
 import { dashboardHead } from '#app/dashboard/head';
@@ -46,7 +45,7 @@ export default class DashboardLayout extends Cossack {
     @Client()
     go(id: string) {
         const found = [...this.commands, ...this.found].find((entry) => entry.id === id);
-        if (found) window.location.assign(found.href);
+        if (found) void this.navigate(found.href);
     }
 
     @Client()
@@ -116,7 +115,7 @@ export default class DashboardLayout extends Cossack {
         };
 
         this.sidebarCollapsed = this.c
-            ? getCookie(this.c, 'cs-sidebar-collapsed') === 'true'
+            ? cookie().get('cs-sidebar-collapsed') === 'true'
             : this.sidebarCollapsed;
     }
 

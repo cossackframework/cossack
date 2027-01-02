@@ -1,4 +1,3 @@
-import { getCookie, setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import { createAuth, createCredentialVerifier, createOAuth, createSessionManager, hashPassword, OAuthError, totpUri, type AuthSessionRecord, type OAuthKit, type OAuthStateStore, type OAuthUser, type TokenSet } from '@cossackframework/auth';
 import {
@@ -7,7 +6,7 @@ import {
 } from '@cossackframework/auth/passkeys';
 export { hashPassword, verifyPassword } from '@cossackframework/auth';
 import { In, LessThan, MoreThan, sql, type RowOf } from '@cossackframework/database';
-import { ClientVisibleError, getClientIp, getRequestContext } from '@cossackframework/core';
+import { cookie, ClientVisibleError, getClientIp, getRequestContext } from '@cossackframework/core';
 import { missingTableHint } from '@cossackframework/core/internal';
 import { renderSVG } from 'uqr';
 import { uuidv7 } from './lib/uuid';
@@ -279,7 +278,7 @@ export const auth = createAuth<PublicUser>({
       return active.userId;
     },
   },
-  extractSessionId: (c) => getCookie(c, SESSION_COOKIE),
+  extractSessionId: () => cookie().get(SESSION_COOKIE),
   validateSessionId: async (sessionId, c) => {
     try {
       const session = await authSessions.validate(sessionId, c);
@@ -744,7 +743,7 @@ async function requireFactorSetupAllowed(userId: string): Promise<void> {
 
 async function factorAdded(userId: string, hadFactor: boolean): Promise<void> {
   const c = getRequestContext();
-  const id = c ? getCookie(c, SESSION_COOKIE) : undefined;
+  const id = c ? cookie().get(SESSION_COOKIE) : undefined;
   const user = c?.get('user') as PublicUser | undefined;
   if (!c || !id || user?.id !== userId) return;
   if (hadFactor && c.get('auth.sessionSecondFactor') !== true) return;
@@ -949,7 +948,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
 
 export async function logout(c: Context): Promise<{ headers: Headers }> {
   return accounts(async () => {
-  return { headers: await authSessions.revoke(getCookie(c, SESSION_COOKIE) ?? '', c) };
+  return { headers: await authSessions.revoke(cookie().get(SESSION_COOKIE) ?? '', c) };
   });
 }
 
@@ -971,7 +970,7 @@ const PUBLIC_SESSION_REFERENCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0
 
 function sessionOwner(c: Context): { userId: string; currentId: string } {
   const user = c.get('user') as PublicUser | undefined;
-  const currentId = getCookie(c, SESSION_COOKIE);
+  const currentId = cookie().get(SESSION_COOKIE);
   if (!user || typeof user.id !== 'string' || !user.id || !currentId) {
     throw new ClientVisibleError('Sign in to manage sessions.');
   }
@@ -1006,13 +1005,13 @@ async function currentSessionReference(userId: string, currentId: string): Promi
 
 export async function listUserSessions(c: Context): Promise<SessionInfo[]> {
   return sessions(async () => {
-  return sessionsOf(c, sessionOwner(c).userId);
+  return sessionsOf(sessionOwner(c).userId);
   });
 }
 
-export async function sessionsOf(c: Context, userId: string): Promise<SessionInfo[]> {
+export async function sessionsOf(userId: string): Promise<SessionInfo[]> {
   return sessions(async () => {
-  const currentId = getCookie(c, SESSION_COOKIE);
+  const currentId = cookie().get(SESSION_COOKIE);
   const rows = await Session.find({
     where: { userId, expiresAt: MoreThan(new Date()) },
   });
@@ -1049,11 +1048,11 @@ export async function revokeSession(c: Context, reference: string): Promise<bool
   });
 }
 
-export async function revokeSessionOf(c: Context, userId: string, reference: string): Promise<boolean> {
+export async function revokeSessionOf(userId: string, reference: string): Promise<boolean> {
   return sessions(async () => {
   if (typeof reference !== 'string' || !PUBLIC_SESSION_REFERENCE.test(reference)) return false;
   const result = await sql`DELETE FROM sessions
-    WHERE public_id = ${reference} AND user_id = ${userId} AND id <> ${getCookie(c, SESSION_COOKIE) ?? ''}
+    WHERE public_id = ${reference} AND user_id = ${userId} AND id <> ${cookie().get(SESSION_COOKIE) ?? ''}
       AND kind = ${AUTH}
       AND expires_at > ${new Date()}`;
   if (result.meta.rowsAffected === 1 && !currentTenant()) await endReached(reference);
@@ -1061,17 +1060,17 @@ export async function revokeSessionOf(c: Context, userId: string, reference: str
   });
 }
 
-export async function revokeSessionsOf(c: Context, userId: string): Promise<void> {
+export async function revokeSessionsOf(userId: string): Promise<void> {
   return sessions(async () => {
-  await sql`DELETE FROM sessions WHERE user_id = ${userId} AND id <> ${getCookie(c, SESSION_COOKIE) ?? ''}
+  await sql`DELETE FROM sessions WHERE user_id = ${userId} AND id <> ${cookie().get(SESSION_COOKIE) ?? ''}
     AND kind = ${AUTH}`;
-  await endReachedOfUser(userId, getCookie(c, SESSION_COOKIE) ?? '');
+  await endReachedOfUser(userId, cookie().get(SESSION_COOKIE) ?? '');
   });
 }
 
 /** Signs the user out everywhere. With `keep`, the session of that request stays. */
 export async function endUserSessions(userId: string, keep?: Context): Promise<void> {
-  if (keep) return revokeSessionsOf(keep, userId);
+  if (keep) return revokeSessionsOf(userId);
   if (currentTenant()) await Session.delete({ userId });
   else await accounts(async () => {
     await endSessionsEverywhere(userId);
@@ -1136,7 +1135,7 @@ export async function deleteOwnAccount(c: Context, userId: string, password: str
   if (!await adminGuard.deleteAccountRow(userId, true) && await User.exists({ id: userId })) {
     throw new ClientVisibleError('The last administrator cannot delete their account. Give someone else the role first.');
   }
-  await revokeSessionsOf(c, userId);
+  await revokeSessionsOf(userId);
   const { headers } = await logout(c);
   await removeAccount(userId);
   return { headers };
@@ -1316,7 +1315,7 @@ export async function handleOAuthUser(
     return refused('passkey');
   }
   if (pending) {
-    setCookie(c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(c.req.url).protocol === 'https:' });
+    cookie().set(TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(c.req.url).protocol === 'https:' });
     return c.redirect('/auth/two-factor');
   }
   if (auth.createSession) {
@@ -1351,7 +1350,7 @@ export async function issueTenantHandoff(c: Context, host: string, state: string
   return accounts(async () => {
   if (!sharedSignIn || currentTenant()) return { error: 'Not found.', status: 404 as const };
   const user = c.get('user') as PublicUser | undefined;
-  const sessionId = getCookie(c, SESSION_COOKIE);
+  const sessionId = cookie().get(SESSION_COOKIE);
   const name = hostName(`http://${host}`);
   if (!user || !sessionId || !name || !/^[A-Za-z0-9_-]{16,128}$/.test(state)) return { error: 'The request is not complete.', status: 400 as const };
   const tenant = name === mainHost() ? null : await tenantOfHost(name);

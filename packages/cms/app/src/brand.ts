@@ -1,7 +1,6 @@
-import { getRequestContext } from '@cossackframework/core';
+import { cookie, getRequestContext } from '@cossackframework/core';
 import { MAIN_SITE } from '@cossackframework/cms/internal';
 import { currentCms, networkFor, siteUrl, type CmsBindings } from './cms/index';
-import { getCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { CmsNetwork, NetworkSite } from '@cossackframework/cms/server';
 
@@ -56,7 +55,7 @@ export async function signInBrand(): Promise<SignInBrand> {
 }
 
 async function pendingSite(c: Context, network: CmsNetwork): Promise<NetworkSite | null> {
-    const host = new URLSearchParams(getCookie(c, 'tenant_return') ?? '').get('host');
+    const host = new URLSearchParams(cookie().get('tenant_return') ?? '').get('host');
     if (!host) return null;
     const found = await network.resolve(host).catch(() => null);
     return found?.kind === 'site' && found.site.id !== MAIN_SITE ? found.site : null;

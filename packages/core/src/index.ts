@@ -19,7 +19,7 @@ export {
 export type { CossackRegister, RegisteredEnv } from './shared/register';
 export {
     Client, ClientState, ClientTask, Component, createTypedDecorators, Debounce, Inject, On, OnDocument, OnEvent, OnWindow, Optimistic,
-    Page, PreventNavigation, Ref, Server, ServerTask, Service, Shared, State, Task, Throttle, VisibleTask, type ClientOptions,
+    Page, PreventNavigation, Server, ServerTask, Service, Shared, State, Task, Throttle, VisibleTask, type ClientOptions,
     type CossackTransport, type DocumentEventName, type EventListenerOptions, type HTMLElementEventName, type Middleware, type PageOptions,
     type ServerArgsDecorator, type ServerInputDecorator, type ServerOptions, type PageCacheOptions, type SsgOptions, type StateOptions, type TaskOptions,
     type VisibleTaskOptions, type WindowEventName,

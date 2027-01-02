@@ -338,7 +338,6 @@ interface RedisRateLimitStoreOptions
   namespace?: string
   token?: string
   url?: string
-function Ref(): PropertyDecorator
 interface RefObject<T = any>
   value: T | undefined
 interface RefineOptions
@@ -634,7 +633,6 @@ from @cossackframework/core: isActionValidationError
 function isArgsSchema(value: unknown): value is ArgsSchema<any, any>
 function isSchema(value: unknown): value is Schema
 from @cossackframework/core: parseFormData
-function parseInput<S extends Schema>(schema: S, value: unknown, options?: InputParseOptions): Promise<InputOf<S>>
 from @cossackframework/core: validate
 function validateSync<S extends Schema>(schema: S, value: unknown): ValidationResult<InputOf<S>>
 
@@ -675,7 +673,7 @@ interface AppModelComponentNode
   kind: 'component'
   location: AppModelLocation
   props: AppModelAttribute[]
-type AppModelControl = 'conditional' | 'and' | 'or' | 'when' | 'choose' | 'repeat' | 'map' | 'returns'
+type AppModelControl = 'conditional' | 'and' | 'or' | 'repeat' | 'map' | 'returns'
 interface AppModelControlNode
   branches: { label: string; nodes: AppModelNode[] }[]
   control: AppModelControl

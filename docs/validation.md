@@ -105,4 +105,4 @@ import { validate } from '@cossackframework/core/input';
 const { valid, data, errors } = await validate(saveInput, value);
 ```
 
-`validate()` works with every schema and does not throw for invalid input. A schema from `input` also has `parse()`, which returns the data or throws an `ActionValidationError`. `RawInputOf` is the type before parsing, and `InputOf` the type after it.
+`validate()` works with every schema and does not throw for invalid input. To refuse the value, write `if (!valid) throw new ActionValidationError(errors)`. `RawInputOf` is the type before parsing, and `InputOf` the type after it.
