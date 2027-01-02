@@ -135,7 +135,7 @@ HTTP and WebSocket calls share one counter per route owner, action class, method
 
 ### Reactive fields and optimistic updates
 
-Field metadata is collected from parent to child, and a child declaration replaces the parent's whole contract. Request state can set only public `@State` and `@Store` fields.
+Field metadata is collected from parent to child, and a child declaration replaces the parent's whole contract. Request state can set only public `@State` fields. A field changes only when code assigns a value: nothing watches the inside of an object, and a development build reports a nested change.
 
 A call to a child component sends a `targetPath`: the state of each parent, and a kind and prop hashes for each child (`core/src/shared/child-target.ts`). The server renders the parents one after the other and selects the child by kind and props, not by its position. When two children could be meant, it answers `COSSACK_RPC_NOT_FOUND`. It loads the `server$` fields of a parent only when the child is not found without them.
 
@@ -154,7 +154,7 @@ SSR renders in passes until no `server$` field is pending. `ServerRenderPass` ke
 `framework/src/client/navigation-owner.ts` and `client/app.ts` own navigation:
 
 - Imports resolve before the live tree changes, and a newer navigation wins.
-- Moving within the same path and page class keeps `@ClientState` and `@ClientStore` drafts and focus. Drafts move through a one-time capability in memory, never through serialized state. A change of user, transport or service owner drops them.
+- Moving within the same path and page class keeps `@ClientState` drafts and focus. Drafts move through a one-time capability in memory, never through serialized state. A change of user, transport or service owner drops them.
 - Retained layouts keep their service instances.
 - A blocked or failed back/forward navigation restores the previous history entry.
 

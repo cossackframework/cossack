@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 import { lineSourceMap } from './server-source-map.js';
 import { parseSync, transformWithOxc } from 'vite';
+import { findRemovedImports } from './removed-exports.js';
 import { readFileSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, isAbsolute, join, posix, resolve as resolvePath } from 'node:path';
@@ -247,6 +248,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
   };
   const secure = plugin.transform as (this: unknown, code: string, id: string) => { code: string; map: unknown };
   plugin.transform = function (code, id) {
+    if (shouldProcessFile(id)) refuseRemovedImports(code, id);
     if (this.environment?.name !== 'client') code = dropClientModuleImports(code, id);
     const result = secure.call(this, code, id);
     return (servedOf(id) && shouldProcessFile(id) ? compileServed(id, result) : result) as ReturnType<typeof compileServed>;
@@ -2361,6 +2363,13 @@ function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {
   if (!found.length) return;
   const places = found.map(({ className, method, offset }) => `  ${id.split(/[?#]/)[0]}:${module.code.slice(0, offset).split('\n').length} ${className}.${method}`);
   throw new Error(`[Cossack] COSSACK_HANDLER_UNDECORATED: an event handler needs a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.\n${places.join('\n')}`);
+}
+
+function refuseRemovedImports(code: string, id: string): void {
+  const found = findRemovedImports(code);
+  if (!found.length) return;
+  const places = found.map(({ message, offset }) => `  ${id.split(/[?#]/)[0]}:${code.slice(0, offset).split('\n').length} ${message}`);
+  throw new Error(`[Cossack] COSSACK_EXPORT_REMOVED: an import does not exist any more.\n${places.join('\n')}`);
 }
 
 function typeAnnotationText(code: string, returnType: any): string | undefined {

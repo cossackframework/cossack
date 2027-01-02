@@ -2130,6 +2130,18 @@
    "cossack-cli.md#cossack-check"
   ]
  },
+ "COSSACK_EXPORT_REMOVED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "an import does not exist any more. …"
+  ],
+  "help": "The code imports a name that the package does not have any more. The message shows the file, the line and what to write now.",
+  "docs": [
+   "cossack-cli.md#cossack-check"
+  ]
+ },
  "COSSACK_FEATURE_ADD_FAILED": {
   "packages": [
    "cossack"

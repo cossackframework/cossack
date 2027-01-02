@@ -8,7 +8,7 @@ afterEach(() => vi.restoreAllMocks());
 function fixture() {
     class Counter { count = 0; items = ['base']; }
     Reflect.defineMetadata('cossack:state', { count: {} }, Counter);
-    Reflect.defineMetadata('cossack:client-store', new Set(['items']), Counter);
+    Reflect.defineMetadata('cossack:client-state', new Set(['items']), Counter);
     const target = new Counter();
     const begin = (value: string) => beginOptimisticCall(target, 'add', () => {
         const edits = optimistic(target);
