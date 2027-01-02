@@ -14,7 +14,7 @@ const INTERNAL = {
     'ssg-renderer', 'ssg-config', 'route-ids', 'page-inspection', 'route-codegen', 'package-mounts', 'plugin-sources', 'plugin-isolation',
     'development-traces', 'config-codegen', 'config-inspection', 'config-preflight', 'build-budgets', 'deployment-artifact',
     'vite-build-budgets', 'schedules-inspection', 'workflows-inspection', 'security-check'],
-  renderer: ['attributes', 'template', 'diagnostics'],
+  renderer: ['template', 'diagnostics'],
   'node-adapter': ['vite'],
   database: ['romedb', 'cli'],
   romedb: ['values', 'testing', 'dev'],
