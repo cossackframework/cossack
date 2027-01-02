@@ -20,15 +20,6 @@
         font-size: 0.875rem;
         line-height: 1.25rem;
     }
-    .cs-list-page__caption {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
     .cs-list-page__headings {
         border-bottom-width: 1px;
         color: var(--muted-foreground);

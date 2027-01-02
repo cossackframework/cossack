@@ -181,11 +181,11 @@ test.describe('Components demo: static rendering', () => {
       const avatars = group.locator('.cs-avatar-group__item .cs-avatar');
       expect(await avatars.count()).toBe(4);
       await expect(group.locator('.cs-avatar-group__overflow [aria-hidden="true"]')).toHaveText('+2');
-      await expect(group.locator('.cs-avatar-group__overflow-label')).toHaveText('2 more people');
+      await expect(group.locator('.cs-sr-only')).toHaveText('2 more people');
       const squareGroup = page.locator('.cs-avatar-group').nth(1);
       await expect(squareGroup.locator('.cs-avatar-group__item .cs-avatar')).toHaveCount(3);
       await expect(squareGroup.locator('.cs-avatar-group__overflow [aria-hidden="true"]')).toHaveText('+2');
-      await expect(squareGroup.locator('.cs-avatar-group__overflow-label')).toHaveText('2 more people');
+      await expect(squareGroup.locator('.cs-sr-only')).toHaveText('2 more people');
     });
 
     test('radio group renders native radios and slider renders range input', async () => {

@@ -53,7 +53,7 @@ export class AvatarGroup extends Cossack<AvatarGroupProps> {
             </span>`)}
             ${overflow ? html`<span class="cs-avatar-group__overflow"
                 style=${`${itemStyle(visible.length)}width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;`}>
-                <span aria-hidden="true">+${overflow}</span><span class="cs-avatar-group__overflow-label">${overflowName}</span>
+                <span aria-hidden="true">+${overflow}</span><span class="cs-sr-only">${overflowName}</span>
             </span>` : null}
         </div>`;
     }

@@ -110,7 +110,7 @@ export function listTable<T>(options: ListTableOptions<T>): TemplateResult {
     return component(Card, {}, component(CardBody, { class: 'cs-list-page__body' }, html`
         <div class="cs-list-page__scroll">
             <table class="cs-list-page__table">
-                ${options.caption ? html`<caption class="cs-list-page__caption">${options.caption}</caption>` : null}
+                ${options.caption ? html`<caption class="cs-sr-only">${options.caption}</caption>` : null}
                 <thead><tr class="cs-list-page__headings">
                     ${selection ? html`<th class="cs-list-page__heading cs-list-page__heading--select">${selectAllBox(selectable, selection.selected, ids => selection.change(ids), selection.selectAllLabel)}</th>` : null}
                     ${columns.map(column => html`<th class=${`cs-list-page__heading ${column.class ?? ''}`} aria-sort=${column.sort ?? 'none'}>${column.label}</th>`)}

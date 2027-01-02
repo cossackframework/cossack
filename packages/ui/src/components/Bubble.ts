@@ -43,7 +43,7 @@ export class Bubble extends Cossack<BubbleProps> {
                 <div class="cs-bubble__body">
                     <div class="cs-bubble__content">${this.children}</div>
                     ${reactions.length ? html`<ul aria-label=${reactionsLabel} class="cs-bubble__reactions">${reactions.map(reaction => html`<li class="cs-bubble__reaction">
-                        <span aria-hidden="true">${reaction.emoji}</span><span class="cs-bubble__reaction-label">${reaction.label} </span>
+                        <span aria-hidden="true">${reaction.emoji}</span><span class="cs-sr-only">${reaction.label} </span>
                         ${reaction.count !== undefined ? html`<span class="cs-bubble__reaction-count">${reaction.count}</span>` : null}
                     </li>`)}</ul>` : null}
                     ${time ? html`<div class="cs-bubble__time">

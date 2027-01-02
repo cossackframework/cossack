@@ -47,7 +47,7 @@ it('keeps row actions, counts and tabs as before', () => {
 
 it('names the table with a caption and takes a template as the empty text, marked data-empty', () => {
     const named = renderToString(listTable({ rows: [{ id: 'a' }], key: row => row.id, columns: [{ label: 'ID', cell: row => row.id }], caption: 'Members' }));
-    expect(named).toMatch(/<caption class="cs-list-page__caption">\s*Members\s*<\/caption>/);
+    expect(named).toMatch(/<caption class="cs-sr-only">\s*Members\s*<\/caption>/);
     expect(renderToString(listTable({ rows: [{ id: 'a' }], key: row => row.id, columns: [] }))).not.toContain('<caption');
     const empty = renderToString(listTable({ rows: [], key: () => '', columns: [], empty: html`No keys. <a href="/keys/new">Create the first key</a>.` }));
     expect(empty).toMatch(/<p data-empty[^>]*>/);
