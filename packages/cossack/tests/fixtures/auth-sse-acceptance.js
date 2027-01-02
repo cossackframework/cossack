@@ -6,7 +6,7 @@ import { expect as browserExpect } from '@playwright/test';
 export async function writeAuthSseAcceptance(root) {
   await fs.mkdir(path.join(root, 'src/pages/live-session'), { recursive: true });
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/config/realtime.ts'), `export default ({ env }: { env: (key: string) => string }) => ({ enabled: !!env('APP_SECRET') });`);
+  await fs.writeFile(path.join(root, 'src/config/realtime.ts'), `export default ({ env }: { env: (key: string, defaultValue: string) => string }) => ({ enabled: !!env('APP_SECRET', '') });`);
   await fs.writeFile(path.join(root, 'src/pages/live-session/layout.ts'), `
 import { Cossack, Page, html } from '@cossackframework/core';
 import type { MiddlewareHandler } from 'hono';

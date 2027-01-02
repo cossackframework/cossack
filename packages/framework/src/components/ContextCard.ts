@@ -10,7 +10,6 @@ export class ContextCard extends Cossack {
                 <h3>Context Access from Nested Component</h3>
                 <p><strong>User:</strong> ${this.user?.id ?? 'Guest'}</p>
                 <p><strong>Path (Request Context):</strong> ${this.c?.req.path}</p>
-                <p><strong>Env (Mock):</strong> ${this.env ? 'Available' : 'Not Available'}</p>
             </div>
         `;
     }

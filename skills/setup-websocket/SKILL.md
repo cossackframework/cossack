@@ -59,7 +59,7 @@ For state that several page files share, set the transport and `scope` on a layo
 If users may see different data, do not put it in shared `@State`. Broadcast an event, and let each browser load its own data:
 
 ```typescript
-import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
+import { Cossack, Page, Server, ClientState, OnEvent, input } from '@cossackframework/core';
 
 @Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
@@ -68,7 +68,7 @@ export default class Tasks extends Cossack {
     @Server()
     async loadTasks() { return await listTasks(this.user!.id); }
 
-    @Server()
+    @Server({ input: input.number({ integer: true }) })
     async deleteTask(id: number) {
         await removeTask(this.user!.id, id);
         this.broadcastEvent('tasks:changed');

@@ -51,9 +51,9 @@ config('acceptance.nested.count', 'one');
       target: 'ESNext', allowImportingTsExtensions: true, types: ['node'],
     }, files: ['consumer.ts', '../.cossack/config.d.ts'] }));
     await exec(process.execPath, [compiler, '-p', path.join(scratch, 'tsconfig.json')], { cwd: projectDir, timeout: 30000 });
-    await fs.writeFile(metadataFactory, `import { requireConfigVariable, type ConfigRequirements } from '@cossackframework/framework/config';
+    await fs.writeFile(metadataFactory, `import { env, type ConfigRequirements } from '@cossackframework/framework/config';
 export const requirements = { variables: { TEST_OPTIONAL_PORT: { type: 'number', coerce: true, required: false }, TEST_SECRET: { type: 'string', secret: true } } } as const satisfies ConfigRequirements;
-export default () => { throw new Error('REQUIREMENTS_FACTORY_EXECUTED'); return { port: requireConfigVariable('TEST_OPTIONAL_PORT', 'number') }; };
+export default () => { throw new Error('REQUIREMENTS_FACTORY_EXECUTED'); return { port: Number(env('TEST_OPTIONAL_PORT', '80')) }; };
 `, { flag: 'wx' }); metadataOwned = true;
     const declarations = await invoke('--check');
     assert.equal(declarations.validation, 'declarations-only');

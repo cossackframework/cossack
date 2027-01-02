@@ -43,23 +43,23 @@ export async function writeWorkerOptimisticSocket(root) {
       @ClientState() committed:string[]=[];
       @ClientState() yields:string[]=[];
       private streamCall?:{cancel():Promise<void>};
-      async init() { this.count=(await read(this.env.DB)).count; }
+      async init() { this.count=(await read(binding('DB'))).count; }
       @Optimistic('increment') preview() { optimistic<SocketRecovery>(this).increment('count',1); }
       @Server({input:input.object({id:input.string()})})
       async increment(value:{id:string}) {
         this.actor=this.user?.id??'guest';
-        this.count=(await commit(this.env.DB,value.id)).count;
+        this.count=(await commit(binding('DB'),value.id)).count;
         this.broadcastEvent('socket:committed',value.id);
-        await waitForRelease(this.env.DB,value.id);
+        await waitForRelease(binding('DB'),value.id);
         return this.count;
       }
       @Optimistic('streamIncrement') previewStream() { optimistic<SocketRecovery>(this).increment('count',1); }
       @Server({input:input.object({id:input.string()})})
       async *streamIncrement(value:{id:string}) {
         this.actor=this.user?.id??'guest';
-        this.count=(await commit(this.env.DB,value.id)).count;
+        this.count=(await commit(binding('DB'),value.id)).count;
         yield {id:value.id,count:this.count};
-        await waitForRelease(this.env.DB,value.id);
+        await waitForRelease(binding('DB'),value.id);
         throw new ClientVisibleError('The record committed before the stream failed.');
       }
       @Client() async startStream(id:string) {

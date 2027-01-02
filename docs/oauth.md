@@ -49,7 +49,7 @@ import { createOAuth } from '@cossackframework/auth';
 
 export const oauth = createOAuth({
     stateStore: oauthStateStore, // see "Atomic state storage"
-    secret: (c) => c.env.OAUTH_SECRET, // or a string on Node.js
+    secret: () => config('oauth.secret'), // or a string on Node.js
     providers: {
         github: {
             clientId: env.GITHUB_CLIENT_ID,

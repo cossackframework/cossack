@@ -89,7 +89,7 @@ export default class Tasks extends Cossack {
     @Server()
     async loadTasks() { return await listTasks(this.user!.id); }
 
-    @Server()
+    @Server({ input: input.number({ integer: true }) })
     async deleteTask(id: number) {
         await removeTask(this.user!.id, id);
         this.broadcastEvent('tasks:changed');
@@ -107,7 +107,7 @@ export default class Tasks extends Cossack {
 A `@Server()` method can be an `async *` generator. Its state changes reach the browser after each `yield`:
 
 ```typescript
-@Server()
+@Server({ input: input.string({ maxLength: 2000 }) })
 async *answer(prompt: string) {
     for await (const word of generateWords(prompt)) {
         this.text += word;

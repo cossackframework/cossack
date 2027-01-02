@@ -33,6 +33,18 @@ export default class Broken extends Cossack {
   }
 }
 `);
+  await cossack(root, ['generate', 'component', 'Widget']);
+  await fs.mkdir(path.join(root, 'src/pages/wrong-prop'), { recursive: true });
+  await fs.writeFile(path.join(root, 'src/pages/wrong-prop/index.ts'), `import { Cossack, Page, component, html } from '@cossackframework/core';
+import { Widget } from '../../components/Widget';
+
+@Page()
+export default class WrongProp extends Cossack {
+  render() {
+    return html\`\${component(Widget, { id: 'a' })}\${component(Widget, { titel: 'a' })}\`;
+  }
+}
+`);
   const broken = await check(root);
   expect(broken.ok).toBe(false);
   const found = broken.diagnostics.map(({ check: name, code, source, severity }) => `${name} ${severity} ${code} ${source}`);
@@ -40,7 +52,8 @@ export default class Broken extends Cossack {
     expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:5:/),
     expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:12:/),
     expect.stringMatching(/^browser-code error COSSACK_HANDLER_UNDECORATED src\/pages\/broken\/index\.ts:/),
-    'browser-code warning COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:9',
+    expect.stringMatching(/^types error TS2769 src\/pages\/wrong-prop\/index\.ts:7:/),
+    'browser-code error COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:9',
   ]));
   expect((await check(root, ['routes'])).data.scope).toBe('routes');
 }, 180_000);

@@ -28,6 +28,5 @@ it('every server method that takes arguments has an input schema', () => {
   expect(files.length).toBeGreaterThan(50);
   const missing = files.flatMap(file => findUncheckedServerMethods(readFileSync(path.join(source, file), 'utf8'), path.join(source, file))
     .map(({ className, method }) => `${file.replaceAll('\\', '/')} ${className}.${method}`));
-  // EntryRoom takes every argument as `unknown`, and answers a wrong value with `applied: false` or `reload`.
-  expect(missing.filter(entry => !entry.startsWith('cms/collab/room.ts EntryRoom.'))).toEqual([]);
+  expect(missing).toEqual([]);
 });

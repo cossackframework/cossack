@@ -1,5 +1,4 @@
 import { Cossack, Page, server$, HeadContext, HeadValue, html, type TemplateResult, component } from '@cossackframework/core';
-import { config, env } from '@/config';
 
 @Page({
     transport: 'http',
@@ -13,14 +12,13 @@ export default class ConfigDemo extends Cossack {
         timezone: config('app.timezone', 'UTC'),
         locale: config('app.locale', 'en'),
         fallbackLocale: config('app.fallback_locale', 'en'),
-        hasSecret: env('APP_SECRET').length >= 16,
-        rawBinding: env('SOME_BINDING', '(not set)'),
+        hasSecret: config('app.key').length >= 16,
     }), { initial: null });
 
     head(_context: HeadContext): HeadValue {
         return {
             title: 'Config Demo',
-            description: 'Demonstrates config() and env() helpers for reading per-request configuration values.',
+            description: 'Shows values that config() reads for each request.',
         };
     }
 
@@ -38,9 +36,8 @@ export default class ConfigDemo extends Cossack {
             <div>
                 <h1 class="text-2xl font-bold mb-2">Configuration Demo</h1>
                 <p class="mb-4 text-gray-600">
-                    Values below are read from <code>src/config/app.ts</code> via <code>config()</code>
-                    and from <code>c.env</code> via <code>env()</code>. They resolve per-request on the
-                    server using AsyncLocalStorage.
+                    Values below are read from <code>src/config/app.ts</code> via <code>config()</code>,
+                    for each request.
                 </p>
 
                 <h2 class="text-lg font-semibold mt-6 mb-2">config() — config tree</h2>
@@ -53,14 +50,7 @@ export default class ConfigDemo extends Cossack {
                         ${this.row("config('app.timezone')", this.settings?.timezone)}
                         ${this.row("config('app.locale')", this.settings?.locale)}
                         ${this.row("config('app.fallback_locale')", this.settings?.fallbackLocale)}
-                    </tbody>
-                </table>
-
-                <h2 class="text-lg font-semibold mt-6 mb-2">env() — raw bindings</h2>
-                <table class="border-collapse">
-                    <tbody>
-                        ${this.row("env('APP_SECRET')", this.settings?.hasSecret ? '✓ set (min 16 chars)' : '✗ not set or too short')}
-                        ${this.row("env('SOME_BINDING', '(not set)')", this.settings?.rawBinding)}
+                        ${this.row("config('app.key')", this.settings?.hasSecret ? '✓ set (min 16 chars)' : '✗ not set or too short')}
                     </tbody>
                 </table>
 

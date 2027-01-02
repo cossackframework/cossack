@@ -53,7 +53,7 @@ To send the email for a new account yourself, make the link with `createPassword
 import { createPasswordLink } from '@cossackframework/dashboard/app/password-link';
 
 const link = await createPasswordLink(user.id, { expiresInMs: 24 * 60 * 60_000 });
-if (link) await sendWelcome(user.email, `${env('APP_URL')}${link.path}`);
+if (link) await sendWelcome(user.email, `${config('app.url')}${link.path}`);
 ```
 
 The result is `null` if there is no such account. Who has the link can take the account, so give it only to its owner. In a CMS project, import it from `@cossackframework/cms/app/password-link`.

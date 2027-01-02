@@ -40,10 +40,9 @@ export async function writeNavigationOwnershipAcceptance(root) {
     @Service() export class ProbeService extends CossackService {
       marker=crypto.randomUUID();
       @Server() async snapshot(){
-        const before={marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any),
-          envMatches:this.env===this.c.env};
+        const before={marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any)};
         await new Promise(resolve=>setTimeout(resolve,30));
-        return {before,after:{marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any),envMatches:this.env===this.c.env}};
+        return {before,after:{marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any)}};
       }
       async onDispose(){
         if(typeof window!=='undefined')return;
@@ -204,8 +203,8 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     const audit=await auditResponse.json();
     for(let index=0;index<probes.length;index++){
       const {result,owners}=probes[index]; const {before,after}=result.snapshot;
-      expect(before).toMatchObject({viewer:traces[index].viewer,envMatches:true});
-      expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request,envMatches:true});
+      expect(before).toMatchObject({viewer:traces[index].viewer});
+      expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request});
       expect(result.declared).toEqual([{token:'ProbeService'}]);
       expect(owners).toHaveLength(2); expect(owners[0]).not.toBe(owners[1]); expect(before.marker).toBe(owners[1]);
       const completed=audit.filter(entry=>entry.trace===traces[index].trace);
@@ -230,8 +229,8 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     const rpcAudit=await (await page.request.get(origin+'/api/ownership-audit?'+new URLSearchParams({traces:rpcTraces.map(x=>x.trace).join(',')}))).json();
     for(let index=0;index<rpcSnapshots.length;index++){
       const {before,after}=rpcSnapshots[index];
-      expect(before).toMatchObject({viewer:rpcTraces[index].viewer,envMatches:true});
-      expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request,envMatches:true});
+      expect(before).toMatchObject({viewer:rpcTraces[index].viewer});
+      expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request});
       const completed=rpcAudit.filter(entry=>entry.trace===rpcTraces[index].trace);
       expect(completed).toHaveLength(3);
       expect(completed.some(entry=>entry.marker===before.marker)).toBe(true);

@@ -16,7 +16,7 @@ description: "The folders and files of a Cossack project."
 │   ├── services/                  Business logic for dependency injection
 │   ├── tests/                     Tests for `pnpm test`
 │   ├── App.ts                     Component around all pages
-│   ├── env.d.ts                   Type of this.env
+│   ├── env.d.ts                   Types of the bindings
 │   ├── index.ts                   Server entry, calls createApp()
 │   ├── root.ts                    HTML document template
 │   ├── style.css                  Global styles

@@ -106,6 +106,38 @@ const checkText = (name: string, text: string) => {
 };
 
 describe('checks that need a program', () => {
+  it('finds a function in every place that a template shows, and no function that is called', () => {
+    const diagnostics = checkText('__functions.ts', `import { CossackElement, html, repeat, component } from '@cossackframework/renderer';
+import { Button } from './components';
+class Price extends CossackElement {
+  items = [1]; open = true; maybe?: () => string; handlers = [() => 1]; unknownValue: any;
+  get total() { return 1; }
+  sum() { return 2; }
+  row(item: number) { return html\`<i>\${item}</i>\`; }
+  render() {
+    return html\`<p @click=\${this.sum}>\${this.total} \${this.sum()} \${this.items.map(this.row)} \${repeat(this.items, this.row, this.row)} \${this.unknownValue}
+      \${component(Button, {}, this.sum as any)} \${this.maybe?.()}</p>
+      <p>\${this.sum}</p>
+      <p>\${this.open ? this.sum : 'no'}</p>
+      <p>\${this.maybe}</p>
+      <p>\${this.handlers}</p>
+      <p>\${this.items.map(() => this.sum)}</p>
+      <p>\${() => 1}</p>
+      <p>\${Button}</p>\`;
+  }
+}
+void Price;`);
+    expect(diagnostics.filter(({ severity }) => severity === 'error').map(({ code, line, message }) => `${line} ${code} ${message}`)).toEqual([
+      '11 COSSACK_TEMPLATE_FUNCTION_TEXT this.sum is a function, not text. Call it: this.sum().',
+      '12 COSSACK_TEMPLATE_FUNCTION_TEXT this.sum is a function, not text. Call it: this.sum().',
+      '13 COSSACK_TEMPLATE_FUNCTION_TEXT this.maybe is a function, not text. Call it: this.maybe().',
+      '14 COSSACK_TEMPLATE_FUNCTION_TEXT this.handlers is a list of functions, not text. Call them.',
+      '15 COSSACK_TEMPLATE_FUNCTION_TEXT this.sum is a function, not text. Call it: this.sum().',
+      '16 COSSACK_TEMPLATE_FUNCTION_TEXT This is a function, not text. Write its result in the template.',
+      '17 COSSACK_TEMPLATE_FUNCTION_TEXT Button is a class, not text. Write component(Button, {}) for a component.',
+    ]);
+  });
+
   it('warns about non-global attributes on custom elements', () => {
     const diagnostics = checkText('__custom.ts', `import { html } from '@cossackframework/renderer';
 export const v = html\`<my-widget size="2" title="ok"></my-widget>\`;

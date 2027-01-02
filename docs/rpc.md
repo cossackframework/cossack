@@ -8,11 +8,11 @@ description: "Call server methods from the browser: results, streams, timeouts, 
 When client code calls a `@Server()` method, Cossack sends a request (RPC) and the method runs on the server. The call returns an `RpcCall`. Await it for the result, or iterate it to receive the yields of a generator.
 
 ```typescript
-import { Client, Cossack, Page, Server, rpc$ } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, rpc$, input } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class ProgressPage extends Cossack {
-  @Server()
+  @Server({ input: input.number({ integer: true, min: 1, max: 100 }) })
   async *generate(limit: number) {
     for (let step = 1; step <= limit; step++) yield { step };
     return { total: limit };
@@ -92,11 +92,11 @@ The server holds these files in memory.
 To read a large file without holding it in memory, declare `upload` and take an `UploadStream`. Guards, rate limits and validation run before the method reads the file.
 
 ```typescript
-import { Client, Cossack, Page, Server, type UploadStream } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, type UploadStream, input } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class FilesPage extends Cossack {
-  @Server({ upload: { maxBytes: 100 * 1024 * 1024 } })
+  @Server({ upload: { maxBytes: 100 * 1024 * 1024 }, input: input.args(input.string(), input.upload()) })
   async upload(folder: string, file: UploadStream) {
     const key = `${this.user!.id}/${crypto.randomUUID()}`;
     await storage.put({ user: this.user }, key, file.stream(), { size: file.size, contentType: file.type });
@@ -113,7 +113,7 @@ export default class FilesPage extends Cossack {
 - `UploadStream` has `name`, `type`, `size` and `stream()`. Call `stream()` once, before the method ends.
 - `name` and `type` come from the browser. Do not use the name as a storage path, and check the content if the type matters.
 - A file over `maxBytes` fails with `COSSACK_RPC_UPLOAD_TOO_LARGE`.
-- Each call takes one file. To validate it, use `input.args(input.string(), input.upload({ mediaTypes: ['image/png'] }))`.
+- Each call takes one file. To accept only some types, write `input.upload({ mediaTypes: ['image/png'] })`.
 - It does not work over WebSockets. On a Cloudflare SSE page, a slow upload delays the other actions of the same scope.
 - Cloudflare limits the request size by plan, and Node.js ends a request after 5 minutes. For larger files, upload from the browser to the bucket with [`presignedUpload`](./storage.md#browser-uploads-of-any-size).
 

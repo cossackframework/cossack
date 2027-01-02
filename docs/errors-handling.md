@@ -110,9 +110,9 @@ An error in a `@Server()` method does not render the `error` page. The call in t
 | Any other error | 500, with the message `Internal Server Error` | `COSSACK_RPC_INTERNAL_ERROR` |
 
 ```typescript
-import { ClientVisibleError, Server } from '@cossackframework/core';
+import { ClientVisibleError, Server, input } from '@cossackframework/core';
 
-@Server()
+@Server({ input: input.string({ email: true }) })
 async register(email: string) {
     if (await emailTaken(email)) throw new ClientVisibleError('An account with this email already exists.');
 }

@@ -91,13 +91,15 @@ class Derived extends Resources {
 }
 void Resources; void Derived;
 
+declare const binding: <T>(name: string) => T;
+
 interface CounterStore {
     read(): Promise<{ count: number }>;
     increment(): Promise<void>;
 }
 
 export class DurableCounter extends Cossack {
-    counter = server$(async () => this.env.COUNTER.read(), { initial: { count: 0 } });
+    counter = server$(async () => binding<CounterStore>('COUNTER').read(), { initial: { count: 0 } });
     @ClientState() previewCount = 0;
     @ClientState() error = '';
     @ClientState() recovery = '';
@@ -106,7 +108,7 @@ export class DurableCounter extends Cossack {
     preview() { this.previewCount = this.counter.count + 1; }
 
     @Server()
-    async increment() { await this.env.COUNTER.increment(); }
+    async increment() { await binding<CounterStore>('COUNTER').increment(); }
 
     @Client()
     async increase() {

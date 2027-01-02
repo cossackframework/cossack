@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, getRequestContext } from '@cossackframework/core';
 import { RESPONSE_HEADER_STATE_KEY } from '@cossackframework/core/internal';
 import { captureRealtimeIdentity, revalidateRealtimeIdentity, snapshotRealtimeRequest, withRealtimeAuthorization } from '../src/realtime-context';
-import { binding, config, requireEnv, requireConfigVariable } from '../src/config';
+import { binding, config, env } from '../src/config';
 import { TRANSPORT_GUARD_PATH, TRANSPORT_TARGET_PATH, transportGuardPath, transportTargetPath } from '../src/transport-routes';
 
 const { globalMiddlewares, requirements, factories } = vi.hoisted(() => ({ requirements: {} as Record<string, any>, factories: {} as Record<string, any>, globalMiddlewares: [] as MiddlewareHandler[] }));
@@ -131,13 +131,13 @@ describe('realtime authorization context', () => {
 
 it('prepares required helpers and typed declarations in each realtime replay scope', async () => {
     requirements.realtime = { variables: { marker: { type: 'string' }, PORT: { type: 'number', coerce: true } } };
-    factories.realtime = () => ({ marker: requireEnv('marker'), port: requireConfigVariable('PORT', 'number') });
+    factories.realtime = () => ({ marker: env('marker'), port: Number(env('PORT')) });
     const original = context(); original.env.PORT = '81'; original.set('cossack.configContext', { runtime: 'node', environment: 'staging' });
     const snapshot = snapshotRealtimeRequest(original, {});
     expect(snapshot.configContext).toEqual({ runtime: 'node', environment: 'staging' });
-    const operation = vi.fn(() => { expect(config('realtime.port')).toBe(81); return requireEnv('marker'); });
+    const operation = vi.fn(() => { expect(config('realtime.port')).toBe(81); return env('marker'); });
     expect(await withRealtimeAuthorization(snapshot, null, [], () => true, operation)).toMatchObject({ value: 'binding' });
-    expect(operation).toHaveBeenCalledOnce(); expect(binding('marker')).toBeUndefined();
+    expect(operation).toHaveBeenCalledOnce(); expect(binding('marker', null)).toBeNull();
 });
 it('fails realtime replay before factories, middleware, authorization or operations', async () => {
     const factory = vi.fn(() => ({})); factories.realtime = factory;

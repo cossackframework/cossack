@@ -8,22 +8,20 @@ description: "Build reusable components with the same base class and state decor
 A component is a reusable part of a page. It extends the same `Cossack` class as a page.
 
 ```typescript
+import type { ButtonAttributes } from "@cossackframework/renderer/attributes";
 import { Cossack, Component, html } from "@cossackframework/core";
 
-interface ButtonProps {
+interface ButtonProps extends ButtonAttributes {
     variant?: 'primary' | 'secondary';
-    disabled?: boolean;
-    // Other attributes and listeners, such as class or '@click'
-    [key: string]: any;
 }
 
 @Component()
 export class Button extends Cossack<ButtonProps> {
     render() {
-        const { variant = 'primary', disabled = false, ...rest } = this.props;
+        const { variant = 'primary', ...rest } = this.props;
 
         return html`
-            <button data-variant="${variant}" ?disabled="${disabled}" ...=${rest}>
+            <button data-variant="${variant}" ...=${rest}>
                 ${this.children}
             </button>
         `;
@@ -31,7 +29,11 @@ export class Button extends Cossack<ButtonProps> {
 }
 ```
 
-`this.props` has the type in `Cossack<...>`. Without one, every prop is `any`. A generic base class passes the type on: `abstract class Field<Props extends FieldProps> extends Cossack<Props>`.
+`this.props` has the type in `Cossack<...>`. Without one, every prop is `any`, and nothing finds a wrong name.
+
+`ButtonAttributes` has the attributes and listeners of a `<button>`, such as `class`, `disabled` and `@click`. `@cossackframework/renderer/attributes` has a type for other elements too, for example `InputAttributes`, `AnchorAttributes`, and `GlobalAttributes<HTMLDivElement>` for a plain element. If a component passes no attributes on, list only its own props. Do not add `[key: string]: any`: `cossack check` then finds no wrong prop.
+
+A generic base class passes the type on: `abstract class Field<Props extends FieldProps> extends Cossack<Props>`.
 
 In the parent, pass the class, the props and the children to `component()`. The children are `this.children` in the component:
 
@@ -101,7 +103,7 @@ In the method, `this.props` has the props of this component. To get them, the se
 
 Check permissions in the method. A row that comes from `@State` has values from the browser.
 
-`this.user`, `this.env` and `this.c` work as in a page. See [Framework Context API](./framework-context.md).
+`this.user` and `this.c` work as in a page. See [Framework Context API](./framework-context.md).
 
 ### Where a component's server actions run
 

@@ -179,14 +179,14 @@ describe('layout-scoped services', () => {
     @Service()
     class RequestService extends CossackService {
       snapshot() {
-        return { user: this.user?.id, tenant: this.env.tenant, path: this.c.req.path };
+        return { user: this.user?.id, tenant: this.c.env.tenant, path: this.c.req.path };
       }
     }
     const make = (id: string, tenant: string, path: string) => {
       const root = createRootServiceScope();
       const scope = new ServiceScope(root, [RequestService]);
       scope.bindRequest({
-        context: { req: { path } } as unknown as Context,
+        context: { req: { path }, env: { tenant } } as unknown as Context,
         user: { id },
         env: { tenant },
       });

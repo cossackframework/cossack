@@ -44,7 +44,7 @@ this.cart = { ...this.cart, tags: [...this.cart.tags, 'gift'] };
 this.cart = { ...this.cart, lines: this.cart.lines.map(line => line.id === id ? { ...line, quantity: 2 } : line) };
 ```
 
-In development, Cossack warns about nested changes.
+In development, Cossack warns about such a change in a component or a service with `COSSACK_STATE_MUTATED_IN_PLACE`. [`cossack check`](./cossack-cli.md#cossack-check) also finds the simple cases, such as `this.rows.push(row)` in a `@Client()` method that does not assign `this.rows`.
 
 - The same rule holds for `Date`, `Map` and `Set`: `this.selected = new Set([...this.selected, id])`.
 - [`bind(this, 'address.city')`](./template.md#bind) assigns a new `address` for you. For a form with validation, use [`createForm`](./forms.md).

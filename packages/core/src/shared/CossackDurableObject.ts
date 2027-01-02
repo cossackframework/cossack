@@ -81,9 +81,14 @@ export abstract class CossackDurableObject {
         return component;
     }
 
+    /** Runs an operation that belongs to no request. The framework adds the settings of the application. */
+    protected withSettings<T>(operation: () => Promise<T>): Promise<T> {
+        return operation();
+    }
+
     private async ensureComponentInstance(): Promise<void> {
         if (this.componentInstance) return;
-        await this.initializeComponent(async () => {
+        await this.initializeComponent(() => this.withSettings(async () => {
             if (this.componentInstance) return;
             const stored = await this.state.storage.get(['stateful', 'componentPath', 'url', 'params', 'scopeKey', 'componentState', 'stateVersion']);
             if (stored.get('stateful') !== true) return;
@@ -105,7 +110,7 @@ export abstract class CossackDurableObject {
                 component._render();
                 this.publishComponent(component);
             } catch (error) { await this.disposeComponent(component); throw error; }
-        });
+        }));
     }
 
     /** Returns nothing if the saved state does not fit the component. The next request then starts it again. */

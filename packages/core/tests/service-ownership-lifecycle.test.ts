@@ -47,9 +47,9 @@ describe('runtime service ownership acceptance', () => {
     const disposed: string[] = [];
     @Service()
     class RequestFacility extends CossackService {
-      snapshot() { return { user: this.user?.id, tenant: this.env.tenant, path: this.c.req.path }; }
+      snapshot() { return { user: this.user?.id, tenant: this.c.env.tenant, path: this.c.req.path }; }
       async run() { const before = this.snapshot(); await gate; return [before, this.snapshot()]; }
-      onDispose() { disposed.push(this.env.tenant); }
+      onDispose() { disposed.push(this.c.env.tenant); }
     }
     @Service()
     class ConsumerService { @Inject(RequestFacility) facility!: RequestFacility; }
@@ -59,7 +59,7 @@ describe('runtime service ownership acceptance', () => {
     class Inner extends Cossack {}
     const make = (id: string) => {
       const root = createRootServiceScope();
-      root.bindRequest({ context: { req: { path: `/${id}` } } as unknown as Context, user: { id }, env: { tenant: id } });
+      root.bindRequest({ context: { req: { path: `/${id}` }, env: { tenant: id } } as unknown as Context, user: { id }, env: { tenant: id } });
       const outer = createLayoutServiceScope(root, Outer);
       const inner = createLayoutServiceScope(outer, Inner);
       const consumer = inner.resolve(ConsumerService);

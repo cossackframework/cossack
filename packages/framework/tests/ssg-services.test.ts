@@ -17,7 +17,7 @@ describe('SSG scoped services and lifecycle', () => {
     class Counter extends CossackService {
       @State() label = 'fresh';
       @State() count = 0;
-      snapshot() { return { user: this.user, id: this.c.req.param('id'), url: this.env.APP_URL }; }
+      snapshot() { return { user: this.user, id: this.c.req.param('id'), url: this.c.env.APP_URL }; }
       onDispose() { disposed.push(this.label); }
     }
     @Page({ services: [Counter] })

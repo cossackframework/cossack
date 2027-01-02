@@ -37,6 +37,7 @@ class LivePage extends Cossack {
     async init() { this.greeting = this.service.greeting; }
     render() { this.greeting ||= this.service.greeting; return html`live ${this.count} ${this.greeting}`; }
     @Server() async increment() { return ++this.count; }
+    @Server() async announce() { this.broadcastEvent('counter:changed', this.count); }
     onCleanup() { this.destroyed = true; }
     getPublicState() {
         if (this.destroyed) readsAfterDestroy++;
@@ -104,4 +105,31 @@ describe('Node SSE store', () => {
         expect(disposedServices).toBeGreaterThan(0);
         expect(readsAfterDestroy).toBe(0);
     });
+
+    it('sends the events of broadcastEvent() to the open connections of the scope', async () => {
+        const app = createApp();
+        const controller = new AbortController();
+        const response = await app.request(`/sse/${id}?scopeKey=${encodeURIComponent('user:anonymous')}`, { signal: controller.signal }, env());
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        const readUntil = async (part: string) => {
+            while (!text.includes(part)) text += decoder.decode((await reader.read()).value, { stream: true });
+        };
+        try {
+            await readUntil('event: connected');
+            const rpc = await app.request('/crpc', {
+                method: 'POST',
+                headers: { origin: 'http://localhost', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ componentRouteId: id, action: 'announce', payload: [], scopeKey: 'user:anonymous', state: { count: 0 } }),
+            }, env());
+            expect(rpc.status).toBe(200);
+            await readUntil('event: event\n');
+            await readUntil('\n\nevent: state-update');
+            expect(text).toContain('event: event\ndata: {"eventName":"counter:changed","payload":[0]}\n\n');
+        } finally {
+            controller.abort();
+            await reader.cancel().catch(() => {});
+        }
+    }, 10_000);
 });

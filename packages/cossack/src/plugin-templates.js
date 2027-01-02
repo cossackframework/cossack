@@ -56,7 +56,7 @@ export class Notice extends Cossack<{ block: { data: { text?: string } } }> {
 
 export const blocks = { notice: Notice };
 `,
-    [`pages/dashboard/${name}/index.ts`]: `import { Cossack, Page, Server, State, component, html, repeat } from '@cossackframework/core';
+    [`pages/dashboard/${name}/index.ts`]: `import { Cossack, Page, Server, State, input, component, html, repeat } from '@cossackframework/core';
 import { Button, Input } from '@cossackframework/ui';
 import { pageHeader } from '@cossackframework/ui/blocks';
 
@@ -84,13 +84,13 @@ export default class ${toPascal(name)}Page extends Cossack {
     this.items = page.records.map(item => ({ id: item.id, rev: item.rev, title: String(item.title), done: item.done === true }));
   }
 
-  @Server()
+  @Server({ input: input.string({ required: true, maxLength: 200 }) })
   async add(title: string) {
     await this.store().create({ title }, { principal: this.c.get('principal') });
     await this.load();
   }
 
-  @Server()
+  @Server({ input: input.args(input.string(), input.number({ integer: true }), input.boolean()) })
   async setDone(id: string, rev: number, done: boolean) {
     await this.store().update(id, { done }, { principal: this.c.get('principal'), expectedRevision: rev });
     await this.load();

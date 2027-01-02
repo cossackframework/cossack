@@ -6,8 +6,11 @@ import { exists } from './fs-utils.js';
 
 const CORE = '@cossackframework/core';
 const DATABASE = '@cossackframework/database';
+const CONFIG = '@cossackframework/framework/config';
 /** Projects of this release or an older one have the source forms that this file changes. */
 export const LAST_RELEASE_BEFORE_SOURCE_CHANGES = '1.0.0-rc.4';
+/** Projects of this release or an older one read a missing setting as '' or undefined. */
+export const LAST_RELEASE_BEFORE_SETTING_CHANGES = '1.0.0-rc.7';
 
 /** Pages of new projects that nobody edited, by the hash of their old text. */
 const TEMPLATE_PAGES = new Map([['77ae0a0465964adad623b172800d573d8c3a3e3f581cf9b2b79d2411dbbec6d0', 'src/pages/(public)/contact/index.ts']]);
@@ -104,9 +107,9 @@ function changeTypeArguments(context) {
     const text = type.getText(source);
     if (type.kind === ts.SyntaxKind.AnyKeyword || type.kind === ts.SyntaxKind.UnknownKeyword || /^\{\s*\}$/.test(text)) return;
     const parameters = cls?.typeParameters?.map(parameter => parameter.name.text) ?? [];
-    if (parameters.includes(text)) note(type, `${cls.name?.text ?? 'The class'} passed its type parameter ${text} to the base class as the type of this.env. Remove the parameter, and set the type in src/env.d.ts.`);
+    if (parameters.includes(text)) note(type, `${cls.name?.text ?? 'The class'} passed its type parameter ${text} to the base class as the type of the environment. Remove the parameter, and set the type in src/env.d.ts.`);
     else if (text === 'Env' && !declared.has('Env')) environments.add('Env');
-    else note(type, `this.env had the type ${text.replace(/\s+/g, ' ')} here. Set one type for the project in src/env.d.ts.`);
+    else note(type, `The environment had the type ${text.replace(/\s+/g, ' ')} here. Set one type for the project in src/env.d.ts.`);
   };
   walk(source, node => {
     const reference = ts.isExpressionWithTypeArguments(node) ? node.expression : ts.isTypeReferenceNode(node) ? node.typeName : null;
@@ -276,6 +279,55 @@ function changeHooks({ source, edits, removed, names, node }) {
   }
 }
 
+const SETTINGS = /\b(?:env|binding|requireEnv|requireBinding|configVariable|requireConfigVariable)\s*[(<]|\bthis\.env\b/;
+const RENAMED_SETTINGS = new Map([['requireEnv', 'env'], ['requireBinding', 'binding']]);
+
+/** Whether the code around a value expects that it can be missing. */
+function acceptsMissing(node) {
+  const { parent } = node;
+  if (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent) || ts.isCallExpression(parent)) return !!parent.questionDotToken;
+  if (ts.isPrefixUnaryExpression(parent) || ts.isTypeOfExpression(parent)) return true;
+  if (ts.isBinaryExpression(parent)) return /^(?:\?\?|\|\||&&|[!=]==?)$/.test(parent.operatorToken.getText());
+  return (ts.isIfStatement(parent) && parent.expression === node) || (ts.isConditionalExpression(parent) && parent.condition === node);
+}
+
+/** A missing variable or binding is an error, unless the call gives a default. `this.env` is gone. */
+function changeSettings({ source, edits, note }) {
+  const local = new Set(), imported = importedNames(source, CONFIG);
+  walk(source, node => {
+    if (ts.isImportSpecifier(node) && !imported.has(node.name.text)) local.add(node.name.text);
+    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)) local.add(node.name.text);
+    if ((ts.isParameter(node) || ts.isBindingElement(node)) && node.name.getText(source) === 'binding') local.add('binding');
+  });
+  const clauses = [];
+  walk(source, node => {
+    if (ts.isImportDeclaration(node) && node.moduleSpecifier.text === CONFIG && node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) clauses.push(node.importClause.namedBindings);
+    if (ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword && node.name.text === 'env' && !local.has('binding')) {
+      const { parent } = node;
+      if (!ts.isPropertyAccessExpression(parent) || parent.expression !== node || parent.questionDotToken) {
+        edits.replace(node.getStart(source), node.end, 'this.c.env');
+        return;
+      }
+      const name = parent.name.text, optional = acceptsMissing(parent);
+      edits.replace(parent.getStart(source), parent.end, `binding('${name}'${optional ? ', null' : ''})`);
+      if (!optional) note(parent, `this.env.${name} is now binding('${name}'), which fails when ${name} is missing. If it is optional, write binding('${name}', null).`);
+      return;
+    }
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return;
+    const { text } = node.expression, name = imported.get(text) ?? text;
+    if (local.has(text)) return;
+    const end = node.arguments.at(-1)?.end;
+    if (RENAMED_SETTINGS.has(name) && text === name) edits.replace(node.expression.getStart(source), node.expression.end, RENAMED_SETTINGS.get(name));
+    else if (name === 'env' && node.arguments.length === 1) edits.replace(end, end, `, ''`);
+    else if (name === 'binding' && node.arguments.length === 1) edits.replace(end, end, ', null');
+    else if (name === 'configVariable' || name === 'requireConfigVariable') note(node, `${name}() is gone. In a config file, read the variable with env(), or convert it with defineConfig() and a schema.`);
+  });
+  for (const clause of clauses) {
+    const names = clause.elements.map(item => item.propertyName ? item.getText(source) : item.getText(source).replace(item.name.text, RENAMED_SETTINGS.get(item.name.text) ?? item.name.text));
+    if (clause.elements.some(item => RENAMED_SETTINGS.has(item.name.text))) edits.replace(clause.getStart(source), clause.end, `{ ${[...new Set(names)].join(', ')} }`);
+  }
+}
+
 /** An event handler without a decorator was a server method. */
 async function decorateHandlers(root, file, text) {
   if (!text.includes('html')) return { text, handlers: [] };
@@ -319,7 +371,7 @@ export async function sourceFiles(root, folder = 'src') {
 }
 
 /** Plans the changes of `src` for this release. It writes nothing. */
-export async function planSourceMigration(root, planned = new Map()) {
+export async function planSourceMigration(root, planned = new Map(), { settingsOnly = false } = {}) {
   const writes = new Map();
   const notes = [];
   const environments = new Set();
@@ -328,13 +380,20 @@ export async function planSourceMigration(root, planned = new Map()) {
   const read = async relative => planned.get(relative) ?? await fs.readFile(path.join(root, relative), 'utf8');
   for (const file of await sourceFiles(root)) {
     const text = await read(file);
-    if (!text.includes(CORE) && !text.includes(DATABASE) && !/\b(?:with|relations)\s*:\s*\[/.test(text)) continue;
-    const template = await newTemplatePage(text);
+    const settings = SETTINGS.test(text);
+    if (settingsOnly ? !settings : !settings && !text.includes(CORE) && !text.includes(DATABASE) && !/\b(?:with|relations)\s*:\s*\[/.test(text)) continue;
+    const template = !settingsOnly && await newTemplatePage(text);
     if (template) { writes.set(file, template); continue; }
     const source = parse(file, text);
     if (source.parseDiagnostics?.length) { notes.push(`${file} has a syntax error, so the upgrade did not change it.`); continue; }
     const edits = new Edits();
     const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
+    if (settings) changeSettings({ source, edits, note });
+    if (settingsOnly) {
+      const next = edits.apply(text);
+      if (next !== text) writes.set(file, next);
+      continue;
+    }
     const imports = [];
     const removed = [];
     const forms = removedFormNames(source);
@@ -360,6 +419,7 @@ export async function planSourceMigration(root, planned = new Map()) {
   for (const { type, node, note } of injected) {
     if (!declared.has(type)) note(node, `No layout declares ${type}. Add it to @Page({ services: [${type}] }) of a layout, such as src/pages/layout.ts, or export functions from a module instead.`);
   }
+  if (settingsOnly) return { writes, notes };
   const config = await read('tsconfig.json').catch(() => null);
   const without = config?.replace(/,(\s*"emitDecoratorMetadata"\s*:\s*(?:true|false))(?=\s*\})|\s*"emitDecoratorMetadata"\s*:\s*(?:true|false)\s*,?/, '');
   if (config && without !== config) writes.set('tsconfig.json', without);

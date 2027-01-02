@@ -262,6 +262,10 @@ export default class Tasks extends Cossack {
 }
 ```
 
+A child component uses the connection of its page. While the page renders for the first time, no browser is connected yet, so nothing is sent.
+
+`broadcastEvent()` throws `COSSACK_BROADCAST_UNAVAILABLE` if the page has no `websocket` or `sse` transport.
+
 ## Channels
 
 `@State` and `@Server` accept a `channel` name to group fields and methods. Each name must be listed in `@Page({ channels: [...] })`, or the component fails to start. The default is `global`. Channels do not change what is sent: an update always contains only the fields that changed, on one connection.

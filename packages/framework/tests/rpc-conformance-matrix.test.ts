@@ -178,7 +178,7 @@ function actions<T extends abstract new (...args: any[]) => object>(Base: T) {
 }
 @Page({ transport: 'http', scope:()=> 'user:anonymous' })
 class HttpPage extends actions(Cossack) {
-    setFixtureEnv(env: Record<string, any>) { this.env = env; }
+    setFixtureEnv(env: Record<string, any>) { (this as unknown as { _env: unknown })._env = env; }
     render() { return null as any; }
     onCleanup() { this.effectOwner.disposed++; }
 }

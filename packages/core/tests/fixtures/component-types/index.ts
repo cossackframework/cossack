@@ -1,4 +1,4 @@
-import { Cossack, CossackService } from '@cossackframework/core';
+import { Cossack } from '@cossackframework/core';
 import { component, html } from '@cossackframework/renderer';
 
 interface CardProps { heading: string; onSaved?: (id: number) => void }
@@ -44,7 +44,5 @@ class Untyped extends Cossack {
 }
 component(Untyped, { anything: 1 });
 
-class AnyEnv extends Cossack { check() { const database: number = this.env.DB; return database; } }
-class AnyEnvService extends CossackService { check() { const database: number = this.env.DB; return database; } }
-const components: Cossack[] = [new Card(), new Wide(), new AnyEnv()];
-void components; void AnyEnvService;
+const components: Cossack[] = [new Card(), new Wide()];
+void components;

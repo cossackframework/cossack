@@ -61,7 +61,8 @@ import { StateContainer } from './state-container';
 import { refuseRemovedMethods } from './removed-methods';
 import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
-import { isPlainObjectOrArray } from './plain-object';
+import { assertDeclaredNames } from './declared-names';
+import { rawStateValue, watchStateValue } from './state-mutation';
 import { snapshotNavigationDraft } from './navigation-draft';
 import { flashed, old } from './flash';
 import { LifecyclePhase, BOUNDARY_CONTEXT_KEY, readBoundaryInfo } from './component-types';
@@ -423,7 +424,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _c!: Context;
     private _user?: User;
     private _actionIdentity?: { user: User | undefined; context?: Context };
-    private _env!: RegisteredEnv;
+    private _env?: Record<string, unknown>;
     private _runtimeInfo?: CossackRuntimeInfo;
 
     protected get c(): Context & CossackContext {
@@ -451,6 +452,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return identity ? identity.user : this._user || this.consume(UserContext);
     }
 
+    private _ambientEnv(): Record<string, unknown> | undefined { return this._env || this.consume(EnvContext); }
+
     private _detachedStreams = 0;
     private _identityWindow = 0;
 
@@ -469,9 +472,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         finally { this._identityWindow--; }
     }
     protected set user(val: User | undefined) { this._user = val; }
-
-    protected get env(): RegisteredEnv { return this._env || this.consume(EnvContext) as RegisteredEnv; }
-    protected set env(val: RegisteredEnv) { this._env = val; }
 
     protected get runtime(): CossackRuntimeInfo {
         return this._runtimeInfo || this.consume(RuntimeContext) || { platform: 'web' };
@@ -507,6 +507,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     /** `null` means that the server gave no connection. */
     public __cossack_realtime?: RealtimeDescriptor | null;
     public __cossack_rpcOwner?: string;
+    public __cossack_httpCall?: boolean;
 
     public __cossackAssertNotRendering(methodName?: string): void {
         if (!isRenderingFn()) return;
@@ -570,6 +571,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     constructor() {
         super();
         if (import.meta.env?.DEV) refuseRemovedMethods(this.constructor, Cossack.prototype);
+        assertDeclaredNames(this.constructor);
         this._id = 'root';
         this.autoBindMethods();
         if (hotUpdates) trackHotInstance(this);
@@ -895,7 +897,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 throw new Error('[Cossack] Context must be provided during bootstrap on the server.');
             }
             this.c = createCossackContext(context, true);
-            this.env = env;
+            this._env = env;
             this.runtime = runtime ?? { platform: 'web' };
         } else {
             const clientInitialState = initialState || this.getInitialStateFromWindow();
@@ -932,12 +934,12 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         }
 
         this.provide(RootContext, this);
-        this.provide(EnvContext, this.env);
+        this.provide(EnvContext, this._ambientEnv());
         this.provide(UserContext, this._ambientUser());
         this.provide(RequestContext, this._ambientContext());
         this.provide(RuntimeContext, this.runtime);
 
-        if (!stageNavigation) this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        if (!stageNavigation) this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
 
         this.initializeState(initialState);
         this._navigationClientDraft = undefined;
@@ -1022,7 +1024,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
     public _frameworkActivateNavigation(): void {
         if (this.isServer || this.isMounted || this.isInPhase(LifecyclePhase.Destroyed)) return;
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         this.isMounted = true;
         this._frameworkMount();
     }
@@ -1032,7 +1034,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     public async _frameworkPublishNavigation(): Promise<void> {
         if (this.isServer || this.isMounted || this._navigationPublished || this.isInPhase(LifecyclePhase.Destroyed)) return;
         this._navigationPublished = true;
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         await this.runTasks();
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this._frameworkConnectClientTransport();
@@ -1214,7 +1216,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this._cossack_boundary = readBoundaryInfo(state.metadata?.boundary);
         this.user = user;
         this.provide(UserContext, user);
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         this._childrenStateRegistry = state.children ?? {};
     }
     private _urlStateCache?: WeakMap<object, { url: string; values: unknown }>;
@@ -1351,7 +1353,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 const rateContext = new Proxy(context ?? {} as Context, {
                     get: (target, property) => {
                         if (property === 'get') return (key: string) => key === 'user' ? user : target.get?.(key);
-                        if (property === 'env') return context?.env ?? this.env;
+                        if (property === 'env') return context?.env ?? this._ambientEnv();
                         if (property === 'req' && !target.req) return { header: () => undefined };
                         const value = Reflect.get(target, property, target);
                         return typeof value === 'function' ? value.bind(target) : value;
@@ -1832,14 +1834,11 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                     const raw = isPublic
                         ? this._stateContainer.getPublic(key)
                         : this._stateContainer.getInternal(key);
-                    if (import.meta.env?.DEV === true && raw !== null && typeof raw === 'object' && isPlainObjectOrArray(raw)) {
-                        return this._diagnoseShallowMutation(key, raw as Record<PropertyKey, unknown>, String(key), isClientOnly);
-                    }
-                    return raw;
+                    return import.meta.env?.DEV === true ? watchStateValue(this, key, raw, isClientOnly ? 'ClientState' : 'State') : raw;
                 },
                 set: (newValue: any) => {
                     noteStateWrite(this, key);
-                    newValue = this._shallowMutationRaw?.get(newValue) ?? newValue;
+                    if (import.meta.env?.DEV === true) newValue = rawStateValue(newValue);
                     const oldValue = isPublic
                         ? this._stateContainer.getPublic(key)
                         : this._stateContainer.getInternal(key);
@@ -1861,58 +1860,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         if (!this.isServer) {
             this._setupServerMethodProxies();
         }
-    }
-
-    private _shallowMutationWarned?: Set<string>;
-    private _shallowMutationProxies?: Map<string, WeakMap<object, object>>;
-    private _shallowMutationRaw?: WeakMap<object, object>;
-    private _diagnoseShallowMutation<T extends Record<PropertyKey, unknown>>(key: string, raw: T, path = String(key), clientOnly = false): T {
-        const byKey = this._shallowMutationProxies ??= new Map();
-        let proxies = byKey.get(key);
-        if (!proxies) byKey.set(key, proxies = new WeakMap());
-        const cache = proxies;
-        const cached = cache.get(raw);
-        if (cached) return cached as T;
-        const component = this;
-        const warn = (operation: string, property: PropertyKey) => {
-            if (component._shallowMutationWarned?.has(key)) return;
-            (component._shallowMutationWarned ??= new Set()).add(key);
-            const decorator = clientOnly ? 'ClientState' : 'State';
-            console.warn(`[Cossack] Nested ${operation} on plain @${decorator} '${String(key)}' of ` +
-                `${component.constructor.name} at ${path}.${String(property)} does not re-render. ` +
-                `Assign a new value to this.${String(key)}.`);
-        };
-        const proxy = new Proxy(raw, {
-            get(target, property, receiver) {
-                const value = Reflect.get(target, property, receiver);
-                if (value === null || typeof value !== 'object') return value;
-                const descriptor = Reflect.getOwnPropertyDescriptor(target, property);
-                // A Proxy must return the exact value of a frozen property.
-                if (descriptor && !descriptor.configurable && 'value' in descriptor && !descriptor.writable) return value;
-                const known = cache.get(value);
-                if (known) return known;
-                if (component._shallowMutationRaw?.has(value)) return value;
-                return isPlainObjectOrArray(value)
-                    ? component._diagnoseShallowMutation(key, value as Record<PropertyKey, unknown>, `${path}.${String(property)}`, clientOnly) : value;
-            },
-            set(target, property, value) {
-                value = component._shallowMutationRaw?.get(value) ?? value;
-                const descriptor = Object.getOwnPropertyDescriptor(target, property);
-                const changed = !descriptor || !('value' in descriptor) || !Object.is(descriptor.value, value);
-                const result = Reflect.set(target, property, value);
-                if (result && changed) warn('mutation', property);
-                return result;
-            },
-            deleteProperty(target, property) {
-                const existed = Object.hasOwn(target, property);
-                const result = Reflect.deleteProperty(target, property);
-                if (result && existed) warn('delete', property);
-                return result;
-            },
-        });
-        cache.set(raw, proxy);
-        (this._shallowMutationRaw ??= new WeakMap()).set(proxy, raw);
-        return proxy;
     }
 
     private _applyStateChange(
@@ -2031,6 +1978,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     }
 
     public render(): TemplateResult | null { return null; }
+    /** Runs on the server when the page renders, and not for a server method call. */
     public init(): any {}
 
     public head(context: HeadContext): HeadValue {
@@ -2442,12 +2390,24 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return result;
     }
 
+    /** Runs the `@OnEvent(eventName)` methods of the page in every connected browser. */
     public broadcastEvent(eventName: string, ...payload: any[]) {
         if (!this.isServer) {
             console.warn('[Cossack] broadcastEvent() can only be called on the server.');
             return;
         }
-        this._runtime?.broadcastEvent(eventName, payload);
+        const owner = this._runtime ? this : (this.consume(RealtimeHostContext) ?? this.consume(RootContext) ?? this) as Cossack;
+        if (owner._runtime) {
+            owner._runtime.broadcastEvent(eventName, payload);
+            return;
+        }
+        const transport = (Reflect.getMetadata('page:options', owner.constructor) as PageOptions | undefined)?.transport ?? 'http';
+        // A realtime page also renders once over HTTP, before any browser is connected.
+        if (transport !== 'http' && !owner.__cossack_httpCall) return;
+        throw Object.assign(new Error(`[Cossack] broadcastEvent('${eventName}') in ${this.constructor.name} reaches no browser, because ${transport === 'http'
+            ? `${owner.constructor.name} has no realtime transport. Write @Page({ transport: 'websocket' }) or @Page({ transport: 'sse' }) on ${owner.constructor.name}, or return the data from the method.`
+            : `the method runs over HTTP. Remove the transport of ${this.constructor.name}, so that it uses the connection of ${owner.constructor.name}.`}`),
+        { code: 'COSSACK_BROADCAST_UNAVAILABLE' });
     }
 
     public getInitialState(): SerializedComponentState {

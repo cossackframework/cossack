@@ -57,18 +57,16 @@ pnpm exec cossack check
 ```
 
 ```text
-src/pages/notes/index.ts:14 - warning COSSACK_SERVER_INPUT_MISSING: NotesPage.rename takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input }).
+src/pages/notes/index.ts:14 - error COSSACK_SERVER_INPUT_MISSING: NotesPage.rename takes arguments without a schema, so it receives whatever a visitor sends. Write @Server({ input: input.object({ ... }) }), or type each argument as unknown and check it in the method.
 ```
 
-The check reads your pages, and the components and services that they import. It is a warning, so the build and the exit code do not change. To make CI stop at it, look for the code in `cossack check --json`:
-
-```sh
-pnpm exec cossack check --json | grep -q COSSACK_SERVER_INPUT_MISSING && exit 1
-```
+The check reads your pages, and the components and services that they import. It is an error, so the command fails. The build does not stop.
 
 It does not report:
 
 - A method without arguments.
+- A method whose arguments all have the type `unknown`. TypeScript then makes you check each value before you use it.
+- A method with `@Server({ rpc: false })`, which the browser cannot call.
 - A wrapped function field, such as `@Server() save = withLog(async (id) => {})`, because its arguments are not known.
 - The loader of [`server$`](./server-functions.md#reactive-dependencies). Its `deps` come from the browser too, so check them in the loader.
 - A method without `authorize`. A public page can have one on purpose.
