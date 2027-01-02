@@ -27,16 +27,12 @@ env('SEARCH_REGION', 'us-east-1'); // a variable, without a config file
 
 The file must export a function, because Cloudflare variables exist only during a request. The function runs for every request and cannot be async.
 
-`config`, `env` and `binding` are also globals in server code, such as `@Server` methods, `init()` and middleware. In the browser they return the default value, and config files are never sent there. To show a value on a page, copy it to `@State` in `init()`:
+`config`, `env` and `binding` are also globals in server code, such as `@Server` methods, `init()` and middleware. In the browser they return the default value, and config files are never sent there. To show a value on a page, read it with `server$`:
 
 ```ts
 @Page()
 export default class About extends Cossack {
-    @State() appName = '';
-
-    async init() {
-        this.appName = config('app.name');
-    }
+    appName = server$(() => config('app.name'), { initial: '' });
 
     render() {
         return html`<h1>${this.appName}</h1>`;
@@ -44,7 +40,7 @@ export default class About extends Cossack {
 }
 ```
 
-Never copy a secret to `@State`.
+Never return a secret from a loader.
 
 ## Environment variables
 

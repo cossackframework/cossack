@@ -27,6 +27,29 @@ export default class UsersPage extends Cossack {
 
 The build moves the loader to the server and removes its body and imports from the client bundle. SSR waits for the data, also in child components, and the browser reuses it without a second request.
 
+Read all data that a page shows with `server$`. Use `init()` only for guards, redirects, and state that the user then edits, such as the values of a form.
+
+```typescript
+async init() {
+    const post = await findPost(this.c.req.param('id'), this.user);
+    if (!post) return this.redirect('/posts');
+    this.form.reset(post);
+}
+```
+
+`cossack check` warns with `COSSACK_INIT_LOADS_DATA` if `init()` only fills state that nothing else changes.
+
+## Access
+
+A visitor can call a loader without opening the page. `init()` does not run then, so a guard in `init()` does not protect a loader. The [middlewares](./middlewares.md) of the page and its layouts do run. Check access in a middleware, or in the loader:
+
+```typescript
+invoices = server$(async () => {
+    if (!this.user) return [];
+    return (await Invoice.find({ where: { userId: this.user.id } })).map(({ id, total }) => ({ id, total }));
+}, { initial: [] });
+```
+
 ## Where to use it
 
 The build accepts `server$` in two places on a component class and fails anywhere else:
@@ -81,7 +104,7 @@ render() {
 }
 ```
 
-This also works on [static pages](./static-site-generation.md), for data that differs per visitor. Search engines and visitors without JavaScript see the `initial` value.
+`defer: true` also works on [static pages](./static-site-generation.md), for data that differs per visitor. Search engines and visitors without JavaScript see the `initial` value.
 
 ## Refresh and invalidation
 

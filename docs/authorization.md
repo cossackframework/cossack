@@ -94,32 +94,27 @@ The framework parses the input, loads the record, runs the rule, and then calls 
 | `posts.middleware('edit', lookup)` | Hono middleware for a page or API route. |
 | `posts.authorize(c, 'edit', post, { signal })` | Returns the record, or throws a 401 or 403 error. |
 | `posts.can(c, 'edit', post, { signal })` | `Promise<boolean>`. |
-| `posts.permissions(c, post, { signal })` | All decisions, such as `{ read: true, edit: false }`. You can store them in `@State`. |
+| `posts.permissions(c, post, { signal })` | All decisions, such as `{ read: true, edit: false }`. A `server$` loader can return them. |
 
 `@Server({ authorize })` protects only calls from outside. If server code calls `this.edit(...)` directly, or loads a record to show it, authorize first:
 
 ```ts
-async init() {
-    const post = await posts.authorize(this.c, 'read', await loadPost(this.c, this.postId));
-    this.title = post.title;
-    this.permissions = await posts.permissions(this.c, post);
-}
+post = server$(async () => {
+    const post = await posts.authorize(this.c, 'read', await loadPost(this.c, this.c.req.param('id')));
+    return { title: post.title, permissions: await posts.permissions(this.c, post) };
+}, { initial: null });
 ```
 
 A refused call returns `COSSACK_AUTH_UNAUTHENTICATED` (401) or `COSSACK_AUTH_FORBIDDEN` (403).
 
 ## Conditional UI in `render()`
 
-To show or hide an element, check the permission in `init()` and keep the result in `@State`:
+To show or hide an element, check the permission with `server$`:
 
 ```ts
 @Page()
 export default class PostList extends Cossack {
-    @State() canCreatePosts = false;
-
-    async init() {
-        this.canCreatePosts = await guard.canAsync(this.c, 'posts.create');
-    }
+    canCreatePosts = server$(() => guard.canAsync(this.c, 'posts.create'), { initial: false });
 
     render() {
         return html`

@@ -67,16 +67,18 @@ The application deletes expired sessions and links at most once an hour, after a
 `this.user` holds the signed-in user in every page, layout and component:
 
 ```typescript
-import { Cossack, Page } from '@cossackframework/core';
+import { Cossack, Page, server$, html } from '@cossackframework/core';
 
 @Page()
 export default class Dashboard extends Cossack {
-    async init() {
-        if (!this.user) {
-            this.redirect('/login');
-            return;
-        }
-        console.log(`Welcome back, ${this.user.name}`);
+    name = server$(() => this.user?.name ?? '', { initial: '' });
+
+    init() {
+        if (!this.user) this.redirect('/login');
+    }
+
+    render() {
+        return html`<p>Welcome back, ${this.name}</p>`;
     }
 }
 ```
@@ -85,7 +87,7 @@ To protect pages and actions, see [Authorization](./authorization.md).
 
 ### The user in the browser
 
-On the server, `this.user` is the full user. The browser receives only `id`, so private fields do not leak. Copy the values that a page shows into `@State` fields, or send more fields with `publicUser`:
+On the server, `this.user` is the full user. The browser receives only `id`, so private fields do not leak. Read the values that a page shows with `server$`, or send more fields with `publicUser`:
 
 ```typescript
 const app = createApp({

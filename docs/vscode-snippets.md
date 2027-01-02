@@ -13,7 +13,7 @@ Type a prefix in a `.ts` file and press `Tab`.
 |--------|-------------|
 | `cpage` | Page |
 | `cpagelayout` | Page inside a `Layout` component from `@/components/Layout`, which you create first |
-| `cpagedynamic` | Page with route params, `init()`, and `head()` |
+| `cpagedynamic` | Page with route params, `server$` data, and `head()` |
 | `clayout` | Layout file |
 | `ccomponent` | Component with props and children |
 | `capi` | API route with `defineApi` |
@@ -30,6 +30,7 @@ Type a prefix in a `.ts` file and press `Tab`.
 | `cshared` | `@Shared()` method |
 | `coptimistic` | `@Optimistic()` handler |
 | `chead` | `head()` method |
+| `cdata` | `server$` field |
 | `cinit` | `init()` method |
 | `conmount` | `onMount()` hook |
 | `concleanup` | `onCleanup()` hook |

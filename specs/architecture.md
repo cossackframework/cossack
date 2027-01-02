@@ -45,7 +45,7 @@ Structure that crosses packages:
 ### SSR of a page
 
 1. Layout middleware runs from root to leaf, then the page's middleware.
-2. The App, the layouts and the page are created and bootstrapped. `init()` loads data on the server.
+2. The App, the layouts and the page are created and bootstrapped. `init()` runs on the server.
 3. The templates render inside-out: `App(RootLayout(...(Page)))`. Rendering repeats until `server$` resources settle, at most 10 passes.
 4. `head()` merges from the page through the layouts to the App.
 5. The response holds the HTML and the initial state: public state, layout stack, route IDs, locale catalog, and one public user at the root. Client-only state is never in it.

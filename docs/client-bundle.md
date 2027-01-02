@@ -10,8 +10,8 @@ The client build removes the body of every component method that the browser doe
 ```typescript
 @Page()
 export default class Todos extends Cossack {
-    // Removed: init() runs only on the server.
-    async init() { this.todos = await db.todos.findMany(); }
+    // Removed: the loader runs only on the server.
+    todos = server$(() => db.todos.findMany(), { initial: [] });
 
     // Removed: a click calls it on the server.
     @Server()
@@ -31,7 +31,7 @@ Statements at the top level of a page file reach the browser too, and so does ev
 
 A method is kept in the browser if one of these is true:
 
-- It is a built-in method: `render`, `head`, `onMount`, `onCleanup`, `onNavigateComplete`, `clientInit`, `loadingTemplate`, `startViewTransition` or `escapeHtml`.
+- It is a built-in method: `render`, `head`, `onMount`, `onCleanup`, `onNavigateComplete`, `startViewTransition` or `escapeHtml`.
 - It has a client decorator: `@Client()`, `@Optimistic()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()` or `@PreventNavigation()`.
 - A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Shared()` or a kept method reads it.
 

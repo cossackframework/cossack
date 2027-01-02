@@ -231,7 +231,7 @@ describe('client-only modules', () => {
     const stub = generateClientOnlyServerStub(path, 'browser.client');
     const module = await import(`data:text/javascript,${encodeURIComponent(stub)}`);
     expect(module.browserApi).toBeTruthy();
-    const message = /Client-only export "browserApi".*onMount\(\).*clientInit\(\).*@Client/;
+    const message = /Client-only export "browserApi".*onMount\(\).*@Client/;
     expect(() => module.browserApi.value).toThrow(message);
     expect(() => module.browserApi()).toThrow(message);
     expect(() => new module.browserApi()).toThrow(message);
@@ -388,10 +388,7 @@ describe('vite-security-plugin', () => {
       expect(isClientSafeMethod([], 'onCleanup', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'onNavigateComplete', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'escapeHtml', BUILTIN_METHODS)).toBe(true);
-      expect(isClientSafeMethod([], 'loadingTemplate', BUILTIN_METHODS)).toBe(true);
-      for (const name of ['clientInit', 'startViewTransition']) {
-        expect(isClientSafeMethod([], name, BUILTIN_METHODS)).toBe(true);
-      }
+      expect(isClientSafeMethod([], 'startViewTransition', BUILTIN_METHODS)).toBe(true);
     });
 
     it('should mark @Server decorated methods as server-only', () => {

@@ -1,4 +1,4 @@
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, server$ } from '@cossackframework/core';
 import { html, component } from '@cossackframework/renderer';
 
 const items = [
@@ -10,26 +10,13 @@ const items = [
 
 @Page()
 export default class ViewTransitionsDetail extends Cossack {
-    @State()
-    itemId: number = 0;
-
-    @State()
-    title: string = '';
-
-    @State()
-    color: string = '#ccc';
-
-    async init() {
-        const id = Number(this.c.req.param('id'));
-        const item = items.find(i => i.id === id);
-        if (item) {
-            this.itemId = item.id;
-            this.title = item.title;
-            this.color = item.color;
-        }
-    }
+    item = server$(
+        () => items.find(item => item.id === Number(this.c.req.param('id'))) ?? null,
+        { initial: null },
+    );
 
     render() {
+        const { id, title, color } = this.item ?? { id: 0, title: '', color: '#ccc' };
         return html`
             <style>
                 .vt-detail-header {
@@ -43,11 +30,11 @@ export default class ViewTransitionsDetail extends Cossack {
                    class="inline-block mb-4 text-blue-600 hover:underline">
                     &larr; Back to list
                 </a>
-                <h1>${this.title}</h1>
+                <h1>${title}</h1>
                 <div id="item-preview" class="vt-detail-header mt-4"
-                     style="background:${this.color}; view-transition-name: item-${this.itemId};">
+                     style="background:${color}; view-transition-name: item-${id};">
                 </div>
-                <p class="mt-4 text-gray-700">This is the detail page for item #${this.itemId}. The colored header morphed from the card you clicked, thanks to <code>view-transition-name</code> matching between the list and detail pages.</p>
+                <p class="mt-4 text-gray-700">This is the detail page for item #${id}. The colored header morphed from the card you clicked, thanks to <code>view-transition-name</code> matching between the list and detail pages.</p>
             </div>
         `;
     }

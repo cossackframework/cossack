@@ -472,6 +472,7 @@ It also warns about code that compiles and then fails or does nothing:
 | `COSSACK_ENV_IN_BROWSER_CODE` | `render()` or a browser method reads `process.env`. |
 | `COSSACK_BROWSER_GLOBAL_ON_SERVER` | A field or `render()` uses `window`, `document` or browser storage, which the server does not have. |
 | `COSSACK_FIELD_NOT_STATE` | A method changes a field that `render()` shows, and the field has no `@State()`. |
+| `COSSACK_INIT_LOADS_DATA` | `init()` only fills state that nothing else changes. Use [`server$`](./server-functions.md). |
 
 It also reports code of an earlier version, which the build and the server refuse. These are errors:
 
@@ -479,7 +480,7 @@ It also reports code of an earlier version, which the build and the server refus
 | --- | --- |
 | `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. |
 | `COSSACK_ENDPOINT_FORM` | An [API route](./api-routes.md) is a plain function, a default export or a class, not a handler of `defineApi`. |
-| `COSSACK_METHOD_REMOVED` | A class has a lifecycle method that no longer exists, such as `get()`. |
+| `COSSACK_METHOD_REMOVED` | A class has a lifecycle method that no longer exists: `get()`, `clientInit()` or `loadingTemplate()`. |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 
