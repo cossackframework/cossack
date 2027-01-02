@@ -1,4 +1,4 @@
-import { html, classMap, repeat, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
+import { html, repeat, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
 import { Cossack, Component, ClientState, Client, createRef, type RefObject } from '@cossackframework/core';
 import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 import { ControlledValue } from '../native-attributes';
@@ -137,7 +137,7 @@ export class Tabs extends Cossack<TabsProps> {
             const panel = Array.from(this.root.children).find(child => child.getAttribute('role') === 'tabpanel' && child.contains(active));
             if (tab || panel) this.focusRepair = active;
         }
-        return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} class=${classMap({ 'cs-tabs': true, 'cs-tabs--vertical': orientation === 'vertical', 'cs-tabs--underline': variant === 'underline' })} ...=${rest}>
+        return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} class=${`cs-tabs${orientation === 'vertical' ? ' cs-tabs--vertical' : ''}${variant === 'underline' ? ' cs-tabs--underline' : ''}`} ...=${rest}>
             <div ref=${this.tablistRef} id=${`${id}-list`} role="tablist" aria-label=${label} aria-orientation=${orientation} tabindex="-1"
                 class="cs-tabs__list"
                 ...=${{ ...listProps, '@keydown': tabsKeydown(listProps['@keydown'], event => this.keydown(event)) }}>

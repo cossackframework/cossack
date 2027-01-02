@@ -5,6 +5,7 @@ import {
     setCookie,
     deleteCookie,
 } from 'hono/cookie';
+import { isServer } from './environment';
 import { assertResponseHeadersMutable, getRequestContext } from './request-context';
 
 export type CookieOptions = Parameters<typeof setCookie>[3];
@@ -22,6 +23,7 @@ function requireContext(): Context {
 
 /** Read and write cookies of the current request. Throws outside a request. */
 export function cookie() {
+    if (!isServer) throw new Error('[Cossack] `cookie()` works only on the server. Call it in a @Server method or a middleware.');
     const c = requireContext();
     return {
         get(name: string): string | undefined {

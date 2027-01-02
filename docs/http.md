@@ -148,6 +148,6 @@ async post() {
 | `cookie().get(name)` | Reads a cookie |
 | `await cookie().getSigned(secret, name)` | Reads a signed cookie. Returns `undefined` if the signature is wrong |
 | `cookie().set(name, value, options?)` | Sets a cookie |
-| `cookie().delete(name, options?)` | Removes a cookie |
+| `cookie().delete(name, options?)` | Removes a cookie. Pass the `path` and `domain` that it was set with |
 
 Set cookies and headers before you return a stream. Later writes fail with `COSSACK_RESPONSE_HEADERS_COMMITTED`. The body of a generator is also too late, even before its first `yield`. Set the cookie in an async server method that then returns the generator.

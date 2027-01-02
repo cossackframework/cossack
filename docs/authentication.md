@@ -104,13 +104,13 @@ Return only data that this user may see. Pages for a signed-in user get `Cache-C
 ```typescript
 // src/auth.ts
 import { createAuth } from '@cossackframework/auth';
-import { getCookie, setCookie } from 'hono/cookie';
+import { cookie } from '@cossackframework/core';
 import { db } from './db'; // Your database client
 
 export type User = { id: string; name: string; email: string }; // No password hash here
 
 export const auth = createAuth<User>({
-    extractSessionId: (c) => getCookie(c, 'session_token'),
+    extractSessionId: () => cookie().get('session_token'),
 
     // Return the user ID, or null if the session is not valid.
     validateSessionId: async (token) => {
@@ -120,11 +120,11 @@ export const auth = createAuth<User>({
 
     resolveUserById: async (userId) => (await db.users.find({ id: userId })) ?? null,
 
-    createSession: async (user, c) => {
+    createSession: async (user) => {
         const token = crypto.randomUUID();
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
         await db.sessions.create({ token, userId: user.id, expiresAt });
-        setCookie(c, 'session_token', token, {
+        cookie().set('session_token', token, {
             httpOnly: true, secure: true, sameSite: 'Lax', path: '/', expires: expiresAt,
         });
         return { headers: new Headers() };

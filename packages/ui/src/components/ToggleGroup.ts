@@ -1,4 +1,4 @@
-import { html, classMap, repeat, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
+import { html, repeat, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
 import { Cossack, Component, ClientState, Client, createRef, type RefObject } from '@cossackframework/core';
 import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 import { ControlledValue } from '../native-attributes';
@@ -124,7 +124,7 @@ export class ToggleGroup extends Cossack<ToggleGroupProps> {
             if (!event.defaultPrevented) this.keydown(event as KeyboardEvent);
         };
         return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} role="group" aria-label=${label} tabindex="-1"
-            class=${classMap({ 'cs-toggle-group': true, 'cs-toggle-group--vertical': orientation === 'vertical', 'cs-toggle-group--multiple': type === 'multiple' })}
+            class=${`cs-toggle-group${orientation === 'vertical' ? ' cs-toggle-group--vertical' : ''}${type === 'multiple' ? ' cs-toggle-group--multiple' : ''}`}
             ...=${{ ...rest, '@keydown': supplied instanceof PreventDefaultResult ? preventDefault(keydown, { novalidate: supplied.novalidate }) : keydown }}>
             ${repeat(items, item => item.value, item => html`<button type="button" data-value=${item.value} ?disabled=${!!disabled || !!item.disabled}
                 aria-pressed=${selected.includes(item.value)} aria-label=${item.ariaLabel} tabindex=${roving === item.value ? 0 : -1}

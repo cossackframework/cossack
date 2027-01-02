@@ -715,6 +715,14 @@ describe('development navigation diagnostics', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('leaves the address of another site to the browser', async () => {
+        const fetchMock = vi.fn(async () => documentResponse('fast'));
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await navigate('https://other.example/fast')).toMatchObject({ outcome: 'failed', error: { url: 'https://other.example/fast' } });
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(events.at(-1)).toMatchObject({ phase: 'finish', outcome: 'failed', committed: false });
+    });
+
     it('correlates a shared prefetch and superseded navigation independently', async () => {
         let release!: (response: Response) => void;
         const pending = new Promise<Response>(resolve=>{release=resolve;});

@@ -21,4 +21,17 @@ Two attributes change the navigation:
 - `data-scroll="auto|top|preserve"` sets the [scroll behavior](./view-transitions.md#navigation-scroll-behavior).
 - `data-transition-types="nav-forward"` sets the [View Transition types](./view-transitions.md#per-link-transition-types).
 
-To navigate from code, call `await this.navigate(url, options)` in a client method. See [its result](./prevent-navigation.md#navigation-completion-contract).
+## Navigate from code
+
+| Where | Call |
+| --- | --- |
+| A client method | `await this.navigate(url, options)`. See [its result](./prevent-navigation.md#navigation-completion-contract) |
+| A server method, `init()` or a guard in a page | `this.redirect(url)` |
+
+Both update the page without a reload. The address of another site, or of an API route such as a download, loads as a document.
+
+The App and the layouts that both pages have keep their state. If they must start again, such as after the user signs out or changes the language, load the whole page in a client method:
+
+```typescript
+window.location.assign('/');
+```

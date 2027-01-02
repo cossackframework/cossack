@@ -1,4 +1,4 @@
-import { html, classMap, live, repeat, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
+import { html, live, repeat, PreventDefaultResult, preventDefault, type nothing } from "@cossackframework/renderer";
 import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
@@ -113,7 +113,7 @@ export class Combobox extends Cossack<ComboboxProps> {
                 ${filtered.length ? repeat(filtered, option => option.value, option => html`<div
                     id=${optionId(option)} role="option" aria-selected=${String(active ? option.value === active.value : option.value === this.selected?.value)}
                     aria-disabled=${String(!!option.disabled)}
-                    class=${classMap({ 'cs-combobox__option': true, 'cs-combobox__option--active': option.value === active?.value })}
+                    class=${`cs-combobox__option${option.value === active?.value ? ' cs-combobox__option--active' : ''}`}
                     @mousedown=${(event: MouseEvent) => event.preventDefault()}
                     @click=${() => this.select(option.value)}
                     @mouseenter=${() => { if (!option.disabled) this.activeValue = option.value; }}

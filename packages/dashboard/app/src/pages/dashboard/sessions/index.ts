@@ -1,9 +1,8 @@
-import { Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import { Card, CardBody, CardHeader, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { getCookie } from 'hono/cookie';
 import {
     authSessions,
     listUserSessions,
@@ -50,7 +49,7 @@ export default class SessionsPage extends Cossack {
     async rotateCurrent() {
         this.error = '';
         try {
-            const result = await authSessions.rotate(getCookie(this.c, authSessions.cookieName) ?? '', this.c);
+            const result = await authSessions.rotate(cookie().get(authSessions.cookieName) ?? '', this.c);
             if (!result) { this.error = 'Could not rotate session. Try again.'; return; }
             result.headers.forEach((value, key) => this.c.header(key, value));
             // Reload, so the list uses the new cookie.

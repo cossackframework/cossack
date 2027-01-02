@@ -1,5 +1,5 @@
 import type { SelectAttributes } from "../native-attributes";
-import { html, classMap, component } from "@cossackframework/renderer";
+import { html, component } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 import { Icon } from "../icons/Icon";
 import { AltArrowDownIcon as altArrowDownIcon } from "@cossackframework/solar-icons/alt-arrow-down";
@@ -19,13 +19,9 @@ export class NativeSelect extends Cossack<NativeSelectProps> {
         const { size = "default", variant = "default", inline = false, ...rest } = this.props;
 
         return html`
-            <div class=${classMap({ "cs-native-select": true, "cs-native-select--inline": inline })}>
+            <div class=${`cs-native-select${inline ? " cs-native-select--inline" : ""}`}>
                 <select
-                    class=${classMap({
-                        "cs-native-select__input": true,
-                        [`cs-native-select--${variant}`]: true,
-                        [`cs-native-select--${size}`]: size !== "default",
-                    })}
+                    class=${`cs-native-select__input cs-native-select--${variant}${size === "default" ? "" : ` cs-native-select--${size}`}`}
                     ...=${rest}
                 >
                     ${this.children}

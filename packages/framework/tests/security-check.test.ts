@@ -182,6 +182,28 @@ it.each(['head', 'onMount'])('refuses @Server() on %s()', async name => {
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
 });
 
+it.each([
+  ['@cossackframework/renderer', 'when', 'ternary'],
+  ['@cossackframework/renderer', 'choose', 'ternary for each case'],
+  ['@cossackframework/renderer', 'map', 'rows.map('],
+  ['@cossackframework/renderer', 'range', 'Array.from('],
+  ['@cossackframework/renderer', 'classMap', 'class="tab ${'],
+  ['@cossackframework/renderer', 'styleMap', 'style="color: ${'],
+  ['@cossackframework/core', 'Ref', 'inputRef = createRef<HTMLInputElement>()'],
+  ['@cossackframework/core/input', 'parseInput', 'await validate(schema, value)'],
+])('refuses the import of %s %s and names the replacement', async (source, name, replacement) => {
+  file('src/pages/index.ts', page(''));
+  file('src/old.ts', `import { html } from '@cossackframework/renderer';\nimport {\n  ${name},\n} from '${source}';\nexport const old = [html, ${name}];`);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics).toEqual([{ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', file: 'src/old.ts', line: 3, message: expect.stringContaining(replacement) }]);
+});
+
+it('accepts functions of the application with the name of a removed helper', async () => {
+  file('src/pages/index.ts', page(''));
+  file('src/mine.ts', "import { html, repeat } from '@cossackframework/renderer';\nimport { when, map } from './lists';\nexport const range = [html, repeat, when, map];");
+  expect((await findBrowserCodeProblems(root)).diagnostics).toEqual([]);
+});
+
 const named = (members: string) => page(members).replace('Cossack, Page,', 'ClientState, ClientTask, Cossack, CossackService, OnEvent, Optimistic, Page, Shared, State, Task, Task as Watch,');
 const found = async () => (await findBrowserCodeProblems(root)).diagnostics.map(({ code, severity, line, message }) => ({ code, severity, line, message }));
 

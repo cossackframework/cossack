@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
 vi.stubGlobal('__', (text: string) => text);
 import { Hono } from 'hono';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { ANONYMOUS, contentModule, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 import { editorView, entryValues, saveEntry } from '../src/cms/content';
@@ -229,8 +230,9 @@ describe.skipIf(!live)('editorial access', () => {
         await cms.comments.create({ id: '0190f0e0-0000-7000-8000-000000000001', resource: 'cms/posts', recordId: 'talk', parentId: null, userId: null, content: 'MEMBERS ONLY WORDS', authorName: 'Ann', authorEmail: 'ann@example.com', authorUrl: '', status: 'approved', ipHash: null, userAgent: null });
         for (const [principal, status] of [[ANONYMOUS, 404], [userPrincipal('member', ['subscriber'], []), 200]] as const) {
             const app = as(principal);
+            app.use(async (c, next) => { setRequestContextGetter(() => c); await next(); });
             app.get('/comments', readComments as never);
-            const response = await app.request('/comments?collection=posts&entry=talk');
+            const response = await app.request('/comments?collection=posts&entry=talk').finally(() => setRequestContextGetter(null));
             expect(response.status).toBe(status);
             if (status === 200) expect(response.headers.get('cache-control')).toBe('private, no-store');
         }

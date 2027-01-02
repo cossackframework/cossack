@@ -164,18 +164,13 @@ types of attributes, events and properties. Errors fail the build.
 
 ## Directives
 
-Import directives from `@cossackframework/renderer`.
+Import directives from `@cossackframework/renderer`. For a list without keys, a
+condition, a class or a style, write `.map()` or a ternary.
 
 | Directive | Use |
 | --- | --- |
 | `repeat(items, keyFn, template)` | Keyed list |
-| `map(items, template)` | List without keys |
 | `join(items, template, separator)` | List with a separator: a value or a function |
-| `range(start, end, step?)` | Array of numbers. `range(0, 5)` gives 0 to 4 |
-| `when(condition, yes, no?)` | One of two templates |
-| `choose(value, cases, fallback?)` | The template of the matching case |
-| `classMap(object)`, `styleMap(object)` | Class and style values. `styleMap` accepts `fontSize`, `'font-size'` and `'--gap'` |
-| `ref(callback)` | The DOM element |
 | `live(value)` | Compares with the live DOM value. Use it for inputs |
 | `bind(this, path)` | Two-way binding of `.value` or `.checked` to a state field. Accepts paths such as `'address.street'` |
 | `key(value, template)` | Recreates the content when the value changes |
@@ -189,10 +184,7 @@ html`<ul>${repeat(items, (item) => item.id, (item) => html`<li>${item.text}</li>
 
 html`<input .value=${bind(this, 'email')} />`
 
-html`${choose(status, [
-  ['idle', () => html`<i>Idle</i>`],
-  ['loading', () => html`<b>Loading…</b>`],
-], () => html`<span>Unknown</span>`)}`
+html`<p class="status ${busy ? 'busy' : ''}">${busy ? html`<b>Loading…</b>` : 'Idle'}</p>`
 ```
 
 ## Context API

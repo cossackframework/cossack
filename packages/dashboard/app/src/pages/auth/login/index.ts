@@ -1,8 +1,7 @@
-import { Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError, type HeadValue } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
 import { html, component, unsafeHTML } from '@cossackframework/renderer';
-import { setCookie } from 'hono/cookie';
 import { authSessions, beginTwoFactor, completePasskeySignIn, createSession, loginUser, passkeySignIn, registrationOpen, requestMagicLink, twoFactorAvailable, TWO_FACTOR_COOKIE } from '#app/auth';
 import { loginInput, magicLinkInput, returnPath, type LoginInput, type MagicLinkInput } from '#app/auth-input';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';
@@ -71,7 +70,7 @@ export default class LoginPage extends Cossack {
             if (!user) throw new ClientVisibleError('Invalid credentials');
             const pending = await beginTwoFactor(user.id);
             if (pending) {
-                setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
+                cookie().set(TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
                 const back = this.target();
                 this.redirect(back ? `/auth/two-factor?redirect=${encodeURIComponent(back)}` : '/auth/two-factor');
                 return;

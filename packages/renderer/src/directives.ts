@@ -91,24 +91,6 @@ export function repeat<T>(
   return new RepeatResult(items, keyFnOrTemplate, template);
 }
 
-/** `{ active: true, hidden: false }` gives `active`. */
-export const classMap = (classInfo: Record<string, string | boolean | number>) => {
-  return Object.keys(classInfo)
-    .filter((key) => classInfo[key])
-    .join(' ');
-};
-
-const cssPropertyName = (key: string): string =>
-  key.includes('-') ? key : key.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, '-$&').toLowerCase();
-
-/** `{ fontSize: '1rem' }` gives `font-size:1rem`. Null values are left out. */
-export const styleMap = (styleInfo: Record<string, string | undefined | null>) => {
-  return Object.keys(styleInfo)
-    .filter((key) => styleInfo[key] != null)
-    .map((key) => `${cssPropertyName(key)}:${styleInfo[key]}`)
-    .join(';');
-};
-
 /** Builds the template again when `value` changes. */
 export const key = (value: unknown, template: unknown) => new KeyResult(value, template);
 
@@ -159,30 +141,6 @@ export const guard = (deps: unknown, factory: () => unknown) => new GuardResult(
 /** Keeps the DOM and state of a template while another template shows. */
 export const cache = (value: unknown) => new CacheResult(value);
 
-export const when = (
-  condition: unknown,
-  trueCase: (c: unknown) => unknown,
-  falseCase?: (c: unknown) => unknown,
-) => (condition ? trueCase(condition) : falseCase?.(condition));
-
-/** Uses the first case that equals the value (`===`). */
-export const choose = <T>(
-  value: T,
-  cases: Array<[T, (v: T, i: number) => unknown]>,
-  defaultCase?: () => unknown,
-): unknown => {
-  for (let i = 0; i < cases.length; i++) {
-    const [lookup, fn] = cases[i];
-    if (lookup === value) return fn(value, i);
-  }
-  return defaultCase?.();
-};
-
-export const map = <T>(
-  iterable: Iterable<T> | ArrayLike<T>,
-  identityFn: (item: T, index: number) => unknown,
-): unknown[] => Array.from(iterable, identityFn);
-
 /** Puts `joiner` between the items. */
 export const join = <T>(
   iterable: Iterable<T> | ArrayLike<T>,
@@ -195,20 +153,6 @@ export const join = <T>(
   for (let i = 0; i < arr.length; i++) {
     out.push(valueFn(arr[i], i));
     if (i < arr.length - 1) out.push(sepFn(i));
-  }
-  return out;
-};
-
-/** The numbers from start to end, without end. */
-export const range = (startOrEnd: number, end?: number, step = 1): number[] => {
-  const start = end === undefined ? 0 : startOrEnd;
-  const stop = end === undefined ? startOrEnd : end;
-  const out: number[] = [];
-  if (step === 0) return out;
-  if (step > 0) {
-    for (let n = start; n < stop; n += step) out.push(n);
-  } else {
-    for (let n = start; n > stop; n += step) out.push(n);
   }
   return out;
 };

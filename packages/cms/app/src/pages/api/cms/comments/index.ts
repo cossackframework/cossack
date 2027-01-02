@@ -3,8 +3,7 @@ import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 import { isCmsError, systemPrincipal } from '@cossackframework/cms';
 import { isSameOriginPost, type CommentShape } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
-import { getCookie } from 'hono/cookie';
-import { getClientIp } from '@cossackframework/core';
+import { cookie, getClientIp } from '@cossackframework/core';
 import { defineApi } from '@cossackframework/framework/api';
 import { apiError, cappedRequest } from '#app/cms/content-api';
 import { mailOrigin } from '#app/cms/seo';
@@ -69,7 +68,7 @@ async function lockedFor(c: Context, cms: CmsHost, collection: string, entry: { 
     const record = await cms.resource(`cms/${collection}`).get(entry.id, { principal: systemPrincipal('comments') });
     if (!record) return { locked: true, lockable: true };
     const lockable = isProtected(record) || isMembersOnly(record);
-    return { locked: lockable && await requestLock(cms, record, `cms/${collection}`, c.get('principal'), getCookie(c, unlockCookie(record))) !== null, lockable };
+    return { locked: lockable && await requestLock(cms, record, `cms/${collection}`, c.get('principal'), cookie().get(unlockCookie(record))) !== null, lockable };
 }
 
 async function commentTarget(cms: CmsHost, input: Record<string, string>): Promise<{ collection: string; entry: Record<string, unknown> & { id: string } } | null> {

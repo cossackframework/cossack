@@ -78,7 +78,7 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 | Forms | `createForm(this, schema, { values, action: this.save })` | `forms.md` |
 | Loading state | `this.loading.method`, `loading.ts`, `server$` with `defer: true` | `loading.md` |
 | Images | `Image({ src, width, height, alt })` from core | |
-| DOM element | `@Ref()`, not `querySelector` | `directives.md` |
+| DOM element | `createRef()`, not `querySelector` | `directives.md` |
 | Setup in the browser | `onMount()`, and `onCleanup()` to release | `tasks.md` |
 | Run on state changes | `@Task`, `@ClientTask`, `@ServerTask`, with `track` | `tasks.md` |
 | Run when visible | `@VisibleTask` | `tasks.md` |
@@ -89,9 +89,12 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 | Logic shared below a layout | `@Page({ services: [...] })`, `@Service()`, `@Inject()` | `services-storage-workflows.md` |
 | Buttons, inputs, dialogs | `@cossackframework/ui` | `ui.md` |
 | Focus in custom overlays | `focusTrap()`, `focusNext()` | `ui.md` |
-| Lists, conditions, classes, two-way binding | `repeat`, `when`, `choose`, `classMap`, `bind` | `directives.md` |
+| Lists | `.map()`, or `repeat` with a key when rows move | `directives.md` |
+| Conditions, classes, styles | A ternary in the template | `directives.md` |
+| Two-way binding | `bind` | `directives.md` |
+| Cookies | `cookie().get(name)`, `cookie().set(name, value, options)` from core | |
 | Animate navigation or a state change | `viewTransitions: true`, `this.startViewTransition()` | `view-transitions.md` |
-| Redirect | `this.redirect(url)`, not `location.href` | |
+| Change the page | `this.redirect(url)` on the server, `this.navigate(url)` in the browser. `window.location.assign(url)` only when the App and the layouts must start again | |
 | Title and social tags | `head(context)` that returns `HeadValue` | |
 | 404 and error pages | `404/index.ts`, `error/index.ts` | `errors.md` |
 | Sign-in | `cossack add auth` | `auth.md` |

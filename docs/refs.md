@@ -1,19 +1,18 @@
 ---
-title: "References (`@Ref`)"
+title: "References (`createRef`)"
 description: "Get a DOM element from the template to set focus or connect a library."
 ---
 
-# References (`@Ref`)
+# References (`createRef`)
 
-A ref gives a component direct access to a DOM element of its template. Declare the field with `@Ref()` and set the `ref` attribute on the element. Then read `.value`.
+A ref gives a component direct access to a DOM element of its template. Create the field with `createRef()` and set the `ref` attribute on the element. Then read `.value`.
 
 ```typescript
-import { Cossack, Page, Ref, html, type RefObject } from '@cossackframework/core';
+import { Cossack, Page, createRef, html } from '@cossackframework/core';
 
 @Page()
 export default class RefExample extends Cossack {
-    @Ref()
-    declare inputRef: RefObject<HTMLInputElement>;
+    inputRef = createRef<HTMLInputElement>();
 
     onMount() {
         this.inputRef.value?.focus();
@@ -27,14 +26,7 @@ export default class RefExample extends Cossack {
 
 `.value` is `undefined` on the server and before the first render in the browser. Read it in `onMount()` or later.
 
-Outside a class field, use `createRef<T>()` from `@cossackframework/core`:
-
-```typescript
-const dialogRef = createRef<HTMLDialogElement>();
-html`<dialog ref=${dialogRef}></dialog>`;
-```
-
-You can also pass a function, which receives the element:
+If the element changes, such as in a list, pass a function. It receives the element:
 
 ```typescript
 html`<div ref=${(el: HTMLElement) => console.log('Element mounted:', el)}>Hello</div>`

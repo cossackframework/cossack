@@ -307,28 +307,10 @@ class RenderTree {
       if ((name === 'map' || name === 'flatMap') && ts.isPropertyAccessExpression(callee) && args[0]) {
         return [this.control('map', callee.expression, node, [{ label: 'item', nodes: this.callback(args[0]) }], { parameters: parameters(args[0]) })];
       }
-      if (name === 'map' && ts.isIdentifier(callee) && args.length >= 2) {
-        return [this.control('map', args[0], node, [{ label: 'item', nodes: this.callback(args[1]) }], { parameters: parameters(args[1]) })];
-      }
       if (name === 'repeat' && args.length >= 2) {
         const template = args[args.length - 1];
         return [this.control('repeat', args[0], node, [{ label: 'item', nodes: this.callback(template) }],
           { parameters: parameters(template), ...(args.length >= 3 ? { key: args[1].getText(sourceFile) } : {}) })];
-      }
-      if (name === 'when' && args.length >= 2) {
-        return [this.control('when', args[0], node, [{ label: 'true', nodes: this.callback(args[1]) },
-          ...(args[2] ? [{ label: 'false', nodes: this.callback(args[2]) }] : [])])];
-      }
-      if (name === 'choose' && args.length >= 2) {
-        const cases = unwrap(args[1]);
-        const branches = ts.isArrayLiteralExpression(cases) ? cases.elements.map(entry => {
-          entry = unwrap(entry);
-          return ts.isArrayLiteralExpression(entry) && entry.elements.length >= 2
-            ? { label: entry.elements[0].getText(sourceFile), nodes: this.callback(entry.elements[1]) }
-            : { label: entry.getText(sourceFile), nodes: [] };
-        }) : [];
-        if (args[2]) branches.push({ label: 'default', nodes: this.callback(args[2]) });
-        return [this.control('choose', args[0], node, branches)];
       }
       if (name === 'guard' && args[1]) return this.callback(args[1]);
       if ((name === 'cache' || name === 'live') && args[0]) return this.expression(args[0]);

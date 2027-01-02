@@ -1,6 +1,5 @@
-import { Cossack, Page, State, Server, Client, Ref, type RefObject, type HeadValue } from '@cossackframework/core';
+import { cookie, Cossack, Page, State, Server, Client, createRef, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
-import { getCookie } from 'hono/cookie';
 import { bulkBar } from '#app/dashboard/bulk';
 import { listFilters, listFooter, listTable } from '#app/dashboard/list-table';
 import { Avatar, AvatarGroup, HoverCard, Icon, NativeSelect, AlertDialog, Tooltip, Button, Input } from '@cossackframework/ui';
@@ -51,7 +50,7 @@ type BulkKey = 'trash' | 'restore' | 'delete' | 'publish' | 'draft' | `plugin:${
 
 @Page({ transport: 'http' })
 export default class EntriesPage extends Cossack {
-    @Ref() declare importFile: RefObject<HTMLInputElement>;
+    importFile = createRef<HTMLInputElement>();
     @State() route = '';
     @State() label = '';
     @State() singular = '';
@@ -106,7 +105,7 @@ export default class EntriesPage extends Cossack {
         this.dir = this.c.req.query('dir') === 'asc' ? 'asc' : 'desc';
         const page = Number(this.c.req.query('page'));
         this.page = Number.isSafeInteger(page) && page > 0 ? page : 1;
-        const screen = screenPreferences(getCookie(this.c, screenCookie(`entries-${this.route}`)), { hidden: [], perPage: PAGE_SIZE });
+        const screen = screenPreferences(cookie().get(screenCookie(`entries-${this.route}`)), { hidden: [], perPage: PAGE_SIZE });
         this.perPage = screen.perPage;
         this.hidden = screen.hidden;
         await this.load();

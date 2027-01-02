@@ -106,7 +106,8 @@ export default class SetupPage extends Cossack {
         this.importing = true;
         this.importError = '';
         const result = await sendExport(form, { 'x-cms-setup-code': (form.elements.namedItem('code') as HTMLInputElement).value });
-        if (result.next) { location.assign(result.next); return; }
+        // The import can change the name, the language and the colours that the layout shows.
+        if (result.next) { window.location.assign(result.next); return; }
         this.importing = false;
         this.importError = result.error ?? '';
     }

@@ -1,6 +1,5 @@
-import { Cossack, Page, State } from '@cossackframework/core';
+import { cookie, Cossack, Page, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
-import { getCookie } from 'hono/cookie';
 import { studioTheme, type StudioTheme } from './theme.client';
 
 @Page({ transport: 'http' })
@@ -10,8 +9,8 @@ export class App extends Cossack {
   private disconnectTheme?: () => void;
 
   async init() {
-    const cookie = this.c ? getCookie(this.c, 'cossack-studio-theme') : undefined;
-    this.theme = cookie === 'light' ? 'light' : 'dark';
+    const saved = this.c ? cookie().get('cossack-studio-theme') : undefined;
+    this.theme = saved === 'light' ? 'light' : 'dark';
   }
 
   onMount() {

@@ -80,7 +80,7 @@ it('builds UI trees with elements, components, controls, text and typed expressi
 
   const all = model.classes.flatMap(item => [...nodes(item.render ?? [])]);
   const controls = new Set(all.filter(node => node.kind === 'control').map(node => node.control));
-  for (const control of ['conditional', 'or', 'map', 'when', 'choose', 'repeat']) expect(controls, control).toContain(control);
+  for (const control of ['conditional', 'or', 'map', 'repeat']) expect(controls, control).toContain(control);
   expect(all.find(node => node.kind === 'control' && node.control === 'repeat').key).toBeTypeOf('string');
 });
 

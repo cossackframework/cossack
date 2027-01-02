@@ -4,16 +4,10 @@ import {
     component,
     type TemplateResult,
     repeat,
-    classMap,
-    styleMap,
-    when,
-    choose,
     ifDefined,
     guard,
     cache,
-    map,
     join,
-    range,
     key,
 } from '@cossackframework/renderer';
 import { Button } from '@cossackframework/ui';
@@ -131,15 +125,13 @@ export default class DirectivesDemo extends Cossack {
                 <p><a href="/renderer/lit-compat">Open the SVG, nothing, and scoped styles demos →</a></p>
 
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5 mt-5">
-                    <!-- when -->
+                    <!-- condition -->
                     <section class="p-4 bg-blue-50 rounded-lg">
-                        <h3><code>when</code></h3>
+                        <h3>Condition</h3>
                         <p>Picks one of two templates based on a condition.</p>
-                        <div class="mt-2">${when(
-                            this.whenOn,
-                            () => html`<p class="text-blue-800">✅ The switch is ON.</p>`,
-                            () => html`<p class="text-gray-500">⭕ The switch is OFF.</p>`,
-                        )}</div>
+                        <div class="mt-2">${this.whenOn
+                            ? html`<p class="text-blue-800">✅ The switch is ON.</p>`
+                            : html`<p class="text-gray-500">⭕ The switch is OFF.</p>`}</div>
                         <div class="mt-2">
                             ${component(Button, {
                                 variant: 'outline',
@@ -149,15 +141,13 @@ export default class DirectivesDemo extends Cossack {
                         </div>
                     </section>
 
-                    <!-- choose -->
+                    <!-- several cases -->
                     <section class="p-4 bg-purple-50 rounded-lg">
-                        <h3><code>choose</code></h3>
-                        <p>A switch over a value (status = <code>${this.status}</code>).</p>
-                        <div class="mt-2">${choose(this.status, [
-                            ['idle', () => html`<p class="text-gray-600">Idle — nothing happening.</p>`],
-                            ['loading', () => html`<p class="text-purple-800">⏳ Loading…</p>`],
-                            ['error', () => html`<p class="text-red-700">⛔ Something went wrong.</p>`],
-                        ], () => html`<p>Unknown status</p>`)}</div>
+                        <h3>Several cases</h3>
+                        <p>One template for each a value (status = <code>${this.status}</code>).</p>
+                        <div class="mt-2">${this.status === 'idle' ? html`<p class="text-gray-600">Idle — nothing happening.</p>`
+                            : this.status === 'loading' ? html`<p class="text-purple-800">⏳ Loading…</p>`
+                            : html`<p class="text-red-700">⛔ Something went wrong.</p>`}</div>
                         <div class="mt-2">
                             ${component(Button, {
                                 variant: 'outline',
@@ -167,13 +157,13 @@ export default class DirectivesDemo extends Cossack {
                         </div>
                     </section>
 
-                    <!-- classMap & styleMap -->
+                    <!-- class and style -->
                     <section class="p-4 bg-emerald-50 rounded-lg">
-                        <h3><code>classMap</code> &amp; <code>styleMap</code></h3>
-                        <p>Dynamic classes and inline styles from objects.</p>
+                        <h3><code>class</code> &amp; <code>style</code></h3>
+                        <p>Dynamic classes and inline styles.</p>
                         <div
-                            class=${classMap({ 'p-2 mt-2 rounded': true, 'bg-emerald-200': this.active, 'bg-red-200': this.hasErrors })}
-                            style=${styleMap({ fontWeight: this.active ? 'bold' : 'normal', opacity: this.hasErrors ? '0.6' : '1' })}
+                            class="p-2 mt-2 rounded ${this.active ? 'bg-emerald-200' : ''} ${this.hasErrors ? 'bg-red-200' : ''}"
+                            style="font-weight: ${this.active ? 'bold' : 'normal'}; opacity: ${this.hasErrors ? '0.6' : '1'}"
                         >
                             Watch me change style.
                         </div>
@@ -240,24 +230,24 @@ export default class DirectivesDemo extends Cossack {
                         </div>
                     </section>
 
-                    <!-- map & join -->
+                    <!-- join -->
                     <section class="p-4 bg-teal-50 rounded-lg">
-                        <h3><code>map</code> &amp; <code>join</code></h3>
-                        <p><code>map</code> renders an iterable; <code>join</code> interleaves a separator.</p>
-                        <p class="mt-2"><strong>map:</strong></p>
+                        <h3><code>.map()</code> &amp; <code>join</code></h3>
+                        <p><code>.map()</code> renders a list without keys; <code>join</code> adds a separator.</p>
+                        <p class="mt-2"><strong>.map():</strong></p>
                         <ul class="list-disc list-inside">
-                            ${map(this.items, (item) => html`<li>${item.text}</li>`)}
+                            ${this.items.map((item) => html`<li>${item.text}</li>`)}
                         </ul>
                         <p class="mt-2"><strong>join (comma-separated):</strong></p>
                         <p>${join(this.items, (item) => item.text, ', ')}</p>
                     </section>
 
-                    <!-- range -->
+                    <!-- numbers -->
                     <section class="p-4 bg-pink-50 rounded-lg">
-                        <h3><code>range</code></h3>
-                        <p>A number sequence as an array (0..9).</p>
+                        <h3><code>Array.from()</code></h3>
+                        <p>Ten items from a number.</p>
                         <div class="flex flex-wrap gap-1 mt-2">
-                            ${range(0, 10).map((n) => html`<span class="px-2 py-1 bg-white rounded border border-gray-300">${n}</span>`)}
+                            ${Array.from({ length: 10 }, (_, n) => html`<span class="px-2 py-1 bg-white rounded border border-gray-300">${n}</span>`)}
                         </div>
                     </section>
 

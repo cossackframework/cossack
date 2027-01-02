@@ -1,7 +1,6 @@
-import { Client, ClientState, Cossack, Page, Server, State, defineServerMiddleware, setRequestLocale, type HeadValue } from '@cossackframework/core';
+import { cookie, Client, ClientState, Cossack, Page, Server, State, defineServerMiddleware, setRequestLocale, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
-import { getCookie } from 'hono/cookie';
 import { component, html } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS, type ArchiveView, type EntryView, type LanguageLink, type RecordShape, type ThemeData } from '@cossackframework/cms';
 import { isSameOriginPost, type Note } from '@cossackframework/cms/internal';
@@ -57,7 +56,7 @@ export const resolveSitePath = defineServerMiddleware(async (c, next) => {
     if (resolved.kind === 'entry' && !post) {
         c.header('vary', 'Accept');
         if (wantsMarkdown(c.req.raw) && await cms.settings.get('seo.markdown')) {
-            const lock = await requestLock(cms, resolved.record, `cms/${resolved.collection.name}`, c.get('principal'), getCookie(c, unlockCookie(resolved.record)));
+            const lock = await requestLock(cms, resolved.record, `cms/${resolved.collection.name}`, c.get('principal'), cookie().get(unlockCookie(resolved.record)));
             if (lock === 'password') return c.text('This entry is password protected.', 403);
             if (lock === 'members') return c.text('This entry is for members.', 403);
             trackCrawler(c, 'markdown');
@@ -138,7 +137,7 @@ export default class SitePath extends Cossack {
                 forms: { query: this.c.req.query(), principal: this.c.get('principal'), url: base }, usage,
             };
             let shown: { collection: string; record: RecordShape } | null = null;
-            const bound = resolved.kind === 'entry' ? await bindableEntry(cms, resolved.collection.name, resolved.record, this.c.get('principal'), getCookie(this.c, unlockCookie(resolved.record))) : null;
+            const bound = resolved.kind === 'entry' ? await bindableEntry(cms, resolved.collection.name, resolved.record, this.c.get('principal'), cookie().get(unlockCookie(resolved.record))) : null;
             this.theme = { ...this.theme, options: resolvedOptions(this.theme.options, bindingScopes(settings, { entry: bound, user: viewOptions.user })) };
             if (resolved.kind === 'home') {
                 const home = await homeView(cms, resolved.locale, page, viewOptions);
@@ -168,7 +167,7 @@ export default class SitePath extends Cossack {
                 shown = { collection: resolved.collection.name, record: resolved.record };
                 const reader = this.c.get('principal');
                 const editor = reader.kind === 'user' && await cms.resource(`cms/${resolved.collection.name}`).canUpdate(resolved.record, { principal: reader });
-                const unlocked = isProtected(resolved.record) && getCookie(this.c, unlockCookie(resolved.record)) === await unlockToken(resolved.record);
+                const unlocked = isProtected(resolved.record) && cookie().get(unlockCookie(resolved.record)) === await unlockToken(resolved.record);
                 const only = new Set([resolved.record.id]);
                 this.locked = entryLock(resolved.record, { unlocked: unlocked ? only : undefined, signedIn: reader.kind === 'user', roles: viewOptions.roles, editor });
                 this.wrongPassword = this.c.req.query('password') === 'wrong';
@@ -242,9 +241,8 @@ export default class SitePath extends Cossack {
         const typed = String(form.get('password') ?? '');
         const url = this.c.req.path;
         if (typed !== String(resolved.record.password)) return this.redirect(`${url}?password=wrong#password`);
-        const secure = new URL(this.c.req.url).protocol === 'https:' ? '; Secure' : '';
         // `Path=/` because `/api/cms/comments` reads this cookie too.
-        this.c.header('set-cookie', `${unlockCookie(resolved.record)}=${await unlockToken(resolved.record)}; Path=/; Max-Age=${10 * 24 * 3600}; HttpOnly; SameSite=Lax${secure}`, { append: true });
+        cookie().set(unlockCookie(resolved.record), await unlockToken(resolved.record), { path: '/', maxAge: 10 * 24 * 3600, httpOnly: true, sameSite: 'Lax', secure: new URL(this.c.req.url).protocol === 'https:' });
         return this.redirect(url);
     }
 

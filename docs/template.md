@@ -154,30 +154,43 @@ html`
 `;
 ```
 
-### `map`, `join`, and `range`
+### Lists without keys
+
+Use `.map()` of an array. To use another iterable, such as a `Set`, write `[...tags].map()`. To repeat a template a number of times, use `Array.from()`:
 
 ```typescript
-html`<ul>${map(items, (item) => html`<li>${item.name}</li>`)}</ul>`; // any iterable, without keys
-html`${join(names, (n) => n, ', ')}`;                               // "a, b, c"; the separator can be a function
-html`${range(0, 5).map((n) => html`<li>${n}</li>`)}`;               // 0 to 4; range(end), range(start, end, step)
+html`<ul>${items.map((item) => html`<li>${item.name}</li>`)}</ul>`;
+html`${Array.from({ length: 5 }, (_, index) => html`<li>${index}</li>`)}`;
 ```
 
-### `classMap` & `styleMap`
+### `join`
+
+Puts a separator between the items. The separator can be a function:
 
 ```typescript
-import { classMap, styleMap } from '@cossackframework/renderer';
-
-const classes = { active: isActive, error: hasError };
-const styles = { color: 'red', display: isVisible ? 'block' : 'none' };
-
-html`<div class="${classMap(classes)}" style="${styleMap(styles)}">...</div>`;
+html`${join(names, (n) => n, ', ')}`; // "a, b, c"
 ```
 
-`styleMap` accepts `'font-size'`, `fontSize`, and `'--gap'`.
+### Conditions
+
+Use a ternary. Return `''` to render nothing:
+
+```typescript
+html`${isOn ? html`<p>On</p>` : ''}`;
+html`${status === 'loading' ? html`<b>Loading…</b>` : status === 'error' ? html`<b>Error</b>` : html`<i>Idle</i>`}`;
+```
+
+### Classes and styles
+
+Write the values in the attribute:
+
+```typescript
+html`<div class="tab ${isActive ? 'tab-active' : ''}" style="color: ${hasError ? 'red' : 'inherit'}">...</div>`;
+```
 
 ### `ref`
 
-`ref` is an attribute, not an import. It accepts a function or an object from `createRef()` or `@Ref()`. See [References](./refs.md).
+`ref` is an attribute, not an import. It accepts an object from `createRef()`, or a function. See [References](./refs.md).
 
 ```typescript
 html`<input ref=${(el: HTMLInputElement) => console.log(el)} />`;
@@ -217,23 +230,6 @@ Prevents the default action of the event and then calls the handler. On a form i
 
 ```typescript
 html`<form @submit=${preventDefault(this.onSave)}></form>`;
-```
-
-### `when` and `choose`
-
-`when` renders one of two templates. The second one is optional.
-
-```typescript
-html`${when(isOn, () => html`<p>On</p>`, () => html`<p>Off</p>`)}`;
-```
-
-`choose` works like a `switch`:
-
-```typescript
-html`${choose(status, [
-  ['idle', () => html`<i>Idle</i>`],
-  ['loading', () => html`<b>Loading…</b>`],
-], () => html`<span>Unknown</span>`)}`;
 ```
 
 ### `ifDefined`

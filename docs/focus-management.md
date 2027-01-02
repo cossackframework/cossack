@@ -14,17 +14,17 @@ description: "Move and trap keyboard focus in menus, dialogs and command palette
 | `focusNext(root, options?)` | Focuses the next tabbable element, and wraps around at the end. `reverse: true` goes backward. `from` sets the start element (default: the focused element) |
 | `focusTrap(root)` | Focuses the first tabbable element and keeps Tab inside `root`. Returns a function that removes the trap and restores the earlier focus |
 
-Get the element from a [`@Ref`](./refs.md). `this.container` is not set for child components or for pages inside the App.
+Get the element from a [ref](./refs.md). `this.container` is not set for child components or for pages inside the App.
 
 ## Trap focus in an overlay
 
 A native `<dialog>`, which the UI package uses for `Modal` and `Sheet`, traps focus itself. Use `focusTrap` for other overlays.
 
 ```typescript
-import { Cossack, Ref, focusTrap, type RefObject } from '@cossackframework/core';
+import { Cossack, createRef, focusTrap } from '@cossackframework/core';
 
 class MyDialog extends Cossack {
-    @Ref() declare panelRef: RefObject<HTMLDivElement>;
+    panelRef = createRef<HTMLDivElement>();
     private releaseTrap?: () => void;
 
     onMount() {
@@ -40,11 +40,11 @@ class MyDialog extends Cossack {
 ## Move focus with the arrow keys
 
 ```typescript
-import { Cossack, Component, Client, On, Ref, focusFirst, focusNext, type RefObject } from '@cossackframework/core';
+import { Cossack, Component, Client, On, createRef, focusFirst, focusNext } from '@cossackframework/core';
 
 @Component()
 export class DropdownMenu extends Cossack {
-    @Ref() declare menuRef: RefObject<HTMLElement>;
+    menuRef = createRef<HTMLElement>();
 
     @Client()
     openMenu() {

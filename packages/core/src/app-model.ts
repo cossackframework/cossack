@@ -133,7 +133,7 @@ export interface AppModelComponentNode {
   location: AppModelLocation;
 }
 
-export type AppModelControl = 'conditional' | 'and' | 'or' | 'when' | 'choose' | 'repeat' | 'map' | 'returns';
+export type AppModelControl = 'conditional' | 'and' | 'or' | 'repeat' | 'map' | 'returns';
 
 export interface AppModelControlNode {
   kind: 'control';
@@ -212,7 +212,7 @@ export const appModelSchema = {
     }),
     component: object({ kind: { const: 'component' }, class: string, props: array(ref('attribute')), children: array(ref('node')), location: ref('location') }),
     control: object({
-      kind: { const: 'control' }, control: { enum: ['conditional', 'and', 'or', 'when', 'choose', 'repeat', 'map', 'returns'] },
+      kind: { const: 'control' }, control: { enum: ['conditional', 'and', 'or', 'repeat', 'map', 'returns'] },
       source: nullable(string), parameters: array(string), key: string,
       branches: array(object({ label: string, nodes: array(ref('node')) })), location: ref('location'),
     }, ['parameters', 'key']),

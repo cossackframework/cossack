@@ -95,7 +95,9 @@ export function enhanceSearch(form: HTMLFormElement): void {
         }
         if (event.key === 'Enter' && !list.hidden && active >= 0) {
             event.preventDefault();
-            window.location.assign(shown[active]!.url);
+            const link = list.querySelectorAll('a')[active]!;
+            close();
+            link.click();
         }
     });
     // Without this, the press blurs the box and the list closes before the click.

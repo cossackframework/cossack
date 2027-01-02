@@ -21,7 +21,7 @@ async function generatedAuth() {
   const createSession = vi.fn();
   const setCookie = vi.fn();
   const mail = { sender: null };
-  const request = { context: undefined };
+  const request = { context: undefined, cookie: ownerContext().cookie };
   const security = {
     signInBegin: vi.fn(async () => ({ ok: true })), signInSucceeded: vi.fn(), attempt: vi.fn(async () => true), release: vi.fn(),
     sha256Hex: async text => `hash:${text}`, randomToken: () => 'T'.repeat(43), RESET_REQUESTS: { windowMs: 3_600_000, perEmail: 3, perAddress: 10 },
@@ -30,13 +30,12 @@ async function generatedAuth() {
     createChallenge: vi.fn(async () => 'pending-sign-in'),
   };
   const modules = {
-    'hono/cookie': { getCookie: c => c?.cookie, setCookie },
     '@cossackframework/auth': { createAuth: (options) => { provider = options; return { createSession }; }, createOAuth: vi.fn(), OAuthError,
       createCredentialVerifier, createSessionManager, hashPassword, verifyPassword, totpUri: vi.fn() },
     '@cossackframework/auth/passkeys': {},
     '@cossackframework/database': { MoreThan: (value) => value, LessThan: (value) => value, In: (values) => values, sql },
     '@cossackframework/core/internal': { missingTableHint },
-    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
+    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context, cookie: () => ({ get: () => request.cookie, set: setCookie }) },
     uqr: { renderSVG: vi.fn() },
     './brand': { siteName: async () => 'Test', mainSiteName: async () => 'Test' },
     './mail': { mailer: () => mail.sender },
@@ -86,12 +85,11 @@ function generatedSessionsPage(files, api) {
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, Page: () => () => {}, State: () => () => {}, Server: () => () => {} };
+    if (name === '@cossackframework/core') return { Cossack: class {}, Page: () => () => {}, State: () => () => {}, Server: () => () => {}, cookie: () => ({ get: () => ownerContext().cookie }) };
     if (name === '@cossackframework/core/input') return { input };
     if (name === '#app/auth') return api;
     if (name === '#app/dashboard/session-list') return { sessionTable: () => null };
     if (name === '@cossackframework/ui/blocks') return { notice: () => null, pageHeader: () => null };
-    if (name === 'hono/cookie') return { getCookie: c => c?.cookie };
     if (name === '@cossackframework/ui' || name.startsWith('@cossackframework/solar-icons/')) return {};
     if (name === '@cossackframework/renderer') return {};
     throw new Error(`Unexpected page dependency: ${name}`);
@@ -108,7 +106,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } }).code;
   const decorator = () => () => {};
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(), server$: loader => loader(),
+    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(), server$: loader => loader(), cookie: () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
       Page: decorator, State: decorator, ClientState: decorator,
       Client: decorator, Server: decorator };
     if (name === '@cossackframework/core/input') return { input };
@@ -119,7 +117,6 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     if (name === '#app/passkeys.client') return { usePasskey: vi.fn() };
     if (name === '#app/auth-options') return { authOptions: { authMethods, oauth: ['github'] } };
     if (name === '#app/auth-providers') return { OAUTH_PROVIDER_ICONS: {}, OAUTH_PROVIDER_LABELS: {} };
-    if (name === 'hono/cookie') return { setCookie: vi.fn(), getCookie: vi.fn(), deleteCookie: vi.fn() };
     if (name === '@cossackframework/ui' || name === '@cossackframework/renderer') return {};
     throw new Error(`Unexpected form dependency: ${name}`);
   }, module, module.exports);
@@ -208,8 +205,9 @@ describe('generated auth security', () => {
   });
 
   it('requires the trusted request actor for listing and every revocation', async () => {
-    const { api, Session, sql } = await generatedAuth();
+    const { api, Session, sql, request } = await generatedAuth();
     for (const context of [{ cookie: 'token', get: () => undefined }, { get: () => ({ id: 'member' }) }]) {
+      request.cookie = context.cookie;
       await expect(api.listUserSessions(context)).rejects.toThrow('Sign in');
       await expect(api.revokeSession(context, crypto.randomUUID())).rejects.toThrow('Sign in');
       await expect(api.revokeAllUserSessions(context)).rejects.toThrow('Sign in');
@@ -597,7 +595,7 @@ describe('generated auth security', () => {
     security.requiresCode.mockResolvedValue(true);
     const c = { redirect: location => location, req: { url: 'https://app.test/auth/github/callback' } };
     expect(await api.handleOAuthUser('github', { id: 'member', email: 'member@example.com', emailVerified: true }, {}, c)).toBe('/auth/two-factor');
-    expect(setCookie.mock.calls[0].slice(1, 3)).toEqual(['two_factor', 'pending-sign-in']);
+    expect(setCookie.mock.calls).toEqual([['two_factor', 'pending-sign-in', { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: true }]]);
     expect(createSession).not.toHaveBeenCalled();
   });
 

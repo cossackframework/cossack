@@ -1,16 +1,12 @@
 import { Cossack, Page } from '@cossackframework/core';
-import { classMap, html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/renderer';
 
 @Page()
 export class CSSClassDemo extends Cossack {
    
     render(): TemplateResult {
         const backgroundClass = 'bg-red-500';
-        const dynamicClasses = classMap({
-            'bg-red-500': true,
-            'h-25': true,
-            'w-25': true,
-        });
+        const wide = true;
 
         return html`
             <h1>CSS Class Demo</h1>
@@ -20,7 +16,7 @@ export class CSSClassDemo extends Cossack {
                 <div class="h-25 w-25 ${backgroundClass}"></div>
                 
                 <!-- This is working at both SSR and CSR time -->
-                <div class="${dynamicClasses}"></div>
+                <div class="bg-red-500 h-25 ${wide ? 'w-25' : 'w-10'}"></div>
             </div>
         `;
     }
