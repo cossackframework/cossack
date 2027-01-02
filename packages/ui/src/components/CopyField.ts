@@ -71,14 +71,14 @@ export class CopyField extends Cossack<CopyFieldProps> {
         const state = this.copiedValue === value ? this.copied : '';
         const message = state ? this.announced : '';
         const lines = rows ?? value.split('\n').length;
-        const fieldClass = `cs-copy-field__value w-full min-w-0 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground ${mono ? 'font-mono text-xs' : ''}`;
+        const fieldClass = `cs-copy-field__value${mono ? ' cs-copy-field__value--mono' : ''}`;
         const field = lines > 1
-            ? html`<textarea ref=${this.field} readonly rows=${lines} class=${`${fieldClass} resize-y`} aria-label=${label} .value=${value}></textarea>`
+            ? html`<textarea ref=${this.field} readonly rows=${lines} class=${fieldClass} aria-label=${label} .value=${value}></textarea>`
             : html`<input ref=${this.field} readonly class=${fieldClass} aria-label=${label} .value=${value}>`;
-        return html`<div class="cs-copy-field space-y-1" ...=${rest}>
-            <div class="flex items-start gap-2">${field}
+        return html`<div class="cs-copy-field" ...=${rest}>
+            <div class="cs-copy-field__row">${field}
                 ${component(Button, { type: 'button', size: 'sm', variant: 'outline', '@click': () => this.copy() }, copyLabel)}</div>
-            <p role="status" data-copy-state=${state} class=${`min-h-4 text-xs ${state === 'no' ? 'text-destructive' : 'text-muted-foreground'}`}>${message}</p>
+            <p role="status" data-copy-state=${state} class="cs-copy-field__status">${message}</p>
         </div>`;
     }
 }
@@ -103,12 +103,12 @@ export type SecretNoticeProps = Omit<CopyFieldProps, 'label' | 'title'> & {
 export class SecretNotice extends Cossack<SecretNoticeProps> {
     render() {
         const { title, message = 'Copy it now. You will not see it again.', note, onDone, doneLabel = 'Done', id, class: className, style, ...field } = this.props;
-        return html`<div class="cs-secret-notice space-y-2 rounded-md border border-success/40 bg-success/5 p-3" ...=${{ id, class: className, style }} role="group" aria-label=${field.label}>
-            ${title ? html`<p class="cs-secret-notice__title text-sm font-semibold text-foreground">${title}</p>` : null}
-            <p class="text-sm ${title ? 'text-muted-foreground' : 'font-medium text-foreground'}">${message}</p>
+        return html`<div class="cs-secret-notice" ...=${{ id, class: className, style }} role="group" aria-label=${field.label}>
+            ${title ? html`<p class="cs-secret-notice__title">${title}</p>` : null}
+            <p class="cs-secret-notice__message">${message}</p>
             ${component(CopyField, field as CopyFieldProps)}
-            ${note ? html`<p class="cs-secret-notice__note text-xs text-muted-foreground">${note}</p>` : null}
-            ${onDone ? html`<div class="flex justify-end">${component(Button, { type: 'button', size: 'sm', '@click': () => onDone() }, doneLabel)}</div>` : null}
+            ${note ? html`<p class="cs-secret-notice__note">${note}</p>` : null}
+            ${onDone ? html`<div class="cs-secret-notice__actions">${component(Button, { type: 'button', size: 'sm', '@click': () => onDone() }, doneLabel)}</div>` : null}
         </div>`;
     }
 }

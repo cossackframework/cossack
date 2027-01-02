@@ -1,10 +1,10 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import { completeTenantHandoff, sharedSignInAvailable } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
 /** The cookie with the state in its name stops a link from signing a visitor in to another person's account. */
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: 60_000, handler: async ({ c }) => {
     if (!sharedSignInAvailable) return c.notFound();
     const state = c.req.query('state') ?? '';
     const cookie = `tenant_state_${state}`;
@@ -14,4 +14,4 @@ export const GET = async (c: Context) => {
     if (!headers) return c.text('This sign-in did not complete. Open the site again to retry.', 400);
     headers.forEach((value, key) => c.header(key, value, { append: true }));
     return c.redirect(returnPath(c.req.query('next')) ?? config('auth.redirectAfterLogin'));
-};
+} });

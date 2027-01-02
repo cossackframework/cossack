@@ -82,6 +82,7 @@ export async function writeWorkerOptimisticStreams(root) {
     }
   `);
   await write('src/pages/api/rpc-check/optimistic-streams.ts', `
+    import { defineApi } from '@cossackframework/framework/api';
     import type {Context} from 'hono';
     import {audit,release} from '../../../private-optimistic-streams';
     // A failure answers with its error, so a failure in CI names its cause.
@@ -89,17 +90,17 @@ export async function writeWorkerOptimisticStreams(root) {
       try { return c.json(await work()); }
       catch(error) { return c.json({error:String((error as Error)?.stack ?? error)},500); }
     };
-    export const GET=(c:Context)=>answer(c,()=>audit(c.req.query('scope')!));
-    export const POST=(c:Context)=>answer(c,async()=>{await release(c.req.query('scope')!);return {released:true};});
+    export const GET=defineApi({handler:({c})=>answer(c,()=>audit(c.req.query('scope')!))});
+    export const POST=defineApi({handler:({c})=>answer(c,async()=>{await release(c.req.query('scope')!);return {released:true};})});
   `);
   await write('src/pages/resource-check/optimistic-streams/example/index.ts',
     await fs.readFile(new URL('../../../../docs/examples/optimistic-stream.ts',import.meta.url),'utf8'));
   await write('src/private/optimistic-stream.server.ts',
     await fs.readFile(new URL('../../../../docs/examples/optimistic-stream.server.ts',import.meta.url),'utf8'));
   await write('src/pages/api/rpc-check/optimistic-stream-example.ts', `
-    import type {Context} from 'hono';
+    import { defineApi } from '@cossackframework/framework/api';
     import {readCounter} from '@/private/optimistic-stream.server';
-    export const GET=async(c:Context)=>c.json(await readCounter());
+    export const GET=defineApi({handler:async({c})=>c.json(await readCounter())});
   `);
   for(const transport of ['http','sse','websocket']) await write(`src/pages/resource-check/optimistic-streams/${transport}/index.ts`, `
     import { Cossack,Page,Component,Inject,State,ClientState,Client,Server,Optimistic,optimistic,input,rpc$,ClientVisibleError } from '@cossackframework/core';

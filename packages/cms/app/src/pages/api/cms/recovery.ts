@@ -1,10 +1,10 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { recoverAccount, RecoveryError } from '#app/cms/recovery';
 import { cappedRequest } from '#app/cms/content-api';
 
 const RECOVERY_MAX_BYTES = 4 * 1024;
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const authorization = c.req.header('authorization') ?? '';
     const code = /^Bearer\s+(.+)$/i.exec(authorization)?.[1]?.trim();
     let body: { email?: unknown; secondFactors?: unknown } = {};
@@ -19,4 +19,4 @@ export const POST = async (c: Context) => {
         if (error instanceof RecoveryError) return c.json({ error: error.message, code: error.code }, error.status, { 'cache-control': 'no-store' });
         throw error;
     }
-};
+} });

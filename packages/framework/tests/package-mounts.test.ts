@@ -26,7 +26,7 @@ const served = {
   'app/src/pages/(site)/layout.ts': page,
   'app/src/pages/(site)/search/index.ts': page,
   'app/src/pages/(site)/search/loading.ts': page,
-  'app/src/pages/api/kit/ping.ts': 'export const GET = () => new Response("pong");',
+  'app/src/pages/api/kit/ping.ts': "import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: () => new Response('pong') });",
   'app/src/pages/dashboard/index.ts': page,
   'app/src/pages/dashboard/layout.ts': page,
   'app/src/pages/auth/login/index.ts': page,

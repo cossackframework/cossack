@@ -1,0 +1,46 @@
+@layer components {
+    .cs-message {
+        display: flex;
+        gap: 0.625rem;
+        width: 100%;
+        min-width: 0;
+    }
+    .cs-message--sent { flex-direction: row-reverse; }
+    .cs-message__avatar {
+        flex-shrink: 0;
+        align-self: flex-end;
+    }
+    .cs-message__body {
+        --cs-bubble-max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+        width: 100%;
+        min-width: 0;
+        max-width: 80%;
+    }
+    .cs-message--sent .cs-message__body { align-items: flex-end; }
+    .cs-message__meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+        max-width: 100%;
+        padding: 0 0.25rem;
+        font-size: 0.75rem;
+        line-height: 1rem;
+        overflow-wrap: anywhere;
+    }
+    .cs-message--sent .cs-message__meta { justify-content: flex-end; }
+    .cs-message__name {
+        min-width: 0;
+        color: var(--foreground);
+        font-weight: 500;
+    }
+    .cs-message__time {
+        min-width: 0;
+        color: var(--muted-foreground);
+    }
+}

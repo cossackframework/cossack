@@ -231,7 +231,7 @@ export class NavigationMenu extends Cossack<NavigationMenuProps> {
         if (active && this.root?.contains(active)) { const owned = this.owner(active); this.repairFocus = { element: active as HTMLElement, value: owned?.[0], panel: !!owned?.[1].panel?.contains(active) }; }
         for (const key of this.entries.keys()) if (!values.has(key)) { this.close(key, false); this.entries.delete(key); }
         if (trigger === 'click') { this.cancelOpening(); this.cancelClosing(); }
-        return html`<nav ref=${(element: Element) => this.connect(element as HTMLElement)} id=${id} aria-label=${label} tabindex="-1" class="cs-navigation-menu relative z-10" ...=${{ ...rest,
+        return html`<nav ref=${(element: Element) => this.connect(element as HTMLElement)} id=${id} aria-label=${label} tabindex="-1" class="cs-navigation-menu" ...=${{ ...rest,
             '@keydown': navigationEvent<ControlEvent<HTMLElement,KeyboardEvent>>(suppliedKey, event => this.keydown(event)),
             '@focusin': navigationEvent<ControlEvent<HTMLElement,FocusEvent>>(suppliedFocus, event => { if (this.changingFocus) return; const owned = this.owner(event.target as Node); if (owned) { this.cancelOpening(); this.cancelClosing(owned[0]); for (const value of this.entries.keys()) if (value !== owned[0]) this.close(value, false); } }),
             '@focusout': navigationEvent<ControlEvent<HTMLElement,FocusEvent>>(suppliedBlur, event => {
@@ -239,28 +239,28 @@ export class NavigationMenu extends Cossack<NavigationMenuProps> {
                 const generation = this.generation;
                 queueMicrotask(() => { if (generation === this.generation && this.root && !this.root.contains(this.root.ownerDocument.activeElement)) this.closeAll(); });
             }),
-        }}><ul class="flex items-center gap-1 list-none m-0 p-0">
+        }}><ul class="cs-navigation-menu__list">
             ${repeat(sections, section => section.value, section => {
                 const entry = this.entry(section.value), buttonProps = section.triggerProps ?? {}, panelProps = section.panelProps ?? {};
                 const buttonId = `${id}-trigger-${encodeURIComponent(section.value)}`, panelId = `${id}-panel-${encodeURIComponent(section.value)}`;
-                return html`<li ref=${(element: Element) => { entry.wrapper = element as HTMLLIElement; }} class="cs-navigation-menu__section relative inline-flex">
+                return html`<li ref=${(element: Element) => { entry.wrapper = element as HTMLLIElement; }} class="cs-navigation-menu__section">
                     <button ref=${(element: Element) => { entry.button = element as HTMLButtonElement; }} id=${buttonId} type="button" aria-expanded=${String(this.expanded(entry))} aria-controls=${panelId} popovertarget=${panelId} popovertargetaction="toggle" ?disabled=${!!this.props.disabled || !!section.disabled}
-                        class="cs-navigation-menu__trigger group px-3 py-2 text-sm font-medium rounded-md cursor-pointer border-none inline-flex items-center bg-transparent text-muted-foreground hover:bg-accent aria-expanded:bg-accent aria-expanded:text-accent-foreground disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                        class="cs-navigation-menu__trigger"
                         ...=${{ ...buttonProps,
                             '@click': navigationEvent<ControlEvent<HTMLButtonElement,PointerEvent>>(buttonProps['@click'], event => { event.preventDefault(); if (this.expanded(entry)) this.close(section.value,true,true); else this.show(section.value); }),
                             '@pointerenter': navigationEvent<ControlEvent<HTMLButtonElement,PointerEvent>>(buttonProps['@pointerenter'], event => this.enter(section.value,false,event)),
                             '@pointerleave': navigationEvent<ControlEvent<HTMLButtonElement,PointerEvent>>(buttonProps['@pointerleave'], () => this.leave(section.value,false)),
-                        }}>${section.label}<span aria-hidden="true" class="ml-1 inline-flex transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none">${component(Icon,{entry:altArrowDownIcon,size:16})}</span></button>
-                    <div ref=${(element: Element) => { entry.panel = element as HTMLDivElement; }} id=${panelId} popover="auto" tabindex="-1" class="cs-navigation-menu__panel cs-nav-popover bg-popover text-popover-foreground border rounded-lg shadow-lg p-2 min-w-[200px] outline-none"
+                        }}>${section.label}<span aria-hidden="true" class="cs-navigation-menu__chevron">${component(Icon,{entry:altArrowDownIcon,size:16})}</span></button>
+                    <div ref=${(element: Element) => { entry.panel = element as HTMLDivElement; }} id=${panelId} popover="auto" tabindex="-1" class="cs-navigation-menu__panel cs-nav-popover"
                         ...=${{ ...panelProps,
                             '@toggle': navigationEvent<ControlEvent<HTMLDivElement,ToggleEvent>>(panelProps['@toggle'], () => { entry.button?.setAttribute('aria-expanded',String(this.expanded(entry))); if (this.expanded(entry)) this.position(); else this.cancelClosing(section.value); }),
                             '@pointerenter': navigationEvent<ControlEvent<HTMLDivElement,PointerEvent>>(panelProps['@pointerenter'], event => this.enter(section.value,true,event)),
                             '@pointerleave': navigationEvent<ControlEvent<HTMLDivElement,PointerEvent>>(panelProps['@pointerleave'], () => this.leave(section.value,true)),
-                        }}><ul class="list-none m-0 p-0">${repeat(section.items ?? [], item => item.value, item => html`<li><a
+                        }}><ul>${repeat(section.items ?? [], item => item.value, item => html`<li><a
                             ref=${(element: Element) => { entry.links.set(item.value,element as HTMLAnchorElement); }} href=${item.href}
-                            class="cs-navigation-menu__link block px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
+                            class="cs-navigation-menu__link"
                             ...=${{ ...item.linkProps, '@click': navigationEvent<ControlEvent<HTMLAnchorElement,PointerEvent>>(item.linkProps?.['@click'], event => { if (event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) this.close(section.value); }) }}>
-                            <span class="text-sm font-medium text-popover-foreground">${item.label}</span>${item.description ? html`<span class="block text-xs text-muted-foreground mt-0.5">${item.description}</span>` : null}</a></li>`)}</ul></div>
+                            <span class="cs-navigation-menu__label">${item.label}</span>${item.description ? html`<span class="cs-navigation-menu__description">${item.description}</span>` : null}</a></li>`)}</ul></div>
                 </li>`;
             })}
         </ul></nav>`;

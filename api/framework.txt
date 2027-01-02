@@ -337,11 +337,12 @@ No exports.
 
 interface ApiContext<I>
   c: Context
+  inject<T>(service: new () => T): Promise<T>
   input: I
   signal: AbortSignal
 type ApiHandler<I, R, O> = ((c: Context) => Promise<Response>) & { readonly [CONTRACT]: { input: I; raw: R; output: O } }
 type ApiInput<H> = H extends ApiHandler<infer I, any, any> ? I : unknown
-type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...args: any[]) => any ? { '*': Default } : {} : Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>
+type ApiMethods<M> = Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>
 type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown
 type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown
 type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema }

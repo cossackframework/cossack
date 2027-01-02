@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '../src/api';
 import { html } from '@cossackframework/renderer';
 import { binding, config, env, ConfigBindingError } from '../src/config';
 import { renderSsgPage } from '../src/ssg-renderer';
@@ -12,15 +13,11 @@ vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-middlewares', () => ({ default: [async (_c: unknown, next: () => Promise<void>) => { middlewareEntered(); await next(); }] }));
 const entered = vi.fn();
 let gate = Promise.resolve();
-@Page({ transport: 'http' })
-class ConfigApi extends Cossack {
-  async get() {
-    entered();
-    await gate;
-    return this.c.json({ name: config('app.name'), environmentName: env('APP_NAME', '') });
-  }
-}
-registry.pages['/src/pages/api/config.ts'] = { default: ConfigApi };
+registry.pages['/src/pages/api/config.ts'] = { GET: defineApi({ handler: async ({ c }) => {
+  entered();
+  await gate;
+  return c.json({ name: config('app.name'), environmentName: env('APP_NAME', '') });
+} }) };
 const { createApp } = await import('../src/router');
 beforeEach(() => { for (const key of Object.keys(requirements)) delete requirements[key]; for (const key of Object.keys(factories)) delete factories[key]; entered.mockClear(); middlewareEntered.mockClear(); gate = Promise.resolve(); });
 it('prepares each real HTTP request with its own required bindings before its handler', async () => {

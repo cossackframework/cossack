@@ -1,0 +1,70 @@
+@layer components {
+    .cs-native-select {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+    }
+    .cs-native-select--inline { width: auto; }
+    .cs-native-select__input {
+        appearance: none;
+        width: 100%;
+        height: 2.25rem;
+        padding: 0.25rem 2.25rem 0.25rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: var(--foreground);
+        /* The browser draws the list of options in the current theme. */
+        color-scheme: light dark;
+        /* iOS zooms in on a focused field with text below 16px. */
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+    .cs-native-select__input:where(.dark, .dark *) { color-scheme: dark; }
+    @media (width >= 48rem) {
+        .cs-native-select__input {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+    }
+    .cs-native-select--sm {
+        height: 2rem;
+        padding: 0 2rem 0 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-native-select--lg {
+        height: 2.5rem;
+        padding: 0 2.5rem 0 1rem;
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+    .cs-native-select__input > option {
+        background-color: var(--popover);
+        color: var(--popover-foreground);
+    }
+    .cs-native-select--error { border-color: var(--destructive); }
+    .cs-native-select__input:focus-visible {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-native-select--error:focus-visible { outline-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
+    .cs-native-select__input[aria-invalid="true"] {
+        border-color: var(--destructive);
+        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    }
+    .cs-native-select__input:disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+    .cs-native-select__icon {
+        position: absolute;
+        top: 50%;
+        right: 0.625rem;
+        display: inline-flex;
+        color: var(--muted-foreground);
+        translate: 0 -50%;
+        pointer-events: none;
+    }
+}

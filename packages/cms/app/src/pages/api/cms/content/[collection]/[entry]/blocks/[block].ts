@@ -1,10 +1,9 @@
-import type { Context } from 'hono';
 import { CmsError } from '@cossackframework/cms';
-import { answer, apiHeaders } from '#app/cms/content-api';
+import { apiHeaders, cmsRead } from '#app/cms/content-api';
 import { entryBlock } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, async () => {
-    const found = await entryBlock(c, c.req.param('collection') ?? '', c.req.param('entry') ?? '', c.req.param('block') ?? '');
+export const GET = cmsRead(async ({ c, params }) => {
+    const found = await entryBlock(c, params.collection, params.entry, params.block);
     if (!found) throw new CmsError('CMS_NOT_FOUND', 'Block not found.');
     apiHeaders(c);
     return found;

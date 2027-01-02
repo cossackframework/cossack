@@ -7,7 +7,7 @@ const codes = (input: readonly string[], options?: { svg?: boolean }) => parseTe
 const shape = (nodes: readonly TemplateNode[]): unknown[] => nodes.flatMap((node): unknown[] => {
   switch (node.type) {
     case 'element': return [{ [node.tag]: shape(node.children) }];
-    case 'component': return [{ [`$${node.binding}/${node.closeBinding ?? '-'}`]: shape(node.children) }];
+    case 'component': return [{ [`$${node.binding}`]: shape(node.children) }];
     case 'binding': return [node.binding];
     case 'text': return node.text.trim() ? [node.text.trim()] : [];
     default: return [];
@@ -38,11 +38,10 @@ describe('parseTemplate', () => {
     expect(parsed.bindings.every((role) => role.kind === 'attribute')).toBe(true);
   });
 
-  it('reads component tags, their attributes and children', () => {
+  it('reports component tags, and still reads their attributes and children', () => {
     const parsed = parseTemplate(strings`<div><${1} hoverable padding="sm" .x=${2}><${3} variant="ghost">Save</${4}></${5}><${6} /></div>`);
-    expect(shape(parsed.nodes)).toEqual([{ div: [{ '$0/4': [{ '$2/3': ['Save'] }] }, { '$5/-': [] }] }]);
-    expect(parsed.problems).toEqual([]);
-    expect(parsed.bindings.map((role) => role.kind)).toEqual(['tag', 'attribute', 'tag', 'tag', 'tag', 'tag']);
+    expect(shape(parsed.nodes)).toEqual([{ div: [{ $0: [{ $2: ['Save'] }] }, { $5: [] }] }]);
+    expect(parsed.problems.map(({ code, range }) => [code, range.start.string])).toEqual([0, 2, 5].map((binding) => ['COSSACK_TEMPLATE_COMPONENT_TAG', binding]));
     const card = (parsed.nodes[0] as any).children[0];
     expect(card.attributes.map((attribute: any) => attribute.name)).toEqual(['hoverable', 'padding', '.x']);
   });
@@ -92,9 +91,9 @@ describe('parseTemplate', () => {
     expect(codes(strings`<button @click="go()"></button>`)).toEqual(['COSSACK_TEMPLATE_PREFIX_WITHOUT_BINDING']);
     expect(codes(strings`<input .value="a${1}">`)).toEqual(['COSSACK_TEMPLATE_PARTIAL_BINDING']);
     expect(codes(strings`<div class="a" class=${1}></div>`)).toEqual(['COSSACK_TEMPLATE_DUPLICATE_ATTRIBUTE']);
-    expect(codes(strings`<${1}>`)).toEqual(['COSSACK_TEMPLATE_UNCLOSED_COMPONENT']);
-    expect(codes(strings`<div></${1}></div>`)).toEqual(['COSSACK_TEMPLATE_UNEXPECTED_COMPONENT_END']);
-    expect(codes(strings`<${1}><div></${2}>`)).toEqual(['COSSACK_TEMPLATE_UNCLOSED_ELEMENT']);
+    expect(codes(strings`<${1}>`)).toEqual(['COSSACK_TEMPLATE_COMPONENT_TAG']);
+    expect(codes(strings`<div></${1}></div>`)).toEqual(['COSSACK_TEMPLATE_COMPONENT_TAG']);
+    expect(codes(strings`<${1}><div></${2}>`)).toEqual(['COSSACK_TEMPLATE_COMPONENT_TAG', 'COSSACK_TEMPLATE_UNCLOSED_ELEMENT']);
   });
 
   it('keeps raw text and comment bindings apart from markup', () => {
@@ -130,7 +129,7 @@ describe('templateContextAt', () => {
     expect(at('<div><bu|')).toEqual({ kind: 'tag-name', prefix: 'bu', namespace: 'html' });
     expect(at('<svg><pa|')).toEqual({ kind: 'tag-name', prefix: 'pa', namespace: 'svg' });
     expect(at('<button type="submit" @cl|')).toMatchObject({ kind: 'attribute-name', prefix: '@cl',
-      tag: { component: false, tag: 'button', name: 'button', namespace: 'html' }, attributes: ['type'] });
+      tag: { tag: 'button', name: 'button', namespace: 'html' }, attributes: ['type'] });
     expect(at('<input |')).toMatchObject({ kind: 'attribute-name', prefix: '', tag: { name: 'input' } });
     expect(at('<button type="su|')).toMatchObject({ kind: 'attribute-value', name: 'type', prefix: 'su', quote: '"' });
     expect(at('<ul><li>a</|')).toMatchObject({ kind: 'end-tag', prefix: '', open: { tag: 'li' } });
@@ -140,8 +139,7 @@ describe('templateContextAt', () => {
     expect(at('<svg><circle r="1" |', {})).toMatchObject({ kind: 'attribute-name', tag: { name: 'circle', namespace: 'svg' } });
   });
 
-  it('finds component tag attributes across bindings', () => {
-    expect(at('<main><$$ variant="ghost" si|')).toMatchObject({ kind: 'attribute-name', prefix: 'si',
-      tag: { component: true, binding: 0 }, attributes: ['variant'] });
+  it('completes nothing in a component tag', () => {
+    expect(at('<main><$$ variant="ghost" si|')).toEqual({ kind: 'other' });
   });
 });

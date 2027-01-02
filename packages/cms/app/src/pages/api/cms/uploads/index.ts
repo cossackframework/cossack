@@ -1,7 +1,7 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError, writeAllowed, writeBody } from '#app/cms/content-api';
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
     const cms = c.get('cms');
@@ -17,4 +17,4 @@ export const POST = async (c: Context) => {
         const target = pending.direct ?? { url: new URL(`/api/cms/uploads/${pending.id}`, c.req.url).href, method: 'PUT' as const, headers: { 'content-type': pending.contentType } };
         return c.json({ id: pending.id, url: target.url, method: target.method, headers: target.headers, direct: pending.direct !== null }, 201);
     } catch (error) { return apiError(c, error); }
-};
+} });

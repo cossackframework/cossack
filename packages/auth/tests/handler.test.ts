@@ -367,7 +367,7 @@ describe('createOAuth — stateless mode', () => {
         });
         const onUser = vi.fn(async () => {});
         const app = new Hono();
-        app.get('/r/:provider', c => oauth.redirect(c.req.param('provider'))(c, async () => {}) as Promise<Response>);
+        app.get('/r/:provider', c => oauth.redirect(c.req.param('provider'))(c));
         app.get('/cb', oauth.callback('github', { onUser, successRedirect: '/done' }));
         const start = async (provider = 'github') => {
             const res = await app.request(`/r/${provider}`);

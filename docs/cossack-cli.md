@@ -463,7 +463,7 @@ Check the whole project. Run it after each change and in CI. It does not run you
 cossack check
 ```
 
-It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, links to pages that do not exist, images without `alt`, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` also lists notes about settings that are not in use.
 
 It also warns about code that compiles and then fails or does nothing:
 
@@ -472,8 +472,15 @@ It also warns about code that compiles and then fails or does nothing:
 | `COSSACK_ENV_IN_BROWSER_CODE` | `render()` or a browser method reads `process.env`. |
 | `COSSACK_BROWSER_GLOBAL_ON_SERVER` | A field or `render()` uses `window`, `document` or browser storage, which the server does not have. |
 | `COSSACK_FIELD_NOT_STATE` | A method changes a field that `render()` shows, and the field has no `@State()`. |
-| `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. This is an error. |
-| `COSSACK_EXPORT_REMOVED` | The code imports a name that a package does not have any more, or reads `this.env` in a component or a service. The message shows what to write now. This is an error, also in the build. |
+
+It also reports code of an earlier version, which the build and the server refuse. These are errors:
+
+| Code | Problem |
+| --- | --- |
+| `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. |
+| `COSSACK_ENDPOINT_FORM` | An [API route](./api-routes.md) is a plain function, a default export or a class, not a handler of `defineApi`. |
+| `COSSACK_METHOD_REMOVED` | A class has a lifecycle method that no longer exists, such as `get()`. |
+| `COSSACK_EXPORT_REMOVED` | The code imports a name that a package does not have any more, or reads `this.env` in a component or a service. The message shows what to write now. |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 
@@ -586,6 +593,8 @@ cossack upgrade
 | `--conflicts=markers` | Write git-style conflict markers into a file whose merge conflicts. Without it, the file stays as it is and is listed. |
 
 If the release is newer than the installed CLI, the command fetches the CLI of that release with pnpm and runs its `upgrade`. The fixes of the new release therefore also apply to the upgrade itself. A tag that points to an older release stops with `COSSACK_UPGRADE_OLDER`. To go back, name the exact version.
+
+In a project of 1.0.0-rc.7 or older, the command rewrites the component tags `<${Card} ...>` in `src` to `component(Card, { ... }, children)`. It lists each template that it cannot rewrite, and each value that you must check.
 
 Dependencies change as follows:
 

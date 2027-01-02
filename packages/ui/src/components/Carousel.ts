@@ -89,26 +89,26 @@ export class Carousel extends Cossack<CarouselProps> {
             '@pointerdown': carouselListener(viewportProps?.['@pointerdown'], () => this.interrupt()),
             '@wheel': carouselListener(viewportProps?.['@wheel'], () => this.interrupt()),
         };
-        return html`<div class="cs-carousel relative w-full min-w-0" ...=${rest} id=${id} role="region" aria-label=${label} aria-roledescription=${description}>
-            <div class="cs-carousel__controls flex justify-end gap-2 mb-2">
-                <button type="button" class="cs-carousel__prev size-9 rounded-full border inline-flex items-center justify-center focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-50"
-                    aria-label=${previousLabel} aria-controls=${`${id}-viewport`} aria-disabled=${index <= 0 || (this.requestedValue === undefined && this.atStart)} @click=${() => this.scrollPrev()}><span aria-hidden="true" class="rtl:rotate-180">${component(Icon, { entry: AltArrowLeftIcon, size: 16 })}</span></button>
-                <button type="button" class="cs-carousel__next size-9 rounded-full border inline-flex items-center justify-center focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-50"
-                    aria-label=${nextLabel} aria-controls=${`${id}-viewport`} aria-disabled=${index < 0 || index >= slides.length - 1 || (this.requestedValue === undefined && this.atEnd)} @click=${() => this.scrollNext()}><span aria-hidden="true" class="rtl:rotate-180">${component(Icon, { entry: AltArrowRightIcon, size: 16 })}</span></button>
+        return html`<div class="cs-carousel" ...=${rest} id=${id} role="region" aria-label=${label} aria-roledescription=${description}>
+            <div class="cs-carousel__controls">
+                <button type="button" class="cs-carousel__prev"
+                    aria-label=${previousLabel} aria-controls=${`${id}-viewport`} aria-disabled=${index <= 0 || (this.requestedValue === undefined && this.atStart)} @click=${() => this.scrollPrev()}><span aria-hidden="true" class="cs-carousel__arrow">${component(Icon, { entry: AltArrowLeftIcon, size: 16 })}</span></button>
+                <button type="button" class="cs-carousel__next"
+                    aria-label=${nextLabel} aria-controls=${`${id}-viewport`} aria-disabled=${index < 0 || index >= slides.length - 1 || (this.requestedValue === undefined && this.atEnd)} @click=${() => this.scrollNext()}><span aria-hidden="true" class="cs-carousel__arrow">${component(Icon, { entry: AltArrowRightIcon, size: 16 })}</span></button>
             </div>
-            <div class="cs-carousel__viewport flex overflow-x-auto snap-x snap-mandatory min-w-0 focus-visible:ring-2 focus-visible:ring-ring" ...=${viewportAttributes}
+            <div class="cs-carousel__viewport" ...=${viewportAttributes}
                 id=${`${id}-viewport`} role="group" aria-label=${viewportLabel} tabindex="0" ref=${(element: Element) => this.connect(element as HTMLDivElement)}>
                 ${repeat(slides, slide => slide.value, slide => this.renderSlide(slide))}
             </div>
             ${slides.length ? null : html`<p class="cs-carousel__empty">${emptyLabel}</p>`}
-            <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
+            <div class="cs-sr-only" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
         </div>`;
     }
     private renderSlide(slide: CarouselSlide) {
         const { 'aria-roledescription': description = 'slide', style, ...props } = slide.props ?? {};
         const supplied = style instanceof IfDefinedResult ? style.value : style;
         const dimensions = `flex:0 0 ${slide.size ?? this.props.slideSize ?? '100%'};min-width:0;${typeof supplied === 'string' ? supplied : ''}`;
-        return html`<div class="cs-carousel__slide snap-start" style=${dimensions} ...=${props} id=${`${this.props.id}-slide-${encodeURIComponent(slide.value)}`}
+        return html`<div class="cs-carousel__slide" style=${dimensions} ...=${props} id=${`${this.props.id}-slide-${encodeURIComponent(slide.value)}`}
             data-carousel-value=${slide.value} role="group" aria-label=${slide.label} aria-roledescription=${description}>${slide.content}</div>`;
     }
     private elements() { return Array.from(this.viewport?.querySelectorAll<HTMLDivElement>(':scope > [data-carousel-value]') ?? []); }

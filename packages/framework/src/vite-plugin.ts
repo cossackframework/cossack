@@ -476,7 +476,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           // (e.g. a UI barrel) and defeat tree-shaking.
           const components = {};
 
-          // Functional HTTP handler routes: client navigation loads them as documents, without fetching first.
+          // HTTP endpoints: client navigation loads them as documents, without fetching first.
           const handlers = ${isSsrEnvironment ? '[]' : JSON.stringify(discoverGetHandlers(projectRoot, markdownEnabled))};
 
           export default { pages, layouts, loadings, components, owners, sources, handlers${deferPages ? ', load' : ''} };

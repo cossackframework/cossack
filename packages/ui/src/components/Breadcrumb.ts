@@ -52,16 +52,16 @@ export class Breadcrumb extends Cossack<BreadcrumbProps> {
             });
         };
         return html`<nav ref=${connect} class="cs-breadcrumb" aria-label=${label} tabindex="-1" ...=${rest}>
-            <ol class="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground break-all" ...=${listProps}>
+            <ol class="cs-breadcrumb__list" ...=${listProps}>
                 ${repeat(items, item => item.value, (item, index) => {
                     const current = index === items.length - 1;
-                    const currentClass = current ? 'cs-breadcrumb__current text-foreground font-medium' : '';
-                    return html`<li class="cs-breadcrumb__item inline-flex items-center gap-1.5">
+                    const currentClass = current ? 'cs-breadcrumb__current' : '';
+                    return html`<li class="cs-breadcrumb__item">
                         ${item.href !== undefined
                             ? html`<a ref=${(element: Element) => this.links.set(item.value, element as HTMLAnchorElement)} href=${item.href} aria-label=${item.ariaLabel} aria-current=${current ? 'page' : undefined}
-                                class=${`cs-breadcrumb__link hover:text-foreground transition-colors outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] rounded-sm ${currentClass}`} ...=${item.linkProps}>${item.label}</a>`
-                            : html`<span class=${currentClass} aria-current=${current ? 'page' : undefined} ...=${item.textProps}>${item.ariaLabel === undefined ? item.label : html`<span aria-hidden="true">${item.label}</span><span class="sr-only">${item.ariaLabel}</span>`}</span>`}
-                        ${!current ? html`<span aria-hidden="true" class="cs-breadcrumb__separator text-muted-foreground/50">${separator}</span>` : null}
+                                class=${`cs-breadcrumb__link ${currentClass}`} ...=${item.linkProps}>${item.label}</a>`
+                            : html`<span class=${currentClass} aria-current=${current ? 'page' : undefined} ...=${item.textProps}>${item.ariaLabel === undefined ? item.label : html`<span aria-hidden="true">${item.label}</span><span class="cs-sr-only">${item.ariaLabel}</span>`}</span>`}
+                        ${!current ? html`<span aria-hidden="true" class="cs-breadcrumb__separator">${separator}</span>` : null}
                     </li>`;
                 })}
             </ol>

@@ -60,14 +60,14 @@ export const oauth = createOAuth({
 });
 ```
 
-A provider also accepts `scopes`, which replaces the default scopes. Add `auth.middleware` to `src/bootstrap/middlewares.ts`, then mount the routes:
+A provider also accepts `scopes`, which replaces the default scopes. Add `auth.middleware` to `src/bootstrap/middlewares.ts`, then add the two routes:
 
 ```ts
-// src/index.ts
-const app = createApp({ AppComponent: App, htmlTemplate: template });
+// src/pages/auth/github/redirect.ts
+export const GET = oauth.redirect('github');
 
-app.get('/auth/github/redirect', oauth.redirect('github'));
-app.get('/auth/github/callback', oauth.callback('github', {
+// src/pages/auth/github/callback.ts
+export const GET = oauth.callback('github', {
     async onUser(oauthUser, tokens, c) {
         const user = await findOrCreateUser('github', oauthUser);
         const { headers } = (await auth.createSession!(user, c))!;
@@ -77,7 +77,7 @@ app.get('/auth/github/callback', oauth.callback('github', {
         console.error('GitHub OAuth failed:', err.toJSON());
         return c.redirect('/login?error=oauth_failed');
     },
-}));
+});
 ```
 
 If `onUser` returns nothing, the user goes to `successRedirect` (default `/`).

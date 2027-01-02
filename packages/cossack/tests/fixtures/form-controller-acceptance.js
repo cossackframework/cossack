@@ -37,7 +37,8 @@ export async function writeFormControllerAcceptance(root) {
           <output id="form-dirty">\${String(this.form.dirty)}</output></form></main>\`;}
     }
   `);
-  await write('src/pages/api/form-audit.ts',`import {audit} from '../../FormSchema';export const GET=(c:any)=>c.json(audit);`);
+  await write('src/pages/api/form-audit.ts',`import { defineApi } from '@cossackframework/framework/api';
+import {audit} from '../../FormSchema';export const GET=defineApi({handler:({c}:any)=>c.json(audit)});`);
   await write('form-controller-types.ts',`import {Cossack,createForm} from '@cossackframework/core';import {input} from '@cossackframework/core/input';
     const schema=input.object({profile:input.object({age:input.number({coerce:true})}),items:input.array(input.object({name:input.string()})),attachment:input.file().optional()});
     class Owner extends Cossack{form=createForm(this,schema,{values:{profile:{age:'18'},items:[{name:'first'}],attachment:undefined},action:data=>{const age:number=data.profile.age;return age;}});}

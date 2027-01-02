@@ -379,10 +379,6 @@ class RenderTree {
         case 'element':
           return [{ kind: 'element', tag: node.tag, namespace: node.namespace, attributes: node.attributes.map(attribute => this.attribute(template, attribute)),
             children: convert(node.children), location: this.file.location(template.node, template.position(node.startTag.start)) }];
-        case 'component':
-          return [{ kind: 'component', class: template.expressions[node.binding]?.getText(this.file.sourceFile) ?? '',
-            props: node.attributes.map(attribute => this.attribute(template, attribute)), children: convert(node.children),
-            location: this.file.location(template.node, template.position(node.startTag.start)) }];
         case 'text': {
           const text = node.text.replace(/\s+/g, ' ').trim();
           return text ? [{ kind: 'text', text }] : [];

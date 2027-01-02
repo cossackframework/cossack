@@ -1,0 +1,19 @@
+/* The surface and the animation are in shared.css. */
+@layer components {
+    .cs-popover__wrapper {
+        position: relative;
+        display: inline-flex;
+    }
+    .cs-popover__trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: calc(var(--radius) - 2px);
+        cursor: pointer;
+    }
+    .cs-popover__trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-popover { padding: 1rem; }
+}

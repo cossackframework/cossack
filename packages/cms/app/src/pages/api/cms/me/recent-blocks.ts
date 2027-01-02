@@ -1,4 +1,4 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { writeAllowed, writeBody } from '#app/cms/content-api';
 
 const KEY = '_recent_blocks';
@@ -9,14 +9,14 @@ function recent(meta: { readonly [field: string]: unknown } | undefined): string
     return Array.isArray(value) ? value.filter((type): type is string => typeof type === 'string').slice(0, MOST) : [];
 }
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const principal = c.get('principal');
     if (principal?.kind !== 'user') return c.json({ types: [] });
     const user = await c.get('cms').users.get(principal.id);
     return c.json({ types: recent(user?.meta) }, 200, { 'cache-control': 'private, no-store' });
-};
+} });
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
     const body = await writeBody(c);
@@ -31,4 +31,4 @@ export const POST = async (c: Context) => {
     const types = [type, ...recent(user?.meta).filter(entry => entry !== type)].slice(0, MOST);
     await cms.users.setSystemMeta(id, KEY, types);
     return c.json({ types });
-};
+} });

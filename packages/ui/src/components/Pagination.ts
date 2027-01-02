@@ -98,17 +98,16 @@ export class Pagination extends Cossack<PaginationProps> {
                 if (!href && !event.defaultPrevented) this.choose(control);
             };
             const attributes = { ...props, '@click': supplied instanceof PreventDefaultResult ? preventDefault(click, { novalidate: supplied.novalidate }) : click };
-            const classes = `cs-pagination__button inline-flex items-center justify-center w-9 h-9 text-sm rounded-md cursor-pointer border-none transition-colors outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${control.current ? 'bg-primary text-primary-foreground' : 'hover:bg-accent hover:text-accent-foreground'}`;
-            const content = control.edge ? html`<span aria-hidden="true" class="inline-flex items-center justify-center [&_svg]:size-4 rtl:rotate-180">${component(Icon, { entry: control.edge === 'previous' ? altArrowLeftIcon : altArrowRightIcon, size: 16 })}</span>` : control.page;
+            const content = control.edge ? html`<span aria-hidden="true" class="cs-pagination__icon">${component(Icon, { entry: control.edge === 'previous' ? altArrowLeftIcon : altArrowRightIcon, size: 16 })}</span>` : control.page;
             const ref = (element: Element) => { this.controls.set(control.key, element as HTMLElement); };
             if (href) {
                 const url = control.disabled ? undefined : href(control.page);
                 if (!control.disabled && (typeof url !== 'string' || !url.trim())) throw new Error('Pagination href must return a nonempty URL.');
-                return html`<a ref=${ref} class=${classes} href=${url} role=${control.disabled ? 'link' : undefined} aria-label=${control.label} aria-current=${control.current ? 'page' : undefined} aria-disabled=${control.disabled ? 'true' : undefined} tabindex=${control.disabled ? -1 : undefined} ...=${attributes}>${content}</a>`;
+                return html`<a ref=${ref} class="cs-pagination__button" href=${url} role=${control.disabled ? 'link' : undefined} aria-label=${control.label} aria-current=${control.current ? 'page' : undefined} aria-disabled=${control.disabled ? 'true' : undefined} tabindex=${control.disabled ? -1 : undefined} ...=${attributes}>${content}</a>`;
             }
-            return html`<button ref=${ref} type="button" class=${classes} ?disabled=${control.disabled} aria-label=${control.label} aria-current=${control.current ? 'page' : undefined} ...=${attributes}>${content}</button>`;
+            return html`<button ref=${ref} type="button" class="cs-pagination__button" ?disabled=${control.disabled} aria-label=${control.label} aria-current=${control.current ? 'page' : undefined} ...=${attributes}>${content}</button>`;
         };
-        return html`<nav ref=${connect} class="cs-pagination flex items-center gap-1" aria-label=${label} tabindex="-1" ...=${rest}>${repeat(entries, entry => entry.key, entry => 'gap' in entry ? html`<span aria-hidden="true" class="px-1 text-muted-foreground">…</span>` : renderControl(entry))}</nav>`;
+        return html`<nav ref=${connect} class="cs-pagination" aria-label=${label} tabindex="-1" ...=${rest}>${repeat(entries, entry => entry.key, entry => 'gap' in entry ? html`<span aria-hidden="true" class="cs-pagination__gap">…</span>` : renderControl(entry))}</nav>`;
     }
     onCleanup() { this.generation++; this.controls.clear(); this.root = undefined; }
 }

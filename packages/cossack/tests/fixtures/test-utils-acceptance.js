@@ -30,7 +30,8 @@ export async function writeTestUtilitiesAcceptance(root) {
         const serverOnly='PRIVATE_TEST_UTILS_SERVER_SENTINEL';if(!serverOnly)throw Error();this.count++;return {count:this.count,viewer:this.user?.id};}
       render(){return html\`<main><span id="utility-count">\${this.count}</span><button id="utility-increment" @click=\${()=>this.increment()}>Increment</button></main>\`;}
     }`);
-  await write('src/pages/api/utility-audit.ts', `import {audit} from '../../UtilityService';export const GET=(c:any)=>c.json(audit);`);
+  await write('src/pages/api/utility-audit.ts', `import { defineApi } from '@cossackframework/framework/api';
+import {audit} from '../../UtilityService';export const GET=defineApi({handler:({c}:any)=>c.json(audit)});`);
 }
 export async function checkTestUtilitiesAcceptance(browser,origin,root) {
   const app=viewer=>createTestApp({fetch:request=>fetch(request)},{url:origin,headers:{'x-fixture-user':viewer}});

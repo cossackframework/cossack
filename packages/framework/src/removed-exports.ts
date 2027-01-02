@@ -15,6 +15,9 @@ const REMOVED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     configVariable: "configVariable() is gone. In a config file, read the variable with env('NAME', ''), or convert it with defineConfig() and a schema.",
     requireConfigVariable: "requireConfigVariable() is gone. In a config file, read the variable with env('NAME'), or convert it with defineConfig() and a schema.",
   },
+  '@cossackframework/framework/api-handler': {
+    createApiHandler: 'Export one handler for each method from a file in src/pages: export const GET = defineApi({ handler: ({ c }) => c.json({ ok: true }) }), with defineApi from @cossackframework/framework/api.',
+  },
 };
 const MENTION = new RegExp(`\\b(?:${Object.values(REMOVED).flatMap(names => Object.keys(names)).join('|')}|this\\s*\\.\\s*env)\\b`);
 const THIS_ENV = "this.env is gone. Read a binding with binding('DB'), or binding('DB', null) if it is optional, and a setting with config('app.name').";

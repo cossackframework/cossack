@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsWrite } from '#app/cms/content-api';
 import { noteChange, noteRemove } from '#app/cms/manage';
 
-export const PATCH = (c: Context) => answer(c, body => noteChange(c, c.req.param('id') ?? '', body), { write: true });
+export const PATCH = cmsWrite(({ c, params, body }) => noteChange(c, params.id, body));
 
-export const DELETE = (c: Context) => answer(c, () => noteRemove(c, c.req.param('id') ?? ''), { write: true });
+export const DELETE = cmsWrite(({ c, params }) => noteRemove(c, params.id));

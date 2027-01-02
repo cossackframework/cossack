@@ -166,10 +166,11 @@ it('builds a generated staging app and validates deployment without uploading', 
   `);
   await fs.mkdir(path.join(projectDir, 'src/pages/api/db'), { recursive: true });
   await fs.writeFile(path.join(projectDir, 'src/pages/api/db/migrate.ts'), `
+    import { defineApi } from '@cossackframework/framework/api';
     import { MigrationRunner, sql } from '@cossackframework/database';
     import { getRequestContext } from '@cossackframework/core';
     import migration from '../../../migrations/0001_create_notes';
-    export const POST = async c => {
+    export const POST = defineApi({ handler: async ({ c }) => {
       const orm = c.get('orm');
       const runner = new MigrationRunner(orm, [migration]);
       const applied = await runner.up();
@@ -180,11 +181,11 @@ it('builds a generated staging app and validates deployment without uploading', 
         await sql\`INSERT INTO notes VALUES (\${note}, 'migrated through the artifact', 'now')\`;
       }
       return c.json({ applied, history: history.map(entry => entry.name), note });
-    };
-    export const GET = async c => {
+    } });
+    export const GET = defineApi({ handler: async ({ c }) => {
       const rows = await sql\`SELECT id, body FROM notes\`;
       return c.json({ count: rows.rows.length });
-    };
+    } });
   `);
   await fs.writeFile(path.join(projectDir, 'src/pages/api/auth/login.ts'), `
     import { sql } from '@cossackframework/database';

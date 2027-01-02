@@ -18,11 +18,11 @@ function withPlace(diagnostic) {
 }
 
 /** Runs every local check and returns one list of problems. */
-export async function checkProject(root, { mode, hints = false } = {}) {
+export async function checkProject(root, { mode, info = false } = {}) {
   const inspect = scope => () => inspectProject(root, { scope, mode, check: true });
   const parts = {
     types: async () => ({ diagnostics: await compileTypes(root) }),
-    templates: async () => ({ diagnostics: checkProjectTemplates(root, { hints }).diagnostics.map(item => item.severity === 'hint' ? { ...item, severity: 'info' } : item) }),
+    templates: async () => ({ diagnostics: checkProjectTemplates(root).diagnostics }),
     'browser-code': () => findBrowserCodeProblems(root),
     routes: async () => ({ diagnostics: [...(await inspect('routes')()).diagnostics, ...await checkLinks(root)] }),
     providers: inspect('providers'),
@@ -43,7 +43,7 @@ export async function checkProject(root, { mode, hints = false } = {}) {
   const seen = new Set();
   const diagnostics = results.flatMap(([check, list]) => list.map(item => ({ check, ...withPlace(item) })))
     .filter(item => {
-      if (item.severity === 'info' && !hints) return false;
+      if (item.severity === 'info' && !info) return false;
       const key = [item.code, item.source, item.message].join('\n');
       return !seen.has(key) && seen.add(key);
     })

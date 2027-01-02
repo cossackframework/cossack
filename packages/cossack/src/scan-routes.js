@@ -153,7 +153,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
     if (routeStyle === 'http-handlers') {
       options = { transport: 'http', ssg: null, middlewares: 0, services: [], decoratorLine: null };
       method = 'ast';
-      reason = 'Functional HTTP handler module; component metadata does not apply.';
+      reason = 'HTTP endpoint; component metadata does not apply.';
       methods = { methods: [], method: 'not-applicable', reason, inheritance: { status: 'not-applicable', bases: [] } };
     }
     pages.push({
@@ -174,7 +174,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       clientMethods: methods.methods?.filter(entry => entry.kind === 'client') ?? [],
       strippedMethods: methods.methods?.filter(entry => entry.kind === 'stripped') ?? [],
       declarationDispatch: routeStyle === 'http-handlers'
-        ? { status: 'not-applicable', scope: 'Functional HTTP handlers do not use component dispatch.', members: [] }
+        ? { status: 'not-applicable', scope: 'HTTP endpoints do not use component dispatch.', members: [] }
         : resolveDeclarationDispatch(methods, page.filePath),
       members: methods.members ?? [],
       inheritance: methods.inheritance ?? { status: 'unresolved', bases: [] },

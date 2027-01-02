@@ -333,10 +333,10 @@ component(ToggleGroup, { label: 'Format', onValueChange: value => {
     void selected; void multiple;
 } });
 component(ToggleGroup, { label: 'Format', type: 'single', onValueChange: value => { const selected: string = value; void selected; } });
+// @ts-expect-error A group requires a label and items.
 component(ToggleGroup);
+// @ts-expect-error A group requires a label and items.
 component(ToggleGroup, undefined, 'Children');
-declare const optionalToggleProps: import('@cossackframework/ui').ToggleGroupProps | undefined;
-component(ToggleGroup, optionalToggleProps);
 
 import { Menubar, type MenubarMenu } from '@cossackframework/ui';
 const barMenus: readonly MenubarMenu[] = [{ value: 'file', label: 'File', items: [{ label: 'Save', onClick: event => { const button: HTMLButtonElement = event.currentTarget; void button; } }] }];

@@ -1,0 +1,66 @@
+@layer components {
+    .cs-command {
+        width: 100%;
+        max-width: 36rem;
+        max-height: calc(100dvh - 2rem);
+        margin: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: auto;
+        background-color: var(--popover);
+        box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        color: var(--popover-foreground);
+    }
+    .cs-command__header {
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+    }
+    .cs-command__input {
+        flex: 1;
+        min-width: 0;
+        padding: 0.75rem 1rem;
+        outline: none;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-command__close { padding: 0.5rem 0.75rem; }
+    .cs-command__list {
+        max-height: 300px;
+        padding: 0.5rem;
+        overflow-y: auto;
+    }
+    .cs-command__item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--radius) - 2px);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        cursor: pointer;
+    }
+    .cs-command__item[aria-selected="true"] {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+    .cs-command__item[aria-disabled="true"] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-command__group-label,
+    .cs-command__item-group {
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+    .cs-command__group-label { padding: 0.25rem 0.75rem; }
+    .cs-command__item-group { margin-right: 0.5rem; }
+    .cs-command__empty {
+        padding: 1.5rem 0.75rem;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: center;
+    }
+}

@@ -56,7 +56,7 @@ export class CommandPalette extends Cossack<CommandPaletteProps> {
             renderItem: item => {
                 const command = records.get(item.id)!;
                 return html`${command.icon ? component(Icon, { entry: command.icon, size: 16 }) : null}
-                    <span class="min-w-0 flex-1 break-words">${item.label}</span>
+                    <span class="cs-command-palette__label">${item.label}</span>
                     ${command.shortcut ? component(Kbd, { 'aria-hidden': true }, command.shortcut) : null}`;
             },
         })}</div>`;

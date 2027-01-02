@@ -360,6 +360,16 @@ function removedFormNames(source) {
   return [...found];
 }
 
+/** The TypeScript files of `src`, from the root of the project. */
+export async function sourceFiles(root) {
+  const files = [];
+  for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
+    const relative = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
+    if (entry.isFile() && /(?<!\.d)\.[cm]?tsx?$/.test(entry.name) && !relative.includes('/node_modules/')) files.push(relative);
+  }
+  return files.sort();
+}
+
 /** Plans the changes of `src` for this release. It writes nothing. */
 export async function planSourceMigration(root, planned = new Map(), { settingsOnly = false } = {}) {
   const writes = new Map();
@@ -368,12 +378,7 @@ export async function planSourceMigration(root, planned = new Map(), { settingsO
   const injected = [];
   const declared = new Set();
   const read = async relative => planned.get(relative) ?? await fs.readFile(path.join(root, relative), 'utf8');
-  const files = [];
-  for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
-    const relative = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
-    if (entry.isFile() && /(?<!\.d)\.[cm]?tsx?$/.test(entry.name) && !relative.includes('/node_modules/')) files.push(relative);
-  }
-  for (const file of files.sort()) {
+  for (const file of await sourceFiles(root)) {
     const text = await read(file);
     const settings = SETTINGS.test(text);
     if (settingsOnly ? !settings : !settings && !text.includes(CORE) && !text.includes(DATABASE) && !/\b(?:with|relations)\s*:\s*\[/.test(text)) continue;

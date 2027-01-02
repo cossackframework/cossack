@@ -1,4 +1,4 @@
-import { html, classMap, live, repeat, ifDefined } from '@cossackframework/renderer';
+import { html, live, repeat, ifDefined } from '@cossackframework/renderer';
 import { Cossack, Component, Client, ClientState } from '@cossackframework/core';
 import { DialogController, type DialogControlProps } from '../internal/dialog';
 import { ControlledValue } from '../native-attributes';
@@ -139,31 +139,31 @@ export class Command extends Cossack<CommandProps> {
         this.listed ||= this.isOpen;
         const filtered = this.listed ? this.getFiltered() : [], active = this.active(filtered);
         const option = (item: CommandItem) => html`<div id=${this.optionId(item.id)} role="option" aria-label=${item.label} aria-description=${ifDefined(item.description)} aria-selected=${item.id === active?.id} aria-disabled=${!!item.disabled}
-            class=${classMap({ 'cs-command__item flex items-center gap-2 px-3 py-2 text-sm rounded-md': true, 'bg-accent text-accent-foreground': item.id === active?.id, 'opacity-50 cursor-not-allowed': !!item.disabled, 'cursor-pointer': !item.disabled })}
+            class="cs-command__item"
             @pointerdown=${(event: PointerEvent) => event.preventDefault()}
             @pointermove=${() => { if (!item.disabled) this.activeId = item.id; }} @click=${() => this.selectItem(item.id)}>
-            ${!grouped && item.group ? html`<span class="text-xs text-muted-foreground mr-2">${item.group}</span>` : null}${renderItem ? renderItem(item) : item.label}
+            ${!grouped && item.group ? html`<span class="cs-command__item-group">${item.group}</span>` : null}${renderItem ? renderItem(item) : item.label}
         </div>`;
         return html`<dialog ref=${(element: Element) => this.connect(element as HTMLDialogElement)} id=${id} aria-label=${label}
-            class="cs-command m-auto p-0 w-full max-w-xl max-h-[calc(100dvh-2rem)] bg-popover text-popover-foreground rounded-lg border shadow-xl overflow-auto"
+            class="cs-command"
             ...=${{ ...rest, ...this.dialog.events() }}>
             <div data-dialog-panel class="cs-command__panel">
-                <div class="flex items-center border-b">
-                    <input id=${`${id}-search`} class="cs-command__input min-w-0 flex-1 px-4 py-3 text-sm bg-transparent outline-none"
+                <div class="cs-command__header">
+                    <input id=${`${id}-search`} class="cs-command__input"
                         type="text" role="combobox" aria-label=${searchLabel} aria-autocomplete="list" aria-haspopup="listbox"
                         aria-expanded=${this.isOpen} aria-controls=${`${id}-list`} aria-activedescendant=${active ? this.optionId(active.id) : undefined}
                         autocomplete="off" placeholder=${placeholder} .value=${live(this.searchText)} autofocus
                         @input=${(event: Event) => { this.searchText = (event.target as HTMLInputElement).value; this.activeId = undefined; this.props.onSearchChange?.(this.searchText); }}
                         @keydown=${(event: KeyboardEvent) => this.keydown(event)}>
-                    <button type="button" class="px-3 py-2" aria-label=${closeLabel} @click=${() => this.setOpen(false)}>×</button>
+                    <button type="button" class="cs-command__close" aria-label=${closeLabel} @click=${() => this.setOpen(false)}>×</button>
                 </div>
-                <div id=${`${id}-list`} role="listbox" aria-label=${label} class="cs-command__list max-h-[300px] overflow-y-auto p-2">
+                <div id=${`${id}-list`} role="listbox" aria-label=${label} class="cs-command__list">
                     ${grouped ? repeat(this.groups(filtered), group => group.name, group => html`<div role=${ifDefined(group.name ? 'group' : undefined)} aria-label=${ifDefined(group.name || undefined)}>
-                        ${group.name ? html`<div aria-hidden="true" class="px-3 py-1 text-xs text-muted-foreground">${group.name}</div>` : null}
+                        ${group.name ? html`<div aria-hidden="true" class="cs-command__group-label">${group.name}</div>` : null}
                         ${repeat(group.items, item => item.id, option)}
                     </div>`) : repeat(filtered, item => item.id, option)}
                 </div>
-                ${filtered.length || !this.listed ? null : html`<p role="status" class="px-3 py-6 text-center text-sm text-muted-foreground">${emptyLabel}</p>`}
+                ${filtered.length || !this.listed ? null : html`<p role="status" class="cs-command__empty">${emptyLabel}</p>`}
             </div>
         </dialog>`;
     }

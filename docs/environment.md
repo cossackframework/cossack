@@ -5,7 +5,7 @@ description: "Read Cloudflare bindings, such as a database or a bucket, with bin
 
 # Environment Bindings
 
-`binding(name)` returns a Cloudflare binding: a D1 database, a KV namespace, an R2 bucket or another service. It is a global function and works only on the server, for example in `init()`, `get()` or a `@Server()` method.
+`binding(name)` returns a Cloudflare binding: a D1 database, a KV namespace, an R2 bucket or another service. It is a global function and works only on the server, for example in `init()` or a `@Server()` method.
 
 ```typescript
 import { Cossack, Page, State } from '@cossackframework/core';

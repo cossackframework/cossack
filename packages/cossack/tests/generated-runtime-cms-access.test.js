@@ -41,7 +41,7 @@ const PAGES = [
   } },
   { prefix: 'dashboard/(cms)/content/[collection]/[id]/revisions/', allow: STAFF },
   { prefix: 'dashboard/(cms)/media/', allow: STAFF },
-  { prefix: 'dashboard/(cms)/media/new/', allow: STAFF, get: SIGNED_IN },
+  { prefix: 'dashboard/(cms)/media/new/', get: PUBLIC },
   { prefix: 'dashboard/(cms)/comments/', allow: STAFF },
   { prefix: 'dashboard/(cms)/terms/', allow: STAFF },
   { prefix: 'dashboard/(cms)/calendar/', allow: STAFF },

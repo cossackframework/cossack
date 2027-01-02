@@ -323,9 +323,9 @@ async function writeNodeOptimisticSse(root) {
   const pageFile=path.join(root,'src/pages/resource-check/optimistic-sse/index.ts');
   await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll("binding('DB')",'undefined').replace('Cossack<Env>','Cossack'));
   await fs.writeFile(path.join(root,'src/pages/api/rpc-check/optimistic-sse.ts'), `
-    import type {Context} from 'hono';
+    import { defineApi } from '@cossackframework/framework/api';
     import {audit} from '../../../private-sse-optimistic';
-    export const GET=async(c:Context)=>c.json(await audit());
+    export const GET=defineApi({handler:async({c})=>c.json(await audit())});
   `);
 }
 async function writeNodeOptimisticStreams(root) {
@@ -357,7 +357,7 @@ async function writeNodeOptimisticStreams(root) {
 }
 async function writeNodeLivePage(root) {
   await fs.mkdir(path.join(root, 'src/pages/live'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; }`);
+  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State, html } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; render() { return html\`<p>\${this.count}</p>\`; } }`);
 }
 async function checkApiContractRoutes(root) {
   const cli = await cossack(root, ['routes', '--json', '--full']);
@@ -893,11 +893,8 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
       render(){return html\`<p id="doc-path">\${this.path}</p>\`;}
     }
   `);
-  await write('src/pages/(account)/api/items/[id].ts', `import type {Context} from 'hono';
-    export const GET=(c:Context)=>c.json({handler:'functional',id:c.req.param('id')});
-  `);
-  await write('src/pages/api/init/[id].ts', `import {Cossack,Page} from '@cossackframework/core';
-    @Page() export default class InitApi extends Cossack { async init(){return this.c.json({handler:'class-init',id:this.c.req.param('id')});} }
+  await write('src/pages/(account)/api/items/[id].ts', `import { defineApi } from '@cossackframework/framework/api';
+export const GET=defineApi({handler:({c})=>c.json({id:c.req.param('id')})});
   `);
   for (const [file, marker] of [['(account)/error/index.ts', 'GROUP_ERROR'], ['error/index.ts', 'ROOT_ERROR'], ['404/index.ts', 'ROOT_NOT_FOUND']]) {
     await write('src/pages/' + file, `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
@@ -948,10 +945,8 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
     await browserExpect(page.locator('#order')).toHaveText('root,group,page');
     await page.goto(runtime.origin); await page.locator('#docs-link').click();
     await browserExpect(page.locator('#doc-path')).toHaveText('intro/雪/?#%');
-    for (const [name, handler] of [['items', 'functional'], ['init', 'class-init']]) {
-      const response = await fetch(runtime.origin + '/api/' + name + '/%E9%9B%AA%2Fa%3Fb%23c');
-      expect(response.status).toBe(200); expect(await response.json()).toEqual({ handler, id: '雪/a?b#c' });
-    }
+    const item = await fetch(runtime.origin + '/api/items/%E9%9B%AA%2Fa%3Fb%23c');
+    expect(item.status).toBe(200); expect(await item.json()).toEqual({ id: '雪/a?b#c' });
     const failed = await fetch(runtime.origin + '/users/fail');
     expect(failed.status).toBe(500); const body = await failed.text();
     expect(body).toContain('GROUP_ERROR'); expect(body).not.toContain('ROOT_ERROR'); expect(body).not.toContain('private-url-error');

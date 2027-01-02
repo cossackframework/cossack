@@ -72,9 +72,9 @@ export async function writeWorkerOptimisticRecovery(root) {
     }
   `);
   await write('src/pages/api/rpc-check/recovery.ts', `
-    import type { Context } from 'hono';
+    import { defineApi } from '@cossackframework/framework/api';
     import { auditCounter } from '../../../private-optimistic-recovery';
-    export const GET = async (c:Context) => c.json(await auditCounter(c.req.query('scope') ?? 'http'));
+    export const GET = defineApi({ handler: async ({ c }) => c.json(await auditCounter(c.req.query('scope') ?? 'http')) });
   `);
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/recovery/${transport}/index.ts`, `

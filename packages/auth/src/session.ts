@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import { endpoint, type EndpointHandler } from './endpoint';
 import { AuthError, type AuthErrorCode } from './errors';
 
 /** Do not put a session ID or token in `data`. */
@@ -39,7 +40,7 @@ export type AuthKit<User> = {
         'cossack.captureRealtimeIdentity'?: () => Promise<AuthRealtimeIdentity>;
     } }>;
     /** Accepts same-origin requests with a JSON object body only. */
-    createLoginHandler: (options: LoginHandlerOptions<User>) => MiddlewareHandler;
+    createLoginHandler: (options: LoginHandlerOptions<User>) => EndpointHandler;
     createSession?: SessionCreator<User>;
 };
 
@@ -180,8 +181,8 @@ export function createAuth<User>(provider: AuthProvider<User>): AuthKit<User> {
         await next();
     };
 
-    const createLoginHandler = (loginOptions: LoginHandlerOptions<User>): MiddlewareHandler => {
-        return async (c: Context) => {
+    const createLoginHandler = (loginOptions: LoginHandlerOptions<User>): EndpointHandler => {
+        return endpoint(async c => {
             if (!isSameOriginRequest(c)) {
                 await discardBody(c.req.raw);
                 return c.json({ error: 'Cross-site login requests are not allowed' }, 403);
@@ -221,7 +222,7 @@ export function createAuth<User>(provider: AuthProvider<User>): AuthKit<User> {
             });
 
             return response;
-        };
+        });
     };
 
     return { middleware, createLoginHandler, createSession: provider.createSession };

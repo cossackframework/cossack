@@ -86,6 +86,8 @@ export default class DashboardPage extends Cossack {
 }
 ```
 
+An [API route](./api-routes.md#the-user-and-services) gets a service with `await inject(DashboardService)`.
+
 If no layout above the consumer declares the service, the framework throws an error that names it. Services are not discovered automatically. They are usually kept in `src/services/`.
 
 ## Scope and Lifetime

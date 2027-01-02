@@ -38,11 +38,11 @@ function located(root, diagnostic) {
   return { ...diagnostic, file, source: `${file}:${diagnostic.line}:${diagnostic.column}` };
 }
 
-export function checkProjectTemplates(root, { hints = true } = {}) {
+export function checkProjectTemplates(root) {
   const { options, fileNames } = readProjectConfig(root);
   const program = ts.createProgram(fileNames, options);
   const files = program.getSourceFiles().filter((file) => isCheckedFile(root, file.fileName));
-  const diagnostics = files.flatMap((file) => checkTemplates(ts, program, file, { hints }).map((diagnostic) => located(root, diagnostic)));
+  const diagnostics = files.flatMap((file) => checkTemplates(ts, program, file).map((diagnostic) => located(root, diagnostic)));
   return { files: files.length, diagnostics };
 }
 
@@ -77,7 +77,7 @@ export function createTemplateChecker(root) {
         ? files.map((file) => program.getSourceFile(path.resolve(file))).filter(Boolean)
         : program.getSourceFiles();
       return selected.filter((file) => isCheckedFile(root, file.fileName))
-        .flatMap((file) => checkTemplates(ts, program, file, { hints: false }).map((diagnostic) => located(root, diagnostic)));
+        .flatMap((file) => checkTemplates(ts, program, file).map((diagnostic) => located(root, diagnostic)));
     },
     isChecked: (file) => isCheckedFile(root, path.resolve(file)),
     dispose() { service.dispose(); },

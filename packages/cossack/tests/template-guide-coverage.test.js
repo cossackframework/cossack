@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await fs.rm(directory, { recursive: true, force: true }); });
 
-it('typechecks every renderer and UI example and passes the template check without hints', async () => {
+it('typechecks every renderer and UI example and passes the template check', async () => {
   const paths = {};
   for (const example of examples) for (const specifier of importsOf(example.source)) paths[specifier] = [await publicEntry(specifier, 'types')];
   const program = ts.createProgram(examples.map(example => example.file), {

@@ -35,10 +35,8 @@ export type DashboardStatProps = Omit<GlobalAttributes<HTMLUListElement>, 'role'
     /** Text that says what the positive and negative colors mean. */
     toneLabels?: Partial<Record<Exclude<StatTone, 'neutral'>, string>>;
 };
-const COLUMNS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 md:grid-cols-3', 4: 'sm:grid-cols-2 md:grid-cols-4' } as const;
 const TRENDS: Record<StatTrend, string> = { up: 'Increase', down: 'Decrease', neutral: 'No change' };
 const TONES: Record<Exclude<StatTone, 'neutral'>, string> = { positive: 'Favorable', negative: 'Unfavorable' };
-const COLORS: Record<StatTone, string> = { neutral: 'text-muted-foreground', positive: 'text-success-text', negative: 'text-destructive' };
 
 @Component()
 export class DashboardStat extends Cossack<DashboardStatProps> {
@@ -73,22 +71,22 @@ export class DashboardStat extends Cossack<DashboardStatProps> {
             } else {
                 if (typeof stat.change !== 'string' || !stat.change.trim()) throw new Error('DashboardStat change must be nonempty text.');
                 if (stat.trend !== undefined && !Object.hasOwn(TRENDS, stat.trend)) throw new Error('DashboardStat trend must be up, down or neutral.');
-                if (stat.tone !== undefined && !Object.hasOwn(COLORS, stat.tone)) throw new Error('DashboardStat tone must be positive, negative or neutral.');
+                if (stat.tone !== undefined && !['positive', 'negative', 'neutral'].includes(stat.tone)) throw new Error('DashboardStat tone must be positive, negative or neutral.');
             }
         }
-        return html`<ul role="list" class="cs-dashboard-stat grid grid-cols-1 ${COLUMNS[columns]} gap-4 m-0 p-0 list-none" ...=${root}>
+        return html`<ul role="list" class=${`cs-dashboard-stat cs-dashboard-stat--columns-${columns}`} ...=${root}>
             ${repeat<StatItem>(stats, stat => stat.id, stat => {
                 const tone = stat.tone ?? 'neutral';
-                return html`<li data-stat-id=${stat.id} class="cs-block__stat-card min-w-0">
-                    ${component(Card, { padding: 'default', class: 'h-full min-w-0' }, html`<div class="flex items-start gap-3 min-w-0">
-                        <dl class="min-w-0 flex-1 break-words">
-                            <dt class="text-sm text-muted-foreground">${stat.label}</dt>
-                            <dd class="text-2xl font-bold text-foreground mt-1">${stat.value}</dd>
-                            ${stat.change !== undefined ? html`<dd class=${`cs-dashboard-stat__change text-xs font-medium mt-1 ${COLORS[tone]}`}>
+                return html`<li data-stat-id=${stat.id} class="cs-block__stat-card">
+                    ${component(Card, { padding: 'default', class: 'cs-dashboard-stat__card' }, html`<div class="cs-dashboard-stat__content">
+                        <dl class="cs-dashboard-stat__text">
+                            <dt class="cs-dashboard-stat__label">${stat.label}</dt>
+                            <dd class="cs-dashboard-stat__value">${stat.value}</dd>
+                            ${stat.change !== undefined ? html`<dd class=${`cs-dashboard-stat__change cs-dashboard-stat__change--${tone}`}>
                                 ${stat.trend ? html`<span>${trends[stat.trend]}: </span>` : null}${stat.change}${tone !== 'neutral' ? html`<span> · ${tones[tone]}</span>` : null}
                             </dd>` : null}
                         </dl>
-                        ${stat.icon ? html`<span aria-hidden="true" class="size-10 rounded-lg bg-muted inline-flex items-center justify-center text-muted-foreground shrink-0">
+                        ${stat.icon ? html`<span aria-hidden="true" class="cs-dashboard-stat__icon">
                             ${component(Icon, { entry: stat.icon, size: 20 })}
                         </span>` : null}
                     </div>`)}

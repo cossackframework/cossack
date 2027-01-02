@@ -43,7 +43,6 @@ it('renders labelled SVG status text or a decorative spinner without a focus sto
     expect(output).toContain('role="status"');
     expect(output).toContain('r="10.5"');
     expect(output).toContain('focusable="false"');
-    expect(output).toContain('motion-reduce:animate-none');
     expect(output.slice(0, output.indexOf('>'))).not.toMatch(/\s(?:label|size|stroke)=/);
 });
 it.each([{size:0}, {size:Infinity}, {size:Number.MAX_VALUE}, {stroke:0}, {stroke:20}, {stroke:-1}, {label:''}, {label:' '}])('rejects invalid spinner geometry or names', props => {

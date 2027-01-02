@@ -61,7 +61,6 @@ export class CossackElement<Props extends Record<string, any> = Record<string, a
   public get hydrationMetadata(): HydrationDiagnosticMetadata | undefined { return undefined; }
   static properties: PropertyDeclarations = {};
   static readonly _isCossackElement = true;
-  static components: Record<string, typeof CossackElement> = {};
   static styles?: CSSResultGroup;
 
   public children: unknown = null;

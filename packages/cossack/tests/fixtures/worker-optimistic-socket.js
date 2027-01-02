@@ -79,14 +79,15 @@ export async function writeWorkerOptimisticSocket(root) {
     }
   `);
   await write('src/pages/api/rpc-check/socket.ts', `
+    import { defineApi } from '@cossackframework/framework/api';
     import type { Context } from 'hono';
     import { initialize, read } from '../../../private-socket-recovery';
-    export const GET=async(c:Context<{Bindings:Env}>)=>{
+    export const GET=defineApi({handler:async({c}: { c: Context<{Bindings:Env}> })=>{
       const counter=await read(c.env.DB);
       const operations=await c.env.DB.prepare('SELECT id,released,settled FROM socket_operations ORDER BY id').all();
       return c.json({...counter,operations:operations.results});
-    };
-    export const POST=async(c:Context<{Bindings:Env}>)=>{
+    }});
+    export const POST=defineApi({handler:async({c}: { c: Context<{Bindings:Env}> })=>{
       if(c.req.query('disconnect')) {
         const stub=c.env.COSSACK_OBJECT.get(c.env.COSSACK_OBJECT.idFromString(c.req.query('disconnect')!));
         return stub.fetch('https://object/__test_drop');
@@ -94,7 +95,7 @@ export async function writeWorkerOptimisticSocket(root) {
       await initialize(c.env.DB);
       await c.env.DB.prepare('UPDATE socket_operations SET released=1 WHERE id=?').bind(c.req.query('id')).run();
       return c.json({released:true});
-    };
+    }});
   `);
   await write('src/SocketRecoveryObject.ts', `
     import { AppDurableObject } from '@cossackframework/framework/DurableObject';

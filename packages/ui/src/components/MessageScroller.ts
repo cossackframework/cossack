@@ -92,14 +92,14 @@ export class MessageScroller extends Cossack<MessageScrollerProps> {
                 }
             }),
         };
-        return html`<div class="cs-message-scroller relative h-full min-h-0 min-w-0" ...=${rest} id=${id}>
-            <div class="cs-message-scroller__viewport h-full overflow-y-auto min-w-0 focus-visible:ring-2 focus-visible:ring-ring"
+        return html`<div class="cs-message-scroller" ...=${rest} id=${id}>
+            <div class="cs-message-scroller__viewport"
                 ...=${attributes} style=${scrollStyle} id=${`${id}-viewport`} role="region" aria-label=${label} tabindex="0"
                 ref=${(element: Element) => this.connect(element as HTMLDivElement)}>
-                <div class="cs-message-scroller__content flex flex-col gap-3 p-4 min-w-0" ref=${(element: Element) => { this.content = element as HTMLDivElement; }}>${this.children}</div>
+                <div class="cs-message-scroller__content" ref=${(element: Element) => { this.content = element as HTMLDivElement; }}>${this.children}</div>
             </div>
             ${this.showJump ? html`<button
-                class="cs-message-scroller__jump absolute bottom-4 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 max-w-[calc(100%-2rem)] px-3 py-1.5 text-sm font-medium rounded-full bg-popover text-popover-foreground border shadow-lg cursor-pointer hover:bg-accent hover:text-accent-foreground outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors motion-reduce:transition-none disabled:opacity-50 disabled:cursor-not-allowed z-10"
+                class="cs-message-scroller__jump"
                 ...=${{ ...jumpProps, '@click': scrollerListener(jumpProps?.['@click'], event => { if (!(event.currentTarget as HTMLButtonElement).matches(':disabled')) this.scrollToBottom(); }) }}
                 type="button" aria-controls=${`${id}-viewport`} ref=${(element: Element) => { this.jumpButton = element as HTMLButtonElement; }}>${jumpLabel}</button>` : null}
         </div>`;

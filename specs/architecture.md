@@ -68,7 +68,7 @@ On a WebSocket page, a `@State` change queues a microtask that broadcasts the pr
 
 `framework/src/vite-security-plugin.ts` changes the client build only.
 
-- Methods are server-only unless marked. `@Server` methods, `init()` and `get()` become RPC stubs. An event handler without a decorator stops the build, so every endpoint is visible in the source.
+- Methods are server-only unless marked. `@Server` methods and `init()` become RPC stubs. An event handler without a decorator stops the build, so every endpoint is visible in the source.
 - Kept: `@Client`, `@Optimistic`, `@Shared` and `@OnEvent` methods, accessors, and the lifecycle methods in `BUILTIN_METHODS`.
 - The client build registers the server methods through an injected `__registerServerOnlyMethods()`. Stubs look up `this.__cossack_proxies`.
 - `@Shared` methods run on both sides and are never RPC actions.
@@ -83,8 +83,9 @@ Core imports the private `#cossack-environment` entry. Its browser condition set
 ## Routes
 
 - `core/routes` builds URLs. The ID of a page or layout is a hash of its path, so it stays the same between builds. `framework/route-ids` owns route identity, layout ancestry and 404 selection. The Node-only `route-codegen` scans files for Vite and the CLI and writes `.cossack/routes.ts`.
-- Every module under `/api` is an endpoint. Elsewhere, a module is an endpoint when it exports a handler function or HTTP method functions and no component.
-- Only authored methods become HTTP handlers. Lookup stops before the Cossack base prototype, so a framework default never exposes a verb.
+- A module is an endpoint when it exports `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. Each handler has the mark `Symbol.for('cossack.endpoint')`, which `defineApi`, `defineMcp` and the handlers of `auth` set and `RateLimit` keeps. `framework/endpoint` refuses an unmarked handler, a default function and a class without `render()` at registration. The build and `cossack check` report the cases that the source shows (`findEndpointMistake`).
+- `core/removed-methods` lists the lifecycle methods that no longer exist, with their replacement.
+- Only authored methods of a page become form handlers. Lookup stops before the Cossack base prototype, so a framework default never exposes a verb.
 - 404 and error components are found by source path and have no public URL.
 - `createApp({ isPluginActive })` decides per request whether a plugin's pages, handlers and RPC targets answer. An inactive plugin answers like an unknown URL before its guards run. Without the option, plugin routes are always live.
 - `framework/api` owns declared HTTP contracts (`defineApi`). Parsing and authorization run before the handler, and the output schema runs before serialization.

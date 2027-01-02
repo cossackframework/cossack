@@ -1,8 +1,5 @@
-import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 
-@Page({ transport: 'http' })
-export default class AddMedia extends Cossack {
-    async get() {
-        return this.c.redirect('/dashboard/media?upload=1');
-    }
-}
+export const GET = defineApi({ handler: async ({ c }) => {
+    return c.redirect('/dashboard/media?upload=1');
+} });

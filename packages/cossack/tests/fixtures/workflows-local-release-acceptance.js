@@ -38,14 +38,15 @@ export async function writeLocalWorkflowsAcceptance(root) {
  return inspected;}
  `);
  await write('src/pages/api/workflow.ts',`
+ import { defineApi } from '@cossackframework/framework/api';
  import {createApproval} from '../../workflows/index';
- export const POST=async(c:any)=>{const body=await c.req.json();const client=createApproval(c.env);try{
+ export const POST=defineApi({handler:async({c}:any)=>{const body=await c.req.json();const client=createApproval(c.env);try{
  if(body.op==='invoke'){await c.env.DB.exec('CREATE TABLE IF NOT EXISTS effects(id TEXT,kind TEXT,n INTEGER,PRIMARY KEY(id,kind))');return c.json(await client.invoke({reference:'fixture',mode:body.mode??'approval'},{key:body.key,scope:{tenantId:'trusted-fixture',actorId:'fixture-user'}}));}
  if(body.op==='inspect')return c.json(await client.inspect(body.identity));
  if(body.op==='event'){await client.sendEvent(body.identity,'approved',body.payload);return c.json({ok:true});}
  if(body.op==='pause')await client.pause(body.identity);else if(body.op==='resume')await client.resume(body.identity);else if(body.op==='terminate')await client.terminate(body.identity);else if(body.op==='audit')return c.json((await c.env.DB.prepare('SELECT kind,n FROM effects WHERE id=? ORDER BY kind').bind(body.identity.id).all()).results);
  return c.json({ok:true});
- }catch(error){return c.json({code:(error as {code?:string}).code??'WORKFLOW_FIXTURE_FAILED'},400);}};
+ }catch(error){return c.json({code:(error as {code?:string}).code??'WORKFLOW_FIXTURE_FAILED'},400);}}});
  `);
 }
 export async function checkLocalWorkflowsAcceptance(makeRuntime) {

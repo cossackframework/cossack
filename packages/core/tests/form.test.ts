@@ -41,7 +41,7 @@ async function post(pairs: [string, string][], Component: typeof Page = Page) {
   let page!: Page;
   app.post('/edit', async c => {
     page = new Component();
-    await page.bootstrap({ context: c as unknown as Context, skipInit: true, skipGet: true });
+    await page.bootstrap({ context: c as unknown as Context, skipInit: true });
     return page.post();
   });
   const response = await app.request('/edit?tab=1', { method: 'POST', body, headers: { 'content-type': 'multipart/form-data; boundary=X' } });

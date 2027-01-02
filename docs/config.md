@@ -28,7 +28,7 @@ config('search.limits.perPage');   // 20
 | A variable or a secret | `env('SEARCH_URL')` | A file in `src/config/` |
 | A binding, such as a database | [`binding('DB')`](./environment.md) | Your application code |
 
-`config`, `env` and `binding` are global functions, so you do not import them. They exist only on the server: in `@Server` methods, `init()`, `get()`, middleware and API routes.
+`config`, `env` and `binding` are global functions, so you do not import them. They exist only on the server: in `@Server` methods, `init()`, middleware and API routes.
 
 The file must export a function, because Cloudflare variables exist only during a request. The function runs for every request and cannot be async.
 

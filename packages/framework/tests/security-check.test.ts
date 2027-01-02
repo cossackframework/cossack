@@ -117,6 +117,25 @@ it.each(['export default function Home() { return html`<h1>Hi</h1>`; }', 'export
   expect(await mistakes()).toEqual([['COSSACK_PAGE_NOT_A_CLASS', 'error', 2]]);
 });
 
+it.each([
+  ['a default function', 'src/pages/api/a.ts', '\nexport default c => c.text("x");', 'COSSACK_ENDPOINT_FORM', 2, 'as default'],
+  ['a plain function', 'src/pages/api/a.ts', '\nexport async function POST(c) {}', 'COSSACK_ENDPOINT_FORM', 2, 'POST is a plain function'],
+  ['a class without render()', 'src/pages/feed/index.ts', "import { Cossack } from '@cossackframework/core';\nexport default class Feed extends Cossack { init() {} }", 'COSSACK_ENDPOINT_FORM', 2, 'Feed has no render()'],
+  ['get() in a page', 'src/pages/index.ts', page('  async get() {}'), 'COSSACK_METHOD_REMOVED', 9, '.get() is not a lifecycle method'],
+])('refuses %s and names the replacement', async (_name, path, source, code, line, message) => {
+  file(path, source);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics).toMatchObject([{ code, severity: 'error', file: path, line, message: expect.stringContaining(message) }]);
+  expect(diagnostics[0]!.message).toContain('defineApi');
+  expect(diagnostics[0]!.message).not.toContain(root);
+});
+
+it('accepts endpoints, and a layout without render()', async () => {
+  file('src/pages/api/a.ts', "import { defineApi } from '@cossackframework/framework/api';\nimport { mine } from '@/mine';\nexport const GET = defineApi({ handler: () => new Response() });\nexport const POST = mine(() => 1);");
+  file('src/pages/layout.ts', "import { Cossack } from '@cossackframework/core';\nexport default class Root extends Cossack {}");
+  expect(await mistakes()).toEqual([]);
+});
+
 it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async name => {
   file('src/pages/index.ts', page(`  @Server() ${name}() {}`));
   const { diagnostics } = await findBrowserCodeProblems(root);

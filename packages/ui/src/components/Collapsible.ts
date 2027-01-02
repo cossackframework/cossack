@@ -39,10 +39,10 @@ export class Collapsible extends Cossack<CollapsibleProps> {
         restoreDisclosureFocus(open, this.wrapperRef.value, this.triggerButton);
 
         return html`
-            <div id=${id} class="cs-collapsible w-full" ...=${rest}>
+            <div id=${id} class="cs-collapsible" ...=${rest}>
                 <button ref=${(element: Element) => { this.triggerButton = element as HTMLButtonElement; }}
                     type="button" id=${`${id}-trigger`} ?disabled=${disabled} aria-expanded=${open} aria-controls=${`${id}-panel`}
-                    class="cs-collapsible__trigger inline-flex items-center rounded-md border px-3 py-2 text-sm focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="cs-collapsible__trigger"
                     ...=${{ ...triggerProps, '@click': disclosureClick(triggerProps['@click'], () => this.toggle()) }}>${trigger}</button>
                 <div id=${`${id}-panel`} ...=${panelProps} class="cs-collapsible__content-wrapper" ref=${this.wrapperRef}
                     style=${disclosureStyle(open)} hidden=${disclosureHidden(open, disabled)} @beforematch=${() => this.revealed()}>

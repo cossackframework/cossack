@@ -1,0 +1,11 @@
+@layer components {
+    .cs-skeleton {
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--muted);
+        animation: cs-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .cs-skeleton--circle { border-radius: 9999px; }
+    @keyframes cs-pulse {
+        50% { opacity: 0.5; }
+    }
+}

@@ -1,0 +1,33 @@
+@layer components {
+    .cs-data-table > :not(:last-child) { margin-bottom: 0.75rem; }
+    .cs-data-table__toolbar,
+    .cs-data-table__pages {
+        display: flex;
+        gap: 0.75rem;
+    }
+    .cs-data-table__toolbar { flex-wrap: wrap; }
+    .cs-data-table__field,
+    .cs-data-table__button {
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--input);
+        border-radius: calc(var(--radius) - 2px);
+    }
+    .cs-data-table__field { background-color: var(--background); }
+    .cs-data-table__button[aria-disabled="true"] { opacity: 0.5; }
+    .cs-data-table__scroll { overflow: auto; }
+    .cs-data-table__table {
+        width: 100%;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-data-table__cell {
+        padding: 0.5rem;
+        border-bottom-width: 1px;
+    }
+    th.cs-data-table__cell { text-align: left; }
+    .cs-data-table__checkbox {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--primary);
+    }
+}

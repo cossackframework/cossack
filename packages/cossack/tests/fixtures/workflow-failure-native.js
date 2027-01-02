@@ -40,15 +40,16 @@ return {approved:decision.approved,reference:input.reference};
 `);
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
     await fs.writeFile(path.join(root, 'src/pages/api/workflow.ts'), `
+import { defineApi } from '@cossackframework/framework/api';
 import {createApproval} from '../../workflows/index';
-export const POST=async(c:any)=>{const body=await c.req.json();const client=createApproval(c.env);try{
+export const POST=defineApi({handler:async({c}:any)=>{const body=await c.req.json();const client=createApproval(c.env);try{
 if(body.op==='invoke'){await c.env.DB.exec('CREATE TABLE IF NOT EXISTS effects(id TEXT,kind TEXT,n INTEGER,PRIMARY KEY(id,kind))');return c.json(await client.invoke({reference:'fixture',mode:body.mode??'approval'},{key:body.key,scope:{tenantId:'trusted-fixture',actorId:'fixture-user'}}));}
 if(body.op==='inspect')return c.json(await client.inspect(body.identity));
 if(body.op==='nativeStatus')return c.json({status:(await (await c.env.WORKFLOWS.get(body.identity.id)).status()).status});
 if(body.op==='event'){await client.sendEvent(body.identity,'approved',body.payload);return c.json({ok:true});}
 if(body.op==='pause')await client.pause(body.identity);else if(body.op==='resume')await client.resume(body.identity);else if(body.op==='audit')return c.json((await c.env.DB.prepare('SELECT kind,n FROM effects WHERE id=? ORDER BY kind').bind(body.identity.id).all()).results);else return c.json({code:'WORKFLOW_FIXTURE_OPERATION_INVALID'},400);
 return c.json({ok:true});
-}catch(error){return c.json({code:(error as {code?:string}).code??'WORKFLOW_FIXTURE_FAILED'},400);}};
+}catch(error){return c.json({code:(error as {code?:string}).code??'WORKFLOW_FIXTURE_FAILED'},400);}}});
 `);
     const require = createRequire(path.join(root, 'package.json'));
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');

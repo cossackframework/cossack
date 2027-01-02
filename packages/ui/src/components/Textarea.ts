@@ -11,18 +11,6 @@ export type TextareaProps = TextareaAttributes & {
     rows?: number;
 }
 
-const VARIANTS: Record<NonNullable<TextareaProps["variant"]>, string> = {
-    default: "",
-    error:
-        "border-destructive focus-visible:ring-destructive/20 aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-};
-
-const SIZES: Record<NonNullable<TextareaProps["size"]>, string> = {
-    default: "px-3 py-2 text-base md:text-sm",
-    sm: "rounded-md px-2 text-sm",
-    lg: "rounded-md px-4 text-base",
-};
-
 @Component()
 export class Textarea extends Cossack<TextareaProps> {
     render() {
@@ -36,17 +24,7 @@ export class Textarea extends Cossack<TextareaProps> {
         const classes = classMap({
             "cs-textarea": true,
             [`cs-textarea--${variant}`]: true,
-            [`cs-textarea--${size}`]: true,
-            "w-full min-w-0 rounded-md border bg-transparent": true,
-            "shadow-xs outline-none": true,
-            "transition-[color,box-shadow]": true,
-            "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]": true,
-            "aria-invalid:border-destructive aria-invalid:ring-destructive/20": true,
-            "placeholder:text-muted-foreground": true,
-            "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50": true,
-            "resize-y": true,
-            [VARIANTS[variant]]: true,
-            [SIZES[size]]: true,
+            [`cs-textarea--${size}`]: size !== "default",
         });
 
         return html`

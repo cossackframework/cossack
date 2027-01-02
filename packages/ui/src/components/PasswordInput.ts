@@ -1,5 +1,5 @@
 import type { PasswordAttributes, ControlEvent } from "../native-attributes";
-import { html, classMap, component, live, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
+import { html, component, live, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
 import {
     Cossack,
     Component,
@@ -28,12 +28,6 @@ export type PasswordInputProps = PasswordAttributes & {
     hideLabel?: string;
 }
 
-const SIZES: Record<NonNullable<PasswordInputProps["size"]>, string> = {
-    default: "h-9 px-3 py-1 text-base md:text-sm",
-    sm: "h-8 rounded-md px-2 text-sm",
-    lg: "h-10 rounded-md px-4 text-base",
-};
-
 @Component()
 export class PasswordInput extends Cossack<PasswordInputProps> {
     @ClientState() private revealed = false;
@@ -58,32 +52,21 @@ export class PasswordInput extends Cossack<PasswordInputProps> {
         const shown = parentRender ? value : this.inputRef.value?.value ?? value;
 
         return html`
-            <div class="cs-password-input relative inline-block w-full">
+            <div class="cs-password-input">
                 <input
                     ref=${this.inputRef}
                     type=${this.revealed ? "text" : "password"}
                     placeholder=${placeholder}
                     autocomplete=${autocomplete}
                     ?disabled=${disabled}
-                    class=${classMap({
-                        "cs-password-input__field": true,
-                        [`cs-password-input--${size}`]: true,
-                        "w-full rounded-md border bg-transparent": true,
-                        "text-base shadow-xs outline-none md:text-sm": true,
-                        "transition-[color,box-shadow]": true,
-                        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]": true,
-                        "aria-invalid:border-destructive aria-invalid:ring-destructive/20": true,
-                        "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50": true,
-                        "pr-10": true,
-                        [SIZES[size]]: true,
-                    })}
+                    class=${`cs-password-input__field cs-password-input--${size}`}
                     @input=${inputHandler}
                     ...=${value === undefined ? rest : { ...rest, '.value': live(shown) }}
                 />
                 <button
                     type="button"
                     ?disabled=${disabled}
-                    class="cs-password-input__toggle absolute right-2 top-1/2 -translate-y-1/2 size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer border-none bg-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] [&_svg]:size-4 [&_svg]:shrink-0"
+                    class="cs-password-input__toggle"
                     aria-label=${this.revealed ? hideLabel : showLabel}
                     aria-controls=${rest.id}
                     aria-pressed=${this.revealed}

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '../src/api';
 import { html } from '@cossackframework/renderer';
 
 const { registry, guarded } = vi.hoisted(() => ({
@@ -22,7 +23,7 @@ const feed = vi.fn((c: any) => c.text('plugin feed'));
 registry.pages['/src/pages/[...path]/index.ts'] = { default: CatchAll };
 registry.pages['/src/pages/events/index.ts'] = { default: Events };
 registry.layouts['/src/pages/events/layout.ts'] = { default: Area };
-registry.pages['/src/pages/events/feed/index.ts'] = { GET: feed };
+registry.pages['/src/pages/events/feed/index.ts'] = { GET: defineApi({ handler: ({ c }) => feed(c) }) };
 registry.owners['/src/pages/events/index.ts'] = 'events';
 registry.owners['/src/pages/events/feed/index.ts'] = 'events';
 const { createApp } = await import('../src/router');
