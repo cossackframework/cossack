@@ -112,19 +112,11 @@ describe('framework publication contract', () => {
     expect(Object.keys(frameworkPackage.dependencies).sort()).toEqual([
       '@cossackframework/core',
       '@cossackframework/renderer',
-      '@types/mdast',
-      'rehype-raw',
-      'rehype-slug',
-      'rehype-stringify',
-      'remark-frontmatter',
-      'remark-gfm',
-      'remark-parse',
-      'remark-rehype',
-      'remark-sugar-high',
-      'remark-toc',
+      'github-slugger',
+      'markdown-it',
       'rolldown',
-      'unified',
-      'vfile-matter',
+      'sugar-high',
+      'yaml',
     ]);
     for (const name of [
       '@cossackframework/solar-icons',
