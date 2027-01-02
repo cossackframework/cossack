@@ -23,8 +23,8 @@ export async function writeHydrationDiagnosticsAcceptance(root) {
     @Page({transport:'http',services:[HydrationService]})export default class HydrationLayout extends Cossack { @Inject(HydrationService)service!:HydrationService;
       render(){return html\`<aside><span id="hydration-service">\${this.service.clicks}</span><span id="hydration-marker">\${this.service.marker}</span></aside>\${this.children}\`;} }
   `);
-  const pageSource=name=>`import { Cossack, Page, State, Inject, server$, html, component } from '@cossackframework/core';
-    import {HydrationService,loadOnce} from '../../HydrationService';import HydrationChild from '../../components/HydrationChild';import ClientOnlyChild from '../../components/ClientOnlyChild';
+  const pageSource=(name,up='../..')=>`import { Cossack, Page, State, Inject, server$, html, component } from '@cossackframework/core';
+    import {HydrationService,loadOnce} from '${up}/HydrationService';import HydrationChild from '${up}/components/HydrationChild';import ClientOnlyChild from '${up}/components/ClientOnlyChild';
     @Page({transport:'http'})export default class ${name} extends Cossack { @State() count=2; @Inject(HydrationService)service!:HydrationService;
       loaded=server$(async()=>loadOnce(),{initial:{loaded:false}});
       render(){return html\`<main id="hydration-main"><h1>Hydration acceptance</h1><span id="hydration-loaded">\${this.loaded.loaded}</span><span id="hydration-count">\${this.count}</span>
@@ -32,7 +32,7 @@ export async function writeHydrationDiagnosticsAcceptance(root) {
       \${component(HydrationChild)}\${component(ClientOnlyChild)}<a id="hydration-next" href="/hydration/next">Next</a></main>\`;}
     }`;
   await write('src/pages/hydration/index.ts',pageSource('HydrationPage'));
-  await write('src/pages/hydration/next/index.ts',pageSource('HydrationNext'));
+  await write('src/pages/hydration/next/index.ts',pageSource('HydrationNext','../../..'));
   await write('src/pages/api/hydration-loads.ts', `import { defineApi } from '@cossackframework/framework/api';
 import {resourceLoads} from '../../HydrationService';export const GET=defineApi({handler:({c}:any)=>c.json({loads:resourceLoads})});`);
 }

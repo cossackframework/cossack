@@ -179,7 +179,8 @@ it('keeps one warm inspection worker without returning stale project facts', asy
   const codes = result => result.diagnostics.map(item => item.code);
   const routes = await runner.run({ scope: 'routes' });
   expect(routes.data.routes.map(page => page.route)).not.toContain('/about');
-  await fs.writeFile(path.join(root, 'src/pages/about.ts'), `import { Cossack, Page } from '@cossackframework/core';
+  await fs.mkdir(path.join(root, 'src/pages/about'));
+  await fs.writeFile(path.join(root, 'src/pages/about/index.ts'), `import { Cossack, Page } from '@cossackframework/core';
     @Page({transport:'http'}) export default class About extends Cossack { render(){return null;} }`);
   const updated = await runner.run({ scope: 'routes' });
   expect(updated.data.routes.map(page => page.route)).toContain('/about');

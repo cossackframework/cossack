@@ -37,10 +37,10 @@ export default class Broken extends Cossack {
   expect(broken.ok).toBe(false);
   const found = broken.diagnostics.map(({ check: name, code, source, severity }) => `${name} ${severity} ${code} ${source}`);
   expect(found).toEqual(expect.arrayContaining([
-    expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:6:/),
-    expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:13:/),
+    expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:5:/),
+    expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:12:/),
     expect.stringMatching(/^browser-code error COSSACK_HANDLER_UNDECORATED src\/pages\/broken\/index\.ts:/),
-    'browser-code warning COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:10',
+    'browser-code warning COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:9',
   ]));
   expect((await check(root, ['routes'])).data.scope).toBe('routes');
 }, 180_000);
