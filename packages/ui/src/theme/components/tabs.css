@@ -1,9 +1,4 @@
 @layer components {
-    .cs-tabs__indicator`) is absolutely positioned
-     * and animated via JS-measured offsetLeft/offsetWidth + CSS transition.
-     * The pill variant slides a rounded bg; the underline variant slides a 2px
-     * bottom border. Vertical orientation slides vertically.
-     */
     .cs-tabs__indicator {
         will-change: left, width, top, height;
     }
@@ -22,6 +17,4 @@
             transform: translateY(0);
         }
     }
-
-    /* Vertical tabs: slide-in from the left instead of from below */
 }
