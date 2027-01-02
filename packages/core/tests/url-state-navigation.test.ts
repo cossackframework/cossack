@@ -2,13 +2,13 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientStore, Page, State } from '../src/shared/decorators';
+import { ClientState, Page, State } from '../src/shared/decorators';
 import { defineUrlState, url } from '../src/shared/url-state';
 
 const filters = defineUrlState({ page: url.integer({ default: 1, min: 1 }) });
 @Page({ transport: 'http' }) class Draft extends Cossack {
     @ClientState() file: File | undefined = undefined;
-    @ClientStore() draft = { text: '', nested: { count: 0 } };
+    @ClientState() draft = { text: '', nested: { count: 0 } };
     @State() result = 'server';
 }
 class Inherited extends Draft {}
@@ -20,11 +20,11 @@ it('forks unconsumed class-bound capabilities after owner disposal with independ
     const previous = new Inherited();
     await previous.bootstrap({ initialState: state(), skipInit: true, deferMount: true });
     const file = new File(['hidden'], 'hidden.txt');
-    previous.file = file; previous.draft.text = 'hidden';
-    const oldProxy = previous.draft;
+    previous.file = file; previous.draft = { ...previous.draft, text: 'hidden' };
+    const oldDraft = previous.draft;
     const token = previous._frameworkCaptureClientDraft()!;
     previous.destroy();
-    oldProxy.text = 'obsolete';
+    oldDraft.text = 'obsolete';
     expect(Inherited._frameworkForkClientDraft({})).toBeUndefined();
     expect(Draft._frameworkForkClientDraft(token)).toBeUndefined();
     const first = Inherited._frameworkForkClientDraft(token)!;
@@ -35,7 +35,7 @@ it('forks unconsumed class-bound capabilities after owner disposal with independ
     expect(right._frameworkRestoreClientDraft(second)).toBe(true);
     expect(original._frameworkRestoreClientDraft(token)).toBe(true);
     for (const instance of [left, right, original]) instance.connectedCallback();
-    left.draft.text = 'new left';
+    left.draft = { ...left.draft, text: 'new left' };
     expect(right.draft.text).toBe('hidden'); expect(original.draft.text).toBe('hidden');
     for (const instance of [left, right, original]) { expect(instance.file).toBe(file); instance.destroy(); }
 });
@@ -43,7 +43,7 @@ it('forks unconsumed class-bound capabilities after owner disposal with independ
 it('restores renderer-created child drafts before mount and releases the consumed initialization map', async () => {
     const previous = new Inherited();
     await previous.bootstrap({ initialState: state(), skipInit: true, deferMount: true });
-    previous.draft.text = 'nested draft';
+    previous.draft = { ...previous.draft, text: 'nested draft' };
     const file = new File(['nested'], 'nested.txt');
     previous.file = file;
     const token = previous._frameworkCaptureClientDraft()!;
@@ -64,8 +64,8 @@ it('transfers inherited browser drafts and File identity without reading seriali
     const previous = new Inherited();
     await previous.bootstrap({ initialState: state(), skipInit: true, deferMount: true });
     const file = new File(['draft'], 'draft.txt');
-    previous.file = file; previous.draft.text = 'unsaved'; previous.draft.nested.count = 3;
-    const oldProxy = previous.draft;
+    previous.file = file; previous.draft = { ...previous.draft, text: 'unsaved' }; previous.draft = { ...previous.draft, nested: { count: 3 } };
+    const oldDraft = previous.draft;
     const token = previous._frameworkCaptureClientDraft()!;
     previous.destroy();
     const next = new Inherited();
@@ -75,47 +75,47 @@ it('transfers inherited browser drafts and File identity without reading seriali
     expect(new Inherited()._frameworkRestoreClientDraft(token)).toBe(false);
     await next.bootstrap({ initialState: { ...state(2), internal: { file: 'forged', draft: { text: 'forged' } } }, skipInit: true, deferMount: true });
     expect(next.file).toBe(file); expect(next.draft).toEqual({ text: 'unsaved', nested: { count: 3 } });
-    expect(next.draft).not.toBe(oldProxy); expect(next.result).toBe('SSR');
+    expect(next.draft).not.toBe(oldDraft); expect(next.result).toBe('SSR');
     const update = vi.spyOn(next, 'requestUpdate').mockResolvedValue(true);
-    next.draft.nested.count = 4; expect(update).toHaveBeenCalled();
+    next.draft = { ...next.draft, nested: { count: 4 } }; expect(update).toHaveBeenCalled();
     expect(next._frameworkRestoreClientDraft({})).toBe(false);
     next.destroy(); expect(next._frameworkCaptureClientDraft()).toBeUndefined();
 });
 
-it('adopts edits made while preparing without sharing the outgoing store before publication', async () => {
+it('adopts edits made while preparing without sharing the outgoing draft before publication', async () => {
     const previous = new Inherited();
     await previous.bootstrap({ initialState: state(), deferMount: true });
     const next = new Inherited();
     await next.bootstrap({ initialState: state(2), stageNavigation: true });
-    next.draft.text = 'prepared initializer';
+    next.draft = { ...next.draft, text: 'prepared initializer' };
     expect(previous.draft.text).not.toBe('prepared initializer');
     const file = new File(['new edit'], 'new.txt');
     previous.file = file;
-    previous.draft.text = 'edited while preparing';
+    previous.draft = { ...previous.draft, text: 'edited while preparing' };
     const token = previous._frameworkCaptureClientDraft()!;
     expect(next._frameworkAdoptClientDraft(token)).toBe(true);
     expect(next._frameworkAdoptClientDraft(token)).toBe(false);
     expect(next.file).toBe(file);
     expect(next.draft.text).toBe('edited while preparing');
     expect(next.draft).not.toBe(previous.draft);
-    const oldProxy = previous.draft;
+    const oldDraft = previous.draft;
     const oldNested = previous.draft.nested;
     previous.destroy();
-    oldProxy.text = 'late old write';
+    oldDraft.text = 'late old write';
     oldNested.count = 99;
     expect(next.draft).toEqual({ text: 'edited while preparing', nested: { count: 0 } });
-    next.draft.text = 'new owner edit';
-    expect(oldProxy.text).toBe('late old write');
+    next.draft = { ...next.draft, text: 'new owner edit' };
+    expect(oldDraft.text).toBe('late old write');
     next.destroy();
 });
 
 it('snapshots before outgoing cleanup can change the transferred draft', async () => {
     @Page({ transport: 'http' }) class PageWithCleanup extends Draft {
-        onCleanup() { this.draft.text = 'cleanup mutation'; }
+        onCleanup() { this.draft = { ...this.draft, text: 'cleanup mutation' }; }
     }
     const previous = new PageWithCleanup();
     await previous.bootstrap({ initialState: state(), deferMount: true });
-    previous.draft.text = 'saved edit';
+    previous.draft = { ...previous.draft, text: 'saved edit' };
     const token = previous._frameworkCaptureClientDraft()!;
     previous.destroy();
     const next = new PageWithCleanup();

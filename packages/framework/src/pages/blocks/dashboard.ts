@@ -1,4 +1,4 @@
-import { Cossack, Page, ClientState, State, Store, HeadContext, HeadValue } from '@cossackframework/core';
+import { Cossack, Page, ClientState, State, HeadContext, HeadValue } from '@cossackframework/core';
 import { html, component, bind, type TemplateResult } from '@cossackframework/renderer';
 import { DashboardStat, type StatItem } from '@cossackframework/ui/blocks';
 import { Widget2Icon } from '@cossackframework/solar-icons/widget-2';
@@ -53,7 +53,7 @@ const STATS: readonly StatItem[] = [
 export default class DashboardBlocks extends Cossack {
     @ClientState() tab = 0;
 
-    @Store() orders: RecentOrder[] = ORDERS;
+    @State() orders: RecentOrder[] = ORDERS;
     @State() search = '';
 
     private get filteredOrders(): RecentOrder[] {

@@ -192,13 +192,15 @@ html`<input ref=${(el: HTMLInputElement) => console.log(el)} />`;
 
 ### `bind`
 
-Binds a form element to a field in both directions. It works with `.value` and `.checked`, and with paths into a `@Store`:
+Binds a form element to a field in both directions. It works with `.value` and `.checked`, and with a path into an object or array:
 
 ```typescript
 html`<input .value=${bind(this, 'email')} />`;
 html`<input type="checkbox" .checked=${bind(this, 'active')} />`;
 html`<input .value=${bind(this, 'address.street')} />`;
 ```
+
+For a path, each edit assigns a new object to the field, so the component renders and tasks that track `address` run.
 
 ### `live`
 

@@ -148,17 +148,17 @@ export default middlewares;
 
 ### Sign in from a page
 
-Keep the password in `@ClientStore`, which stays in the browser, and send it to a `@Server` method:
+Keep the password in `@ClientState`, which stays in the browser, and send it to a `@Server` method:
 
 ```typescript
-import { Cossack, Page, State, ClientStore, Client, Server } from '@cossackframework/core';
+import { Cossack, Page, State, ClientState, Client, Server } from '@cossackframework/core';
 import { auth } from '../../auth';
 import { checkPassword } from '../../users'; // Your lookup: the user, or null
 import { loginInput, type LoginInput } from '../../auth-input'; // An input schema
 
 @Page()
 export default class LoginPage extends Cossack {
-    @ClientStore() form = { email: '', password: '' };
+    @ClientState() form = { email: '', password: '' };
     @State() error = '';
 
     @Client()
@@ -175,7 +175,7 @@ export default class LoginPage extends Cossack {
         this.redirect('/dashboard');
     }
 
-    render() { /* bind the form controls to this.form */ }
+    render() { /* bind(this, 'form.email') and bind(this, 'form.password') */ }
 }
 ```
 

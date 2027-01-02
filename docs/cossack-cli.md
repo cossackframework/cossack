@@ -481,6 +481,7 @@ It also reports code of an earlier version, which the build and the server refus
 | `COSSACK_PAGE_NOT_A_CLASS` | A page file exports a function that returns a template. |
 | `COSSACK_ENDPOINT_FORM` | An [API route](./api-routes.md) is a plain function, a default export or a class, not a handler of `defineApi`. |
 | `COSSACK_METHOD_REMOVED` | A class has a lifecycle method that no longer exists: `get()`, `clientInit()` or `loadingTemplate()`. |
+| `COSSACK_EXPORT_REMOVED` | The code imports a name that a package does not have any more. The message shows what to write now. |
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 

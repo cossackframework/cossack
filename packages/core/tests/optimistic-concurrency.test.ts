@@ -6,7 +6,7 @@ import { routeSocketFrame, failPendingSocketCalls } from '../src/shared/transpor
 import { optimistic } from '../src/shared/optimistic';
 import { ServiceScope } from '../src/shared/service-scope';
 import { Cossack } from '../src/shared/cossack';
-import { Service, State, Store, ClientState, ClientStore, Optimistic, Server } from '../src/shared/decorators';
+import { Service, State, ClientState, Optimistic, Server } from '../src/shared/decorators';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -28,15 +28,13 @@ function fixture(transport: 'http' | 'sse' | 'ws', timeout?: number) {
         getPublicState() { return { count: this.count, title: this.title, cart: this.cart }; },
         hasMethod: (name: string) => name === 'optimisticEdit',
         getMethod: () => (patch: any) => {
-            if (patch.nested) target.cart.rows.push(patch.nested);
+            if (patch.nested) target.cart = { rows: [...target.cart.rows, patch.nested] };
             else Object.assign(target, patch);
         },
         setProperty(key: string, value: unknown) { this[key] = value; }, requestUpdate: vi.fn(),
     };
-    Reflect.defineMetadata('cossack:state', { count: {}, title: {} }, target.constructor);
-    Reflect.defineMetadata('cossack:store', { cart: {} }, target.constructor);
-    Reflect.defineMetadata('cossack:client-state', new Set(['local']), target.constructor);
-    Reflect.defineMetadata('cossack:client-store', new Set(['items']), target.constructor);
+    Reflect.defineMetadata('cossack:state', { count: {}, title: {}, cart: {} }, target.constructor);
+    Reflect.defineMetadata('cossack:client-state', new Set(['local', 'items']), target.constructor);
     Reflect.defineMetadata('cossack:optimistic-handlers', { edit: 'optimisticEdit', other: 'optimisticEdit' }, target.constructor);
     if (timeout) Reflect.defineMetadata('cossack:server-methods', { edit: { timeout } }, target.constructor);
     if (transport === 'ws') proxyServerMethods(target, ['edit', 'other'].map(name => ({ name, channel: 'global' })));
@@ -111,7 +109,7 @@ describe.each(['http', 'sse', 'ws'] as const)('%s optimistic call ownership', tr
         f.fail(0); await expect(count).rejects.toBeDefined();
         expect(f.target.count).toBe(0); expect(f.target.title).toBe('saved'); expect(f.target.loading).toEqual({});
     });
-    it('captures nested stores and local fields for rollback without sharing local state', async () => {
+    it('captures objects and local fields for rollback without sharing local state', async () => {
         const f = fixture(transport); const call = f.target.edit({ nested: 2 });
         expect(f.target.cart.rows).toEqual([1, 2]); f.fail(0); await expect(call).rejects.toBeDefined();
         expect(f.target.cart.rows).toEqual([1]);
@@ -140,9 +138,9 @@ describe.each(['http', 'sse', 'ws'] as const)('%s optimistic call ownership', tr
             expect(f.target.count).toBe(99); expect(f.target.loading).toEqual({});
         }
     });
-    it('preserves a later user nested write when a store edit fails', async () => {
+    it('preserves a later user change of an object when its preview fails', async () => {
         const f = fixture(transport); const call = f.target.edit({ nested: 2 });
-        f.target.cart.rows.push(3); f.fail(0); await expect(call).rejects.toBeDefined();
+        f.target.cart = { rows: [...f.target.cart.rows, 3] }; f.fail(0); await expect(call).rejects.toBeDefined();
         expect(f.target.cart.rows).toEqual([1, 2, 3]);
     });
     it('does not let an intervening broadcast erase a later local edit', async () => {
@@ -183,9 +181,9 @@ describe('explicit scoped service optimistic calls', () => {
     @Service()
     class Counter {
         @State() count = 0;
-        @Store() cart = { rows: [1] };
+        @State() cart = { rows: [1] };
         @Server() edit(_value: number) { return 'server'; }
-        @Optimistic('edit') preview(value: number) { this.count = value; this.cart.rows.push(value); }
+        @Optimistic('edit') preview(value: number) { this.count = value; this.cart = { rows: [...this.cart.rows, value] }; }
     }
     it('uses per-call rollback and preserves newer successful state for every subscriber', async () => {
         const pending: Array<(response: Response) => void> = [];
@@ -211,10 +209,10 @@ describe('explicit scoped service optimistic calls', () => {
     });
 });
 
-it('observes real component nested edits after optimistic capture and preserves them on rejection', async () => {
+it('keeps an edit of a real component that the user made after the preview when the call fails', async () => {
     class Editor extends Cossack {
-        @Store() cart = { rows: [1] };
-        @Optimistic('edit') preview() { this.cart.rows.push(2); }
+        @State() cart = { rows: [1] };
+        @Optimistic('edit') preview() { this.cart = { rows: [...this.cart.rows, 2] }; }
         @Server() edit() { return 'server'; }
     }
     let reply!: (response: Response) => void;
@@ -227,7 +225,7 @@ it('observes real component nested edits after optimistic capture and preserves 
     proxyHttpMethods(editor, [{ name: 'edit' }]);
     const call = editor.edit();
     expect(editor.cart.rows).toEqual([1, 2]);
-    editor.cart.rows.push(3);
+    editor.cart = { rows: [...editor.cart.rows, 3] };
     reply(new Response(JSON.stringify({ code: 'COSSACK_RPC_VALIDATION_FAILED', error: 'Invalid' }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
     await expect(call).rejects.toBeDefined();
     expect(editor.cart.rows).toEqual([1, 2, 3]); expect(editor.loading).toEqual({});
@@ -262,15 +260,15 @@ it('rejects asynchronous optimistic handlers and restores synchronous promise-pr
     }
 });
 
-it('restores an uncopyable over-depth preview without losing the actual call lifecycle', async () => {
+it('undoes a preview that assigns a very deep value', async () => {
     const f = fixture('http');
     const tree: any = {}; let cursor = tree;
     for (let index = 0; index < 260; index++) cursor = cursor.next = {};
     f.target.getMethod = () => () => { f.target.cart = tree; };
     const call = f.target.edit();
-    expect(f.target.cart).toEqual({ rows: [1] });
+    expect(f.target.cart).toBe(tree);
     expect(f.pending).toHaveLength(1);
-    f.fail(0); await expect(call).rejects.toBeDefined(); expect(f.target.loading).toEqual({});
+    f.fail(0); await expect(call).rejects.toBeDefined(); expect(f.target.cart).toEqual({ rows: [1] }); expect(f.target.loading).toEqual({});
 });
 
 it('retains null local replacements when another call snapshots public state', async () => {
@@ -310,7 +308,7 @@ it('does not turn a later client-only deep value into a throwing setter or a loa
 it('rebases explicit operations for a scoped service and settles each subscriber once', async () => {
     @Service() class Counter {
         @ClientState() count = 0;
-        @ClientStore() items: string[] = [];
+        @ClientState() items: string[] = [];
         @Optimistic('save') preview(value: string) { const edits = optimistic<Counter>(this); edits.increment('count', 1); edits.append('items', value); }
         @Server() save(_value: string) { return 'server'; }
     }

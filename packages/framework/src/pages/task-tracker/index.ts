@@ -3,7 +3,6 @@ import {
     Cossack,
     Page,
     State,
-    Store,
     Task,
     Client,
     ClientState,
@@ -21,7 +20,7 @@ export default class TaskTrackerDemo extends Cossack {
     @State()
     theme = 'light';
 
-    @Store()
+    @State()
     form = {
         email: '',
         password: '',
@@ -34,7 +33,7 @@ export default class TaskTrackerDemo extends Cossack {
     trackedNameCount = 0;
 
     @ClientState()
-    trackedStoreCount = 0;
+    trackedFormCount = 0;
 
     @ClientState()
     cleanupCount = 0;
@@ -59,9 +58,9 @@ export default class TaskTrackerDemo extends Cossack {
         this.trackedNameCount++;
     }
 
-    @Task({ track: ['form.email'] })
-    trackedStoreTask() {
-        this.trackedStoreCount++;
+    @Task({ track: ['form'] })
+    trackedFormTask() {
+        this.trackedFormCount++;
     }
 
     @Task({ track: ['name'] })
@@ -93,19 +92,19 @@ export default class TaskTrackerDemo extends Cossack {
 
     @Client()
     setEmail(value: string) {
-        this.form.email = value;
+        this.form = { ...this.form, email: value };
     }
 
     @Client()
     setPassword(value: string) {
-        this.form.password = value;
+        this.form = { ...this.form, password: value };
     }
 
     @Client()
     resetCounts() {
         this.untrackedCount = 0;
         this.trackedNameCount = 0;
-        this.trackedStoreCount = 0;
+        this.trackedFormCount = 0;
         this.cleanupCount = 0;
         this.cleanupLog = [];
     }
@@ -144,7 +143,7 @@ export default class TaskTrackerDemo extends Cossack {
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             ${component(Label, {}, html`
-                                form.email (tracked by <code>trackedStoreTask</code>)
+                                form.email (a part of <code>form</code>, tracked by <code>trackedFormTask</code>)
                             `)}
                             ${component(Input, {
                                 type: 'text', '.value': this.form.email,
@@ -153,7 +152,7 @@ export default class TaskTrackerDemo extends Cossack {
                         </div>
                         <div>
                             ${component(Label, {}, html`
-                                form.password (sibling — should NOT fire tracked tasks)
+                                form.password (the same field of the class, so it also runs <code>trackedFormTask</code>)
                             `)}
                             ${component(Input, {
                                 type: 'text', '.value': this.form.password,
@@ -185,8 +184,8 @@ export default class TaskTrackerDemo extends Cossack {
                             'bg-blue-50',
                         )}
                         ${this.renderCounter(
-                            "@Task({ track: ['form.email'] })",
-                            this.trackedStoreCount,
+                            "@Task({ track: ['form'] })",
+                            this.trackedFormCount,
                             'bg-green-50',
                         )}
                         ${this.renderCounter(

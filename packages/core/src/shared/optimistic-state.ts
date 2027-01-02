@@ -61,8 +61,7 @@ export function ownRpcLoading(target: object, name: string): () => void {
 }
 
 export function optimisticKeys(constructor: unknown): string[] {
-    const { state, store, clientState, clientStore } = collectReactiveMetadata(constructor);
-    return [...new Set([...Object.keys(state), ...Object.keys(store), ...clientState, ...clientStore])];
+    return [...collectReactiveMetadata(constructor).keys];
 }
 
 export function optimisticHandlers(constructor: Function): Record<string, string | symbol> {
@@ -86,25 +85,6 @@ export function optimisticHandler(target: any, key: string | symbol | undefined,
         }
         return result;
     };
-}
-
-function copy(value: any, seen = new WeakMap<object, unknown>(), depth = 0): any {
-    if (value === null || typeof value !== 'object') return value;
-    if (value instanceof Map) return new Map([...value].map(([key, item]) => [copy(key, seen, depth + 1), copy(item, seen, depth + 1)]));
-    if (value instanceof Set) return new Set([...value].map(item => copy(item, seen, depth + 1)));
-    const prototype = Object.getPrototypeOf(value);
-    if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
-    if (seen.has(value)) return seen.get(value);
-    if (depth > 256) throw new Error('Optimistic field snapshot exceeds maximum depth.');
-    const descriptors = Object.getOwnPropertyDescriptors(value) as Record<PropertyKey, PropertyDescriptor>;
-    if (Reflect.ownKeys(descriptors).some(key => descriptors[key].enumerable && !('value' in descriptors[key]))) return value;
-    const result: any = Array.isArray(value) ? new Array(value.length) : Object.create(prototype);
-    seen.set(value, result);
-    for (const key of Reflect.ownKeys(descriptors)) {
-        const descriptor = descriptors[key];
-        if (descriptor.enumerable) Object.defineProperty(result, key, { value: copy(descriptor.value, seen, depth + 1), enumerable: true, writable: true, configurable: true });
-    }
-    return result;
 }
 
 function equal(a: any, b: any, seen = new WeakMap<object, object>()): boolean {
@@ -164,7 +144,7 @@ function applyOperations(value: unknown, operations: readonly OptimisticOperatio
             value += operation.amount;
         } else {
             if (!Array.isArray(value)) throw new OptimisticEditError(`${operation.kind} requires an array.`);
-            if (operation.kind === 'append') value = [...value, copy(operation.value)];
+            if (operation.kind === 'append') value = [...value, operation.value];
             else {
                 const index = value.findIndex(item => equal(item, operation.value));
                 value = index < 0 ? value.slice() : [...value.slice(0, index), ...value.slice(index + 1)];
@@ -198,14 +178,6 @@ export function recordOptimisticOperation(target: any, call: OptimisticCall, key
     capture.operations.set(key, operations);
 }
 
-function copyLocal(target: any, key: string, value: unknown): unknown {
-    try { return copy(value); }
-    catch (error) {
-        console.error(`[Cossack] Local optimistic field '${key}' on ${target.constructor.name} could not be detached; retaining its reference:`, error);
-        return value;
-    }
-}
-
 function write(target: any, ledger: Ledger, key: string, field: Field): void {
     let value = field.base;
     const changes = [...field.changes.values()];
@@ -217,12 +189,10 @@ function write(target: any, ledger: Ledger, key: string, field: Field): void {
     ledger.writing = true;
     try {
         if (!equal(target[key], value)) {
-            const detached = copyLocal(target, key, value);
-            if (typeof target.setProperty === 'function') target.setProperty(key, detached);
-            else target[key] = detached;
+            if (typeof target.setProperty === 'function') target.setProperty(key, value);
+            else target[key] = value;
         }
-        const current = target[key];
-        field.displayed = Object.is(current, value) ? value : copyLocal(target, key, current);
+        field.displayed = target[key];
     } finally { ledger.writing = false; }
 }
 
@@ -230,7 +200,7 @@ export function noteOptimisticWrite(target: object, key: string): void {
     const ledger = ledgers.get(target);
     const field = ledger?.fields.get(key);
     if (!ledger || !field || ledger.writing || ledger.capturing) return;
-    const value = copyLocal(target, key, (target as any)[key]);
+    const value = (target as any)[key];
     field.local = { sequence: ++ledger.clock, value };
     field.displayed = value;
 }
@@ -246,9 +216,7 @@ export function beginOptimisticCall(target: any, name: string, handler: (() => u
     const call: OptimisticCall = { owner: target, name, sequence: ++ledger.clock, fields: new Set() };
     ledger.calls.add(call);
     if (!handler) return call;
-    let before: Map<string, unknown>;
-    try { before = new Map(keys.map(key => [key, copy(target[key])])); }
-    catch (failure) { console.error(`Error preparing optimistic handler for '${name}':`, failure); return call; }
+    const before = new Map<string, unknown>(keys.map(key => [key, target[key]]));
     let failure: unknown;
     let failed = false;
     const capture: Capture = { call, before, operations: new Map() };
@@ -263,7 +231,7 @@ export function beginOptimisticCall(target: any, name: string, handler: (() => u
         if (!field) ledger.fields.set(key, field = { base: value, sequence: 0, changes: new Map(), displayed: value });
         call.fields.add(key);
         try {
-            const next = copy(target[key]);
+            const next = target[key];
             if (operations && !equal(next, applyOperations(value, operations))) throw new OptimisticEditError(`do not mix direct assignments and operations on '${key}' in one handler.`);
             field.changes.set(call, { sequence: call.sequence, value: next, operations });
             field.displayed = next;
@@ -305,7 +273,7 @@ export function applyOptimisticState(target: any, key: string, value: unknown, c
     observeExternal(target, ledger, key, field);
     // A response can only repeat what another call sent, and that does not confirm the other call.
     if (!echo && (!call || call.sequence >= field.sequence)) {
-        field.base = copy(value);
+        field.base = value;
         if (call) field.sequence = call.sequence;
         if (call && field.local && call.sequence >= field.local.sequence) field.local = undefined;
     }
@@ -322,7 +290,7 @@ export function finishOptimisticCall(call: OptimisticCall, success: boolean): vo
             observeExternal(target, ledger, key, field);
             const change = field.changes.get(call);
             if (success && change && !change.operations && call.sequence > field.sequence) {
-                field.base = copy(change.value);
+                field.base = change.value;
                 field.sequence = call.sequence;
             }
             if (success && !change?.operations && field.local && call.sequence >= field.local.sequence) field.local = undefined;

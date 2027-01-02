@@ -82,7 +82,7 @@ For read-only data that `render()` shows, use `server$` instead. See `references
 | Run when visible | `@VisibleTask` | `tasks.md` |
 | Window and document events | `@OnWindow('resize', { debounce: 150 })`, `@OnDocument` | `decorators.md` |
 | Derived value | A plain getter | `decorators.md` |
-| Nested objects and arrays | `@Store()`, `@ClientStore()` | `decorators.md` |
+| Change an object or array in state | Assign a new one: `this.rows = [...this.rows, row]` | `decorators.md` |
 | Browser state shared by unrelated components | `createStore()`, `connectStore()` | `reactive-store.md` |
 | Logic shared below a layout | `@Page({ services: [...] })`, `@Service()`, `@Inject()` | `services-storage-workflows.md` |
 | Buttons, inputs, dialogs | `@cossackframework/ui` | `ui.md` |

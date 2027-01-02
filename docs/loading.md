@@ -27,7 +27,7 @@ export default class DashboardSkeleton extends Cossack {
 }
 ```
 
-## During a server call
+## Loading state of a button or form
 
 `this.loading` holds the number of running calls under the name of each `@Server()` method:
 
