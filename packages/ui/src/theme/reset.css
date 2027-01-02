@@ -31,7 +31,7 @@
     }
     b, strong { font-weight: bolder; }
     code, kbd, samp, pre {
-        font-family: var(--font-mono, ui-monospace, monospace);
+        font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
         font-size: 1em;
     }
     small { font-size: 80%; }
