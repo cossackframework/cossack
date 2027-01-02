@@ -74,7 +74,6 @@ export default class GuideStatic extends Cossack { render() { return html\`<h1>G
     assert.ok(JSON.stringify(selected.data).includes('guide-app-staging'));
     await invoke(root, ['check', 'cloudflare', '--mode', 'staging']);
     await invoke(root, ['build', '--mode', 'staging']);
-    await invoke(root, ['ssg', '--mode', 'staging']);
     const html = await fs.readFile(path.join(clientRoot(root), 'guide-static/index.html'), 'utf8');
     assert.ok(html.includes('Guide static acceptance'));
     const sitemap = await fs.readFile(path.join(clientRoot(root), 'sitemap.xml'), 'utf8');

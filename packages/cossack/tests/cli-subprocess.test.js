@@ -440,10 +440,10 @@ describe('generate', () => {
   });
 
   it('unknown types and missing names fail with codes before effects', async () => {
-    const unknown = await runCli(['g', 'widget', 'x', '--json']);
+    const unknown = await runCli(['generate', 'widget', 'x', '--json']);
     expect(unknown.code).toBe(1);
     expect(parseEnvelope(unknown.stdout).diagnostics[0].code).toBe('COSSACK_GENERATE_TYPE_UNKNOWN');
-    const missing = await runCli(['g', 'component', '--json']);
+    const missing = await runCli(['generate', 'component', '--json']);
     expect(missing.code).toBe(1);
     expect(parseEnvelope(missing.stdout).diagnostics[0].code).toBe('COSSACK_ARGUMENT_MISSING');
     const absent = await runCli(['delete', 'component', 'Missing', '--json']);
