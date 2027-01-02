@@ -24,14 +24,15 @@ Import them from `@cossackframework/core`.
 
 | Decorator | Use |
 |---|---|
-| `@State()` | Synced from the server to the browser. Replace the value to change it |
-| `@Store()` | The same for objects and arrays. Nested changes also update: `this.form.tags.push('new')` |
-| `@ClientState()`, `@ClientStore()` | The same, but never sent to the server |
+| `@State()` | Synced from the server to the browser. Assign a new value to change it |
+| `@ClientState()` | The same, but never sent to the server |
 | `@Ref()` | A DOM element |
 
-`@State` and `@Store` options: `channel`, `flash` and `old` (values of the previous request). `@State({ send: false })` keeps a large field out of server calls.
+Objects and arrays follow the same rule. A nested change, such as `push()`, does not update the page: `this.form = { ...this.form, tags: [...this.form.tags, 'new'] }`.
 
-The browser receives every `@State` and `@Store` field, also `private` ones. Do not put secrets in them.
+`@State` options: `channel`, `flash` and `old` (values of the previous request). `@State({ send: false })` keeps a large field out of server calls.
+
+The browser receives every `@State` field, also `private` ones. Do not put secrets in them.
 
 ```typescript
 @Ref() declare inputRef: RefObject<HTMLInputElement>;

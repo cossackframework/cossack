@@ -54,7 +54,7 @@ export default middlewares;
 1. Add the package with `pnpm add @cossackframework/auth`.
 2. Register `auth.middleware` as above. `createApp()` has no option for it.
 3. Type the user: `declare module '@cossackframework/core' { interface User { id: string; name: string } }`.
-4. Sign in from a `@Server()` method: check the password, then call `auth.createSession(user, this.c)`. Keep the password in `@ClientStore`, never in `@State`.
+4. Sign in from a `@Server()` method: check the password, then call `auth.createSession(user, this.c)`. Keep the password in `@ClientState`, never in `@State`.
 
 If the session store fails, the request continues as a guest. If all pages need sign-in, set `sessionFailure: 'fail'` to answer with status 500.
 

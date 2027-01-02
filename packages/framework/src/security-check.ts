@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
+import { findRemovedImports } from './removed-exports.js';
 import { cossackSecurityPlugin, findComponentMistakes, findTemplateEndpoint, findUncheckedServerMethods, findUndecoratedHandlers, type ComponentMistake } from './vite-security-plugin.js';
 
 export interface BrowserCodeProblem {
-  code: ComponentMistake['code'] | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_ENDPOINT_FORM' | 'COSSACK_METHOD_REMOVED' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
+  code: ComponentMistake['code'] | 'COSSACK_EXPORT_REMOVED' | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_ENDPOINT_FORM' | 'COSSACK_METHOD_REMOVED' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
   severity: 'error' | 'warning';
   message: string;
   file: string;
@@ -53,6 +54,14 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
   const plugin = cossackSecurityPlugin({ devWarning: false }) as unknown as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
   plugin.configResolved.call({}, { root, command: 'build', logger: { info() {} }, resolve: { alias: [{ find: '@', replacement: join(root, 'src') }] } });
   const diagnostics: BrowserCodeProblem[] = [];
+  const outdated = new Set<string>();
+  for (const file of scriptsIn(join(root, 'src'))) {
+    const source = readFileSync(file, 'utf8');
+    for (const { message, offset } of findRemovedImports(source)) {
+      outdated.add(file);
+      diagnostics.push({ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', message, file: relative(root, file).replace(/\\/g, '/'), line: source.slice(0, offset).split('\n').length });
+    }
+  }
   const queue = [...scriptsIn(join(root, 'src/pages')), ...scriptsIn(join(root, 'src/client')), join(root, 'src/App.ts')].filter(file => existsSync(file));
   const seen = new Set(queue);
 
@@ -90,7 +99,7 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
       for (const { code, message, offset } of findComponentMistakes(source, file, { file, root })) {
         diagnostics.push({ code, severity: 'warning', file: name, line: lineOf(offset), message });
       }
-      if (handlers.length) continue;
+      if (handlers.length || outdated.has(file)) continue;
       const result = await plugin.transform.call(context, source, file) as { code: string } | undefined;
       for (const target of importedModules(result?.code ?? source)) {
         const next = resolveImport(root, file, target);

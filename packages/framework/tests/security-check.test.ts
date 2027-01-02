@@ -141,3 +141,17 @@ it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async na
   const { diagnostics } = await findBrowserCodeProblems(root);
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
 });
+
+it('names the replacement of a removed import in every file of the project', async () => {
+  file('src/pages/index.ts', `import { Cossack, Page, Store } from '@cossackframework/core';\n@Page()\nexport default class Cart extends Cossack {\n  @Store() cart = { lines: [] };\n  render() { return ''; }\n}`);
+  file('src/server/draft.ts', `import {\n  ClientStore as Draft,\n  type StoreOptions,\n} from '@cossackframework/core';\nexport { Draft };`);
+  file('src/other.ts', `import { Store } from './store';\nimport { createStore } from '@cossackframework/core';\nexport { Store, createStore };`);
+  const { diagnostics } = await findBrowserCodeProblems(root);
+  expect(diagnostics.map(({ code, severity, file, line }) => [code, severity, file, line]).sort()).toEqual([
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/pages/index.ts', 1],
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/server/draft.ts', 2],
+    ['COSSACK_EXPORT_REMOVED', 'error', 'src/server/draft.ts', 3],
+  ]);
+  expect(diagnostics.find(item => item.line === 1)!.message)
+    .toBe('@Store() is now @State(). Assign a new value to change it: this.cart = { ...this.cart, lines: [...this.cart.lines, line] }.');
+});

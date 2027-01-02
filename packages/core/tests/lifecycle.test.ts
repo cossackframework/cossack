@@ -446,49 +446,6 @@ describe('Lifecycle Hooks', () => {
             expect(c.runCount).toBe(0);
         });
 
-        it('runs a tracked task when a tracked NESTED store path changes', async () => {
-            class NestedTrackComponent extends Cossack {
-                public runCount = 0;
-                shouldUpdate() { return true; }
-                @Task({ track: ['store.user.zip'] })
-                reactsToZip() { this.runCount++; }
-                render() { return { strings: [''], values: [] } as any; }
-            }
-            const c = new NestedTrackComponent();
-            await c.bootstrap();
-            c.runCount = 0;
-
-            (c as any).__changedProperties = new Map([['store', {}]]);
-            (c as any).__controllers = [];
-            (c as any)._dirtyPaths = new Set(['store.user.name']);
-            await (c as any).performUpdate();
-            expect(c.runCount).toBe(0);
-
-            (c as any).__changedProperties = new Map([['store', {}]]);
-            (c as any)._dirtyPaths = new Set(['store.user.zip']);
-            await (c as any).performUpdate();
-            expect(c.runCount).toBe(1);
-        });
-
-        it('track on the whole store fires on ANY nested mutation (prefix-descendant)', async () => {
-            class StoreTrackComponent extends Cossack {
-                public runCount = 0;
-                shouldUpdate() { return true; }
-                @Task({ track: ['store'] })
-                reactsToStore() { this.runCount++; }
-                render() { return { strings: [''], values: [] } as any; }
-            }
-            const c = new StoreTrackComponent();
-            await c.bootstrap();
-            c.runCount = 0;
-
-            (c as any).__changedProperties = new Map([['store', {}]]);
-            (c as any).__controllers = [];
-            (c as any)._dirtyPaths = new Set(['store.user.address.zip']);
-            await (c as any).performUpdate();
-            expect(c.runCount).toBe(1);
-        });
-
         it('an UNtracked task still runs on every change (legacy behavior)', async () => {
             class LegacyComponent extends Cossack {
                 public runCount = 0;

@@ -128,26 +128,20 @@ export function resolveField(component: unknown, path: string): unknown {
   return current;
 }
 
+/** Assigns a copy of the field, because a change inside the old value does not render. */
 export function setField(component: unknown, path: string, value: unknown): void {
   const comp = component as any;
   if (!comp) return;
-  if (!path.includes('.')) {
-    comp[path] = value;
-    return;
-  }
-  const parts = path.split('.');
-  if (comp[parts[0]] == null) comp[parts[0]] = {};
-  let current: any = comp[parts[0]];
-  for (let i = 1; i < parts.length - 1; i++) {
-    if (current == null || typeof current !== 'object') return;
-    if (current[parts[i]] == null || typeof current[parts[i]] !== 'object') {
-      current[parts[i]] = {};
-    }
-    current = current[parts[i]];
-  }
-  if (current != null && typeof current === 'object') {
-    current[parts[parts.length - 1]] = value;
-  }
+  const [field, ...rest] = path.split('.');
+  comp[field] = withValue(comp[field], rest, value);
+}
+
+function withValue(current: any, [key, ...rest]: string[], value: unknown): unknown {
+  if (key === undefined) return value;
+  const copy = current === null || typeof current !== 'object' ? {}
+    : Object.assign(Array.isArray(current) ? [] : Object.create(Object.getPrototypeOf(current)), current);
+  copy[key] = withValue(copy[key], rest, value);
+  return copy;
 }
 
 /** Also sets `novalidate` on the form. Pass `{ novalidate: false }` to keep native validation. */
