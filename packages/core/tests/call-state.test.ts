@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Server, State, Store } from '../src/shared/decorators';
+import { Server, State } from '../src/shared/decorators';
 import { collectReactiveMetadata } from '../src/shared/reactive-metadata';
 import { callState, explainRequestTooLarge, recordStateWrites, replyState, unsentStateKeys } from '../src/shared/call-state';
 import { bootstrapService } from '../src/shared/service-bootstrap';
@@ -11,19 +11,19 @@ import { RpcError } from '../src/shared/rpc-stream';
 class StormPage {
     @State() note = '';
     @State({ send: false }) storm: unknown = null;
-    @Store({ send: false }) layers = { names: [] as string[] };
+    @State({ send: false }) layers = { names: [] as string[] };
     @State({ send: true }) rows: string[] = [];
 }
 
 class MapService {
     @State({ send: false }) tiles: unknown = null;
-    @Store() view = { zoom: 1 };
-    @Server() async zoomIn() { this.view.zoom++; }
+    @State() view = { zoom: 1 };
+    @Server() async zoomIn() { this.view = { zoom: this.view.zoom + 1 }; }
     @Server() async reset() { this.tiles = null; }
 }
 
 describe('send: false metadata', () => {
-    it('lists the @State and @Store fields that calls do not send', () => {
+    it('lists the fields that calls do not send', () => {
         expect([...collectReactiveMetadata(StormPage).unsent].sort()).toEqual(['layers', 'storm']);
         const page = new StormPage();
         expect(callState(page, { note: 'n', storm: { big: true }, layers: {}, rows: [] })).toEqual({ note: 'n', rows: [] });
@@ -34,14 +34,14 @@ describe('send: false metadata', () => {
 });
 
 describe('state write records', () => {
-    it('record assignments of service fields, equal values and in-place store changes included', () => {
+    it('record assignments of service fields, equal values included', () => {
         const service = new MapService();
         bootstrapService(service);
         const outer = recordStateWrites(service);
         const inner = recordStateWrites(service);
         service.tiles = null;
         inner.stop();
-        service.view.zoom = 3;
+        service.view = { zoom: 3 };
         outer.stop();
         expect([...inner.keys]).toEqual(['tiles']);
         expect([...outer.keys].sort()).toEqual(['tiles', 'view']);

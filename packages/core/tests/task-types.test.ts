@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { it } from 'vitest';
 
-it('checks typed task paths and guarded field patches through published exports', async () => {
+it('checks typed task dependencies and guarded field patches through published exports', async () => {
     const require = createRequire(import.meta.url);
     const tsc = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
     const project = fileURLToPath(new URL('./fixtures/task-types/tsconfig.json', import.meta.url));
