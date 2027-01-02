@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
-@source "../../node_modules/@cossackframework/ui/dist";
 
 :root {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;

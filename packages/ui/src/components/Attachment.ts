@@ -1,4 +1,4 @@
-import { html, classMap, component, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
+import { html, component, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes, ButtonAttributes, AriaAttributes, ControlEvent } from "../native-attributes";
 import { Icon } from "../icons/Icon";
@@ -75,27 +75,22 @@ export class Attachment extends Cossack<AttachmentProps> {
             ? preventDefault(click, { novalidate: supplied.novalidate }) : click };
 
         return html`
-            <div class="cs-attachment flex items-center gap-3 rounded-lg border bg-card text-card-foreground p-3 w-full min-w-0 max-w-sm" ...=${rest}>
+            <div class="cs-attachment" ...=${rest}>
                 ${thumbnail
-                    ? html`<img class="cs-attachment__thumb w-10 h-10 rounded-md object-cover shrink-0" ...=${thumbnailProps} src=${thumbnail} alt="" aria-hidden="true" />`
-                    : html`<div aria-hidden="true" data-file-type=${resolvedType} class="cs-attachment__icon w-10 h-10 rounded-md bg-muted inline-flex items-center justify-center shrink-0 text-muted-foreground [&_svg]:size-5">
+                    ? html`<img class="cs-attachment__thumb" ...=${thumbnailProps} src=${thumbnail} alt="" aria-hidden="true" />`
+                    : html`<div aria-hidden="true" data-file-type=${resolvedType} class="cs-attachment__icon">
                           ${this.renderTypeIcon(resolvedType)}
                       </div>`}
-                <div class="cs-attachment__info flex-1 min-w-0">
-                    <div class="cs-attachment__name text-sm font-medium text-foreground truncate" title=${name}>${name}</div>
-                    <div class="flex flex-wrap items-center gap-2 min-w-0">
-                        ${size ? html`<span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">${size}</span>` : null}
-                        ${status ? html`<span class=${classMap({
-                            "cs-attachment__status text-xs px-1.5 py-0.5 rounded min-w-0 [overflow-wrap:anywhere]": true,
-                            "text-success bg-success/10": statusVariant === 'success',
-                            "text-destructive bg-destructive/10": statusVariant === 'error',
-                            "text-muted-foreground bg-muted": statusVariant === 'neutral',
-                        })}>${status}</span>` : null}
+                <div class="cs-attachment__info">
+                    <div class="cs-attachment__name" title=${name}>${name}</div>
+                    <div class="cs-attachment__details">
+                        ${size ? html`<span>${size}</span>` : null}
+                        ${status ? html`<span class=${`cs-attachment__status cs-attachment__status--${statusVariant}`}>${status}</span>` : null}
                     </div>
                 </div>
                 ${onRemove
                     ? html`<button
-                          class="cs-attachment__remove size-7 inline-flex items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground cursor-pointer border-none bg-transparent text-muted-foreground shrink-0 outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] [&_svg]:size-4 transition-colors motion-reduce:transition-none disabled:opacity-50 disabled:cursor-not-allowed"
+                          class="cs-attachment__remove"
                           ...=${buttonProps} type="button" aria-label=${removeLabel}
                       ><span aria-hidden="true">${component(Icon, { entry: closeCircleIcon, size: 14 })}</span></button>`
                     : null}
@@ -104,20 +99,19 @@ export class Attachment extends Cossack<AttachmentProps> {
     }
 
     private renderTypeIcon(t: string) {
-        const c = "w-5 h-5";
         switch (t) {
             case "image":
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
             case "audio":
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.5"/><circle cx="18" cy="16" r="3" stroke="currentColor" stroke-width="1.5"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.5"/><circle cx="18" cy="16" r="3" stroke="currentColor" stroke-width="1.5"/></svg>`;
             case "video":
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 9l5 3-5 3V9z" fill="currentColor"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 9l5 3-5 3V9z" fill="currentColor"/></svg>`;
             case "archive":
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8" stroke="currentColor" stroke-width="1.5"/><path d="M10 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8" stroke="currentColor" stroke-width="1.5"/><path d="M10 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
             case "code":
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M14 5l-4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M14 5l-4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
             default:
-                return html`<svg class=${c} viewBox="0 0 24 24" fill="none"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9l-6-6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 3v6h6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+                return html`<svg viewBox="0 0 24 24" fill="none"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9l-6-6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 3v6h6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
         }
     }
 }

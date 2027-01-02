@@ -26,12 +26,12 @@ export class Popover extends Cossack<PopoverProps> {
         if (typeof id !== 'string' || !id || /\s/.test(id)) throw new Error('Popover requires a nonempty, whitespace-free id.');
         if (!['top','bottom','left','right'].includes(side)) throw new Error('Popover side must be top, bottom, left or right.');
         if (!['start','center','end'].includes(align)) throw new Error('Popover align must be start, center or end.');
-        return html`<span class="cs-popover__wrapper relative inline-flex">
+        return html`<span class="cs-popover__wrapper">
             <button ref=${(element: Element) => { this.button = element as HTMLButtonElement; }} id=${id} type="button"
                 popovertarget=${`${id}-content`} popovertargetaction="toggle"
-                class="cs-popover__trigger inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] rounded-md disabled:opacity-50 disabled:cursor-not-allowed" ...=${rest}>${trigger}</button>
+                class="cs-popover__trigger" ...=${rest}>${trigger}</button>
             <div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${`${id}-content`} popover="auto"
-                class="cs-popover bg-popover text-popover-foreground border rounded-lg shadow-lg p-4 outline-none" ...=${contentProps}>${this.children}</div>
+                class="cs-popover" ...=${contentProps}>${this.children}</div>
         </span>`;
     }
 

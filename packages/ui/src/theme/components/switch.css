@@ -1,0 +1,50 @@
+@layer components {
+    .cs-switch {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+    }
+    .cs-switch:has(> input:disabled) {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    /* Hidden, but the keyboard and screen readers still reach it. */
+    .cs-switch__input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .cs-switch__track {
+        display: inline-block;
+        width: 2.75rem;
+        height: 1.5rem;
+        border: 1px solid transparent;
+        border-radius: 9999px;
+        background-color: var(--input);
+        transition: background-color 200ms ease, border-color 200ms ease;
+    }
+    .cs-switch__thumb {
+        position: absolute;
+        top: 0.125rem;
+        left: 0.125rem;
+        display: inline-block;
+        width: 1.25rem;
+        height: 1.25rem;
+        border-radius: 9999px;
+        background-color: var(--background);
+        box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cs-switch__input:checked ~ .cs-switch__track { background-color: var(--primary); }
+    .cs-switch__input:checked ~ .cs-switch__thumb { translate: 1.25rem 0; }
+    .cs-switch__input:focus-visible ~ .cs-switch__track {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+}

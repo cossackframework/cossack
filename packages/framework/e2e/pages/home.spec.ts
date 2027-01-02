@@ -57,7 +57,7 @@ test.describe('Demo navigation shell', () => {
     await page.locator('.cs-sidebar__link[href="/contact"]').first().click();
 
     await expect(page).toHaveURL(/\/contact$/);
-    await expect(page.locator('.cs-sidebar__link[href="/contact"]').first()).toHaveClass(/font-medium/);
+    await expect(page.locator('.cs-sidebar__link[href="/contact"]').first()).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.contact-layout')).toBeVisible();
   });
 

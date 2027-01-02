@@ -30,10 +30,9 @@ Check that `src/style.css` has these lines after `@import "tailwindcss";`:
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
 @import "@cossackframework/ui/theme/themes/blue.css";   /* only for another palette than neutral */
-@source "../node_modules/@cossackframework/ui/dist";
 ```
 
-If `@source` is missing, add it. Without it, most components have no styles.
+Without Tailwind, import `tokens.css` in place of `theme.css`. The components look the same.
 
 ## 3. Add a demo page
 

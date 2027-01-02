@@ -36,7 +36,6 @@ it('hydrates native Attachment actions, decorative previews and explicit localiz
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
@@ -81,7 +80,7 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     expect(await page.evaluate(()=>window.retained)).toBe(true);
     const card=page.locator('#attachment'),remove=page.getByRole('button',{name:'Remove report.pdf'}),status=card.locator('.cs-attachment__status');
     await browserExpect(card).toHaveClass(/custom-card/);await browserExpect(card).toHaveAttribute('data-root','card');
-    await browserExpect(status).toHaveClass(/text-destructive/);await browserExpect(status).not.toHaveClass(/text-success/);
+    await browserExpect(status).toHaveClass(/cs-attachment__status--error/);await browserExpect(status).not.toHaveClass(/cs-attachment__status--success/);
     await page.locator('#before').focus();await page.keyboard.press('Tab');await browserExpect(remove).toBeFocused();
     await page.keyboard.press('Enter');expect(await page.evaluate(()=>window.actions)).toEqual(['native:BUTTON','remove:BUTTON','root:DIV']);
     await page.keyboard.press('Space');expect(await page.evaluate(()=>window.actions.filter(value=>value==='remove:BUTTON').length)).toBe(2);
@@ -99,7 +98,7 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     expect(await page.evaluate(()=>window.actions)).toEqual(['native:BUTTON','root:DIV']);
     await page.evaluate(()=>window.update({disableInCallback:false,disabled:true}));await page.evaluate(()=>window.update({disabled:false}));
     await page.evaluate(()=>window.update({name:'設計資料.pdf',status:'完了',statusVariant:'success',removeLabel:'資料を削除'}));
-    const localized=page.getByRole('button',{name:'資料を削除'});await browserExpect(localized).toBeVisible();await browserExpect(status).toHaveText('完了');await browserExpect(status).toHaveClass(/text-success/);
+    const localized=page.getByRole('button',{name:'資料を削除'});await browserExpect(localized).toBeVisible();await browserExpect(status).toHaveText('完了');await browserExpect(status).toHaveClass(/cs-attachment__status--success/);
     await browserExpect(card.locator('.cs-attachment__name')).toHaveText('設計資料.pdf');
     await page.evaluate(()=>window.update({thumbnail:'/preview.svg'}));await browserExpect.poll(()=>page.evaluate(()=>window.images)).toContain('load:IMG');
     await browserExpect(page.locator('#preview')).toHaveAttribute('alt','');await browserExpect(page.locator('#preview')).toHaveAttribute('aria-hidden','true');

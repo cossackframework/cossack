@@ -29,7 +29,6 @@ it('hydrates one native OTP field and preserves editing, callbacks and form sema
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
@@ -72,8 +71,8 @@ hydrate(template(callbacks),container);window.retained=initial===container.query
     expect(await page.locator('.cs-input-otp__box').first().evaluate(el=>getComputedStyle(el).width)).toBe('44px');
     await page.keyboard.press('End');await page.keyboard.type('23');
     await browserExpect(input).toHaveValue('0123');
-    await page.waitForFunction(()=>document.querySelectorAll('.cs-input-otp__box')[3].classList.contains('ring-[3px]'));
-    expect(await page.locator('.cs-input-otp__box').nth(3).evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none');
+    await page.waitForFunction(()=>document.querySelectorAll('.cs-input-otp__box')[3].classList.contains('cs-input-otp__box--active'));
+    expect(await page.locator('.cs-input-otp__box').nth(3).evaluate(el=>getComputedStyle(el).outlineWidth)).toBe('3px');
     const bounds=await page.locator('.cs-input-otp__box').nth(1).boundingBox();
     await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
     expect(await input.evaluate(el=>el.selectionStart)).toBe(1);

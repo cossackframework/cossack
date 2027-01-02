@@ -28,7 +28,6 @@ it('preserves native table composition and named scroll viewports through hydrat
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
@@ -89,7 +88,7 @@ hydrate(template(current()),container);window.retained=initial.every(node=>node=
     expect(await page.evaluate(()=>window.scrolls)).toContain('messages');
     await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>document.querySelector('#messages').scrollLeft>0);
     await page.locator('#message-link').focus();await page.keyboard.press('Enter');expect(await page.evaluate(()=>location.hash)).toBe('#destination');
-    await page.emulateMedia({reducedMotion:'reduce'});expect(await page.locator('#row-1').evaluate(el=>getComputedStyle(el).transitionProperty)).toBe('none');
+    await page.emulateMedia({reducedMotion:'reduce'});expect(await page.locator('#row-1').evaluate(el=>getComputedStyle(el).transitionDuration)).toMatch(/^1e-05s/);
     await page.evaluate(()=>window.unmount());expect(await page.locator('.cs-table,.cs-scroll-area').count()).toBe(0);
     await page.evaluate(()=>window.fresh());await browserExpect(page.locator('#cell-1')).toHaveText('Alice');
     await page.locator('#edit-1').click();expect(await page.evaluate(()=>window.actions)).toBe(2);

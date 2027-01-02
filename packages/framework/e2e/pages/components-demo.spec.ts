@@ -131,7 +131,7 @@ test.describe('Components demo: static rendering', () => {
       expect(bg).not.toBe('transparent');
     });
 
-    test('every variant utility is generated (regression guard for @source)', async () => {
+    test('every variant has its color', async () => {
       const checks = await page.evaluate(() => {
         const bg = (el: Element | null) =>
           el ? getComputedStyle(el).backgroundColor : 'missing';
@@ -164,13 +164,13 @@ test.describe('Components demo: static rendering', () => {
       await expect(switches.first()).toHaveAttribute('type', 'checkbox');
       await expect(page.locator('label.cs-switch').first()).toBeVisible();
 
-      await expect(page.locator('svg.cs-spinner.animate-spin').first()).toBeVisible();
+      await expect(page.locator('svg.cs-spinner').first()).toBeVisible();
     });
 
     test('avatar, separator, skeleton, progress render', async () => {
       expect(await page.locator('.cs-avatar').count()).toBeGreaterThanOrEqual(2);
       await expect(page.locator('.cs-separator--vertical')).toBeVisible();
-      await expect(page.locator('.cs-skeleton.animate-pulse')).toBeVisible();
+      await expect(page.locator('.cs-skeleton')).toBeVisible();
       const bars = page.locator('.cs-progress[role="progressbar"]');
       expect(await bars.count()).toBeGreaterThanOrEqual(3);
     });
@@ -181,11 +181,11 @@ test.describe('Components demo: static rendering', () => {
       const avatars = group.locator('.cs-avatar-group__item .cs-avatar');
       expect(await avatars.count()).toBe(4);
       await expect(group.locator('.cs-avatar-group__overflow [aria-hidden="true"]')).toHaveText('+2');
-      await expect(group.locator('.cs-avatar-group__overflow .sr-only')).toHaveText('2 more people');
+      await expect(group.locator('.cs-sr-only')).toHaveText('2 more people');
       const squareGroup = page.locator('.cs-avatar-group').nth(1);
       await expect(squareGroup.locator('.cs-avatar-group__item .cs-avatar')).toHaveCount(3);
       await expect(squareGroup.locator('.cs-avatar-group__overflow [aria-hidden="true"]')).toHaveText('+2');
-      await expect(squareGroup.locator('.cs-avatar-group__overflow .sr-only')).toHaveText('2 more people');
+      await expect(squareGroup.locator('.cs-sr-only')).toHaveText('2 more people');
     });
 
     test('radio group renders native radios and slider renders range input', async () => {

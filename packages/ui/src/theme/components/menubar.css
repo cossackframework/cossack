@@ -1,0 +1,21 @@
+/* The panels, their animation, the items and the colors of the buttons are in shared.css. */
+@layer components {
+    .cs-menubar {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--muted);
+    }
+    .cs-menubar__item { position: relative; }
+    .cs-menubar__trigger {
+        padding: 0.375rem 0.75rem;
+        border-radius: calc(var(--radius) - 4px);
+    }
+    .cs-menubar__trigger:disabled,
+    .cs-menubar__trigger[aria-disabled="true"] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}

@@ -1,0 +1,96 @@
+@layer components {
+    .cs-toaster {
+        position: fixed;
+        inset: auto;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        width: 100%;
+        max-width: 432px;
+        padding: 1rem;
+        overflow: visible;
+        background-color: transparent;
+        pointer-events: none;
+    }
+    .cs-toaster--top-right { top: 0; right: 0; }
+    .cs-toaster--top-left { top: 0; left: 0; }
+    .cs-toaster--bottom-right { bottom: 0; right: 0; }
+    .cs-toaster--bottom-left { bottom: 0; left: 0; }
+    .cs-toaster--bottom-center { bottom: 0; left: 50%; translate: -50%; }
+    .cs-toaster__items {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .cs-toast {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        width: 100%;
+        min-width: 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--card);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        overflow-wrap: break-word;
+        pointer-events: auto;
+        animation: cs-toast-in 300ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cs-toast--success {
+        border-color: color-mix(in oklab, var(--success) 40%, transparent);
+        background-color: color-mix(in oklab, var(--success) 10%, transparent);
+    }
+    .cs-toast--warning {
+        border-color: color-mix(in oklab, var(--warning) 40%, transparent);
+        background-color: color-mix(in oklab, var(--warning) 10%, transparent);
+    }
+    .cs-toast--destructive {
+        border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+        background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+    }
+    .cs-toast__icon {
+        flex-shrink: 0;
+        margin-top: 0.125rem;
+        color: var(--muted-foreground);
+    }
+    .cs-toast--success > .cs-toast__icon { color: var(--success-text); }
+    .cs-toast--warning > .cs-toast__icon { color: var(--warning-text); }
+    .cs-toast--destructive > .cs-toast__icon { color: var(--destructive); }
+    .cs-toast__message {
+        flex: 1;
+        min-width: 0;
+    }
+    .cs-toast__close {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        margin-block-start: -0.125rem;
+        margin-inline-end: -0.25rem;
+        border-radius: calc(var(--radius) - 4px);
+        color: var(--muted-foreground);
+    }
+    @media (hover: hover) {
+        .cs-toast__close:hover {
+            background-color: var(--accent);
+            color: var(--foreground);
+        }
+    }
+    @keyframes cs-toast-in {
+        from {
+            opacity: 0;
+            transform: translateX(100%) scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+        }
+    }
+}

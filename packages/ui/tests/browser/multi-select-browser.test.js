@@ -29,7 +29,6 @@ it('hydrates accessible tags with keyboard editing, visible validation and repea
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};
 @import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
@@ -77,7 +76,7 @@ window.fresh=()=>{window.unmount();props={};draw();};
     expect(await formValues()).toEqual(['TypeScript']);
     expect(await input.evaluate(el=>el.checkValidity())).toBe(true);
     await input.focus();await browserExpect(list).toBeVisible();
-    expect(await page.locator('.cs-multiselect__field').evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none');
+    expect(await page.locator('.cs-multiselect__field').evaluate(el=>getComputedStyle(el).outlineWidth)).toBe('3px');
     await browserExpect(list.getByRole('option')).toHaveCount(2);
     await input.press('ArrowDown');await browserExpect(input).toHaveAttribute('aria-activedescendant','skills-listbox-1');
     await input.press('Enter');await browserExpect(page.getByRole('button',{name:'Remove Rust'})).toBeVisible();

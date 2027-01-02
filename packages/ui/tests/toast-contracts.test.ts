@@ -13,7 +13,7 @@ it('rejects server mutations without changing shared or isolated queues', () => 
 it('renders an empty named region and one permanent polite announcer on the server', () => {
     const output = renderToString(component(Toaster, { label: 'Updates', 'data-root': 'notifications', position: 'top-left' }));
     expect(output).toContain('role="region"'); expect(output).toContain('aria-label="Updates"');
-    expect(output).toContain('data-root="notifications"'); expect(output).toContain('top-0 left-0');
+    expect(output).toContain('data-root="notifications"'); expect(output).toContain('cs-toaster--top-left');
     expect(output.match(/role="status"/g)).toHaveLength(1);
     expect(output).toContain('aria-relevant="additions"'); expect(output).toContain('aria-atomic="false"');
     expect(output).not.toContain('data-toast-id');

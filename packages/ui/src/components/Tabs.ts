@@ -112,14 +112,9 @@ export class Tabs extends Cossack<TabsProps> {
         indicator.hidden = !active;
         if (!active) return;
         this.placed = this.placement();
-        const underline = this.props.variant === 'underline', vertical = this.props.orientation === 'vertical';
-        // Forced colors removes backgrounds and shadows but keeps borders, so the selected tab needs a border.
-        const color = 'var(--color-primary, #2563eb)';
-        const pill = 'box-sizing:border-box;border:1px solid transparent;background:var(--color-background, #fff);border-radius:0.25rem;box-shadow:0 1px 2px rgb(0 0 0 / 0.06);';
-        if (vertical) {
-            const edge = list.ownerDocument.defaultView?.getComputedStyle(list).direction === 'rtl' ? 'left' : 'right';
-            indicator.style.cssText = `top:${active.offsetTop}px;height:${active.offsetHeight}px;` + (underline ? `${edge}:0;width:2px;box-sizing:border-box;border-${edge}:2px solid ${color};` : 'left:4px;right:4px;' + pill);
-        } else indicator.style.cssText = `left:${active.offsetLeft}px;width:${active.offsetWidth}px;` + (underline ? `bottom:0;height:2px;box-sizing:border-box;border-bottom:2px solid ${color};` : 'top:4px;bottom:4px;' + pill);
+        indicator.style.cssText = this.props.orientation === 'vertical'
+            ? `top:${active.offsetTop}px;height:${active.offsetHeight}px;`
+            : `left:${active.offsetLeft}px;width:${active.offsetWidth}px;`;
     }
     render() {
         const { id, label, items = [], orientation = 'horizontal', variant = 'pill', activation = 'automatic', listProps = {},
@@ -134,7 +129,7 @@ export class Tabs extends Cossack<TabsProps> {
             if (typeof name !== 'string' || !name.trim()) throw new Error('Tabs items require text labels or a nonempty ariaLabel.');
             values.add(item.value);
         }
-        const current = this.current(), vertical = orientation === 'vertical';
+        const current = this.current();
         const roving = items.some(item => !item.disabled && item.value === this.focusedValue) ? this.focusedValue : current;
         const active = this.root?.ownerDocument.activeElement;
         if (active && this.root?.contains(active)) {
@@ -142,28 +137,28 @@ export class Tabs extends Cossack<TabsProps> {
             const panel = Array.from(this.root.children).find(child => child.getAttribute('role') === 'tabpanel' && child.contains(active));
             if (tab || panel) this.focusRepair = active;
         }
-        return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} class=${classMap({ 'cs-tabs w-full': true, 'flex': vertical })} ...=${rest}>
+        return html`<div ref=${(element: Element) => this.connect(element as HTMLDivElement)} id=${id} class=${classMap({ 'cs-tabs': true, 'cs-tabs--vertical': orientation === 'vertical', 'cs-tabs--underline': variant === 'underline' })} ...=${rest}>
             <div ref=${this.tablistRef} id=${`${id}-list`} role="tablist" aria-label=${label} aria-orientation=${orientation} tabindex="-1"
-                class=${classMap({ 'cs-tabs__list relative inline-flex rounded-md bg-muted p-1': true, 'items-center gap-1': !vertical, 'flex-col gap-0.5 self-start': vertical })}
+                class="cs-tabs__list"
                 ...=${{ ...listProps, '@keydown': tabsKeydown(listProps['@keydown'], event => this.keydown(event)) }}>
                 ${repeat(items, item => item.value, item => html`<button type="button" role="tab" data-value=${item.value} id=${this.tabId(item.value)}
                     aria-selected=${current === item.value} aria-controls=${this.panelId(item.value)} aria-label=${item.ariaLabel} ?disabled=${item.disabled}
                     tabindex=${roving === item.value ? 0 : -1}
-                    class=${classMap({ 'cs-tabs__trigger relative z-10 text-sm font-medium transition-colors rounded-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-ring/50 focus-visible:ring-[3px]': true, 'inline-flex items-center gap-2': !!item.icon, 'px-3 py-1.5': !vertical, 'px-3 py-2 w-full text-left': vertical, 'text-foreground': current === item.value, 'text-muted-foreground hover:text-foreground': current !== item.value })}
+                    class="cs-tabs__trigger"
                     @pointerdown=${(event: PointerEvent) => { this.pointerTrigger = event.currentTarget as HTMLButtonElement; }}
                     @pointerup=${() => { this.pointerTrigger = undefined; }} @pointercancel=${() => { this.pointerTrigger = undefined; }}
                     @focus=${(event: FocusEvent) => { const pointer = this.pointerTrigger === event.currentTarget; this.pointerTrigger = undefined; this.focusedValue = item.value; if (activation === 'automatic' && !pointer) this.select(item.value); }}
                     @blur=${() => { this.pointerTrigger = undefined; const generation = this.generation; queueMicrotask(() => { if (generation === this.generation && !this.tablistRef.value?.contains(this.tablistRef.value.ownerDocument.activeElement)) this.focusedValue = undefined; }); }}
                     @click=${() => this.select(item.value)}>
-                    ${item.icon ? html`<span aria-hidden="true" class="cs-tabs__icon inline-flex items-center justify-center w-4 h-4 shrink-0">${item.icon}</span>` : null}${item.label}
+                    ${item.icon ? html`<span aria-hidden="true" class="cs-tabs__icon">${item.icon}</span>` : null}${item.label}
                 </button>`)}
-                <span ref=${(element: Element) => { this.indicator = element as HTMLSpanElement; }} aria-hidden="true" class="cs-tabs__indicator absolute z-0 transition-all duration-300 ease-in-out motion-reduce:transition-none"></span>
+                <span ref=${(element: Element) => { this.indicator = element as HTMLSpanElement; }} aria-hidden="true" class="cs-tabs__indicator"></span>
             </div>
             ${repeat(items, item => item.value, item => html`<div role="tabpanel" id=${this.panelId(item.value)} aria-labelledby=${this.tabId(item.value)}
-                class=${classMap({ 'cs-tabs__panel focus:outline-none': true, 'flex-1': vertical && current === item.value })}
+                class="cs-tabs__panel"
                 tabindex=${current === item.value ? 0 : null} hidden=${current === item.value ? false : item.disabled ? true : 'until-found'}
                 @beforematch=${() => this.select(item.value)}>
-                <div class=${classMap({ 'cs-tabs__panel-content': true, 'mt-4': !vertical, 'ms-4': vertical })}>${item.content ?? this.children}</div>
+                <div class="cs-tabs__panel-content">${item.content ?? this.children}</div>
             </div>`)}
         </div>`;
     }

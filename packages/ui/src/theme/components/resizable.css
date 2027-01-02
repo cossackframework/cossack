@@ -1,0 +1,21 @@
+@layer components {
+    .cs-resizable,
+    .cs-resizable__panel {
+        min-width: 0;
+        min-height: 0;
+    }
+    .cs-resizable { width: 100%; }
+    .cs-resizable__panel { overflow: auto; }
+    .cs-resizable__handle {
+        background-color: var(--border);
+        cursor: col-resize;
+        touch-action: none;
+        user-select: none;
+        transition: background-color 150ms ease;
+    }
+    .cs-resizable__handle[aria-orientation="horizontal"] { cursor: row-resize; }
+    .cs-resizable__handle[aria-disabled="true"] { cursor: default; }
+    @media (hover: hover) {
+        .cs-resizable__handle:hover { background-color: var(--primary); }
+    }
+}

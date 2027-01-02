@@ -1,0 +1,11 @@
+@layer components {
+    .cs-slider {
+        width: 100%;
+        accent-color: var(--primary);
+        cursor: pointer;
+    }
+    .cs-slider:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}

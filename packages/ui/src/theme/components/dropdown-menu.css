@@ -1,0 +1,23 @@
+/* The panel, its animation and the items are in shared.css. */
+@layer components {
+    .cs-dropdown-menu__wrapper {
+        position: relative;
+        display: inline-flex;
+    }
+    .cs-dropdown-menu__wrapper--block {
+        display: flex;
+        width: 100%;
+    }
+    .cs-dropdown-menu__trigger {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+    }
+    .cs-dropdown-menu__trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .cs-dropdown-menu { min-width: 180px; }
+}

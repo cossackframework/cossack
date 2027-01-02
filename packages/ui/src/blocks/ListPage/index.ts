@@ -56,12 +56,12 @@ export interface BulkBarOptions {
 
 export function bulkBar(options: BulkBarOptions): TemplateResult {
     const { bulkActions = 'Bulk actions', apply = 'Apply', selected = 'selected' } = options.labels ?? {};
-    return html`<div class="flex flex-wrap items-center gap-2" data-bulk-bar>
-        <div class="w-44">${component(NativeSelect, { id: options.id, size: 'sm', 'aria-label': bulkActions, '@change': (event: Event) => options.choose((event.target as HTMLSelectElement).value) }, html`
+    return html`<div class="cs-list-page__bulk" data-bulk-bar>
+        <div class="cs-list-page__bulk-select">${component(NativeSelect, { id: options.id, size: 'sm', 'aria-label': bulkActions, '@change': (event: Event) => options.choose((event.target as HTMLSelectElement).value) }, html`
             <option value="" ?selected=${!options.value}>${bulkActions}</option>
             ${options.choices.map(choice => html`<option value=${choice.key} ?selected=${options.value === choice.key}>${choice.label}</option>`)}`)}</div>
         ${component(Button, { type: 'button', size: 'sm', variant: 'outline', disabled: !options.value || !options.count, '@click': () => options.apply() }, apply)}
-        ${options.count ? html`<span class="text-xs text-muted-foreground">${options.count} ${selected}</span>` : null}
+        ${options.count ? html`<span class="cs-list-page__count">${options.count} ${selected}</span>` : null}
     </div>`;
 }
 
@@ -102,32 +102,29 @@ export interface ListTableOptions<T> {
 
 const SEARCH_ICON: IconEntry = { line: MagnifierIconLine };
 
-const TH = 'px-3 py-2 font-medium';
-const TD = 'px-3 py-2';
-
 export function listTable<T>(options: ListTableOptions<T>): TemplateResult {
     const columns = options.columns.filter((column): column is ListColumn<T> => !!column);
     const selection = options.selection;
     const selectable = selection ? selection.selectable ?? options.rows.map(options.key) : [];
     const attribute = options.rowAttribute ?? 'data-row';
-    return component(Card, {}, component(CardBody, { class: 'p-0' }, html`
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                ${options.caption ? html`<caption class="sr-only">${options.caption}</caption>` : null}
-                <thead><tr class="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    ${selection ? html`<th class="w-10 px-3 py-2">${selectAllBox(selectable, selection.selected, ids => selection.change(ids), selection.selectAllLabel)}</th>` : null}
-                    ${columns.map(column => html`<th class=${`${TH} ${column.class ?? ''}`} aria-sort=${column.sort ?? 'none'}>${column.label}</th>`)}
+    return component(Card, {}, component(CardBody, { class: 'cs-list-page__body' }, html`
+        <div class="cs-list-page__scroll">
+            <table class="cs-list-page__table">
+                ${options.caption ? html`<caption class="cs-sr-only">${options.caption}</caption>` : null}
+                <thead><tr class="cs-list-page__headings">
+                    ${selection ? html`<th class="cs-list-page__heading cs-list-page__heading--select">${selectAllBox(selectable, selection.selected, ids => selection.change(ids), selection.selectAllLabel)}</th>` : null}
+                    ${columns.map(column => html`<th class=${`cs-list-page__heading ${column.class ?? ''}`} aria-sort=${column.sort ?? 'none'}>${column.label}</th>`)}
                 </tr></thead>
                 <tbody>${options.rows.map(row => {
                     const key = options.key(row);
                     const chosen = selection?.selected.includes(key) === true;
-                    return html`<tr class=${`group border-b border-border last:border-0 align-top ${chosen ? 'bg-primary/5' : ''}`} ...=${{ [attribute]: key }}>
-                        ${selection ? html`<td class=${TD}>${selectable.includes(key) ? selectBox(key, selection.label(row), selection.selected, ids => selection.change(ids)) : null}</td>` : null}
-                        ${columns.map(column => html`<td class=${`${TD} ${column.class ?? ''}`}>${column.cell(row)}</td>`)}
+                    return html`<tr class=${`cs-list-page__row${chosen ? ' cs-list-page__row--selected' : ''}`} ...=${{ [attribute]: key }}>
+                        ${selection ? html`<td class="cs-list-page__cell">${selectable.includes(key) ? selectBox(key, selection.label(row), selection.selected, ids => selection.change(ids)) : null}</td>` : null}
+                        ${columns.map(column => html`<td class=${`cs-list-page__cell ${column.class ?? ''}`}>${column.cell(row)}</td>`)}
                     </tr>`;
                 })}</tbody>
             </table>
-            ${options.rows.length ? null : html`<p data-empty class="px-3 py-8 text-center text-sm text-muted-foreground">${options.empty ?? 'Nothing found.'}</p>`}
+            ${options.rows.length ? null : html`<p data-empty class="cs-list-page__empty">${options.empty ?? 'Nothing found.'}</p>`}
         </div>`));
 }
 
@@ -156,15 +153,15 @@ function clearHref(action: string, hidden: Readonly<Record<string, string>> = {}
 }
 
 export function listFilters(options: ListFiltersOptions): TemplateResult {
-    return html`<form method="get" action=${options.action} class="flex flex-wrap items-center gap-2" role="search" id=${ifDefined(options.id)}>
+    return html`<form method="get" action=${options.action} class="cs-list-page__filters" role="search" id=${ifDefined(options.id)}>
         ${Object.entries(options.hidden ?? {}).filter(([, value]) => value !== '').map(([name, value]) => html`<input type="hidden" name=${name} value=${value}>`)}
         ${options.filters ?? null}
-        <div class="relative w-64 max-w-full">
-            <span aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 inline-flex -translate-y-1/2 text-muted-foreground [&_svg]:size-4">${component(Icon, { entry: options.searchIcon ?? SEARCH_ICON, size: 16 })}</span>
-            ${component(Input, { type: 'search', name: options.search.name, value: options.search.value, size: 'sm', class: 'pl-8', placeholder: options.search.placeholder, 'aria-label': options.search.placeholder })}
+        <div class="cs-list-page__search">
+            <span aria-hidden="true" class="cs-list-page__search-icon">${component(Icon, { entry: options.searchIcon ?? SEARCH_ICON, size: 16 })}</span>
+            ${component(Input, { type: 'search', name: options.search.name, value: options.search.value, size: 'sm', class: 'cs-list-page__search-input', placeholder: options.search.placeholder, 'aria-label': options.search.placeholder })}
         </div>
         ${component(Button, { type: 'submit', size: 'sm', variant: 'outline' }, options.filterLabel ?? 'Filter')}
-        ${options.clearLabel && options.search.value ? html`<a href=${clearHref(options.action, options.hidden)} data-clear-filters class="text-sm text-primary no-underline hover:underline">${options.clearLabel}</a>` : null}
+        ${options.clearLabel && options.search.value ? html`<a href=${clearHref(options.action, options.hidden)} data-clear-filters class="cs-list-page__clear">${options.clearLabel}</a>` : null}
     </form>`;
 }
 
@@ -194,8 +191,8 @@ export interface ListFooterOptions {
 
 export function listFooter(options: ListFooterOptions): TemplateResult {
     const { item = 'item', items = 'items', pagination = 'Pagination', previous = 'Previous page', next = 'Next page', page = (number: number) => `Page ${number}` } = options.labels ?? {};
-    return html`<div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <p class="text-xs text-muted-foreground">${options.total}${options.more ? '+' : ''} ${options.total === 1 && !options.more ? item : items}</p>
+    return html`<div class="cs-list-page__footer">
+        <p class="cs-list-page__count">${options.total}${options.more ? '+' : ''} ${options.total === 1 && !options.more ? item : items}</p>
         ${options.totalPages > 1 ? component(Pagination, {
             page: options.page, totalPages: options.totalPages, label: pagination, previousLabel: previous, nextLabel: next,
             pageLabel: page, href: (number: number) => options.href(number),
@@ -213,19 +210,19 @@ export interface RowAction {
 }
 
 export function rowActions(actions: readonly RowAction[]): TemplateResult {
-    const separator = html`<span aria-hidden="true" class="text-muted-foreground">|</span>`;
-    return html`<div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-80 group-hover:opacity-100 focus-within:opacity-100" data-quick-actions>${actions.flatMap((action, index) => {
-        const tone = action.danger ? 'text-destructive' : 'text-primary';
+    const separator = html`<span aria-hidden="true" class="cs-list-page__action-separator">|</span>`;
+    return html`<div class="cs-list-page__actions" data-quick-actions>${actions.flatMap((action, index) => {
+        const classes = `cs-list-page__action${action.danger ? ' cs-list-page__action--danger' : ''}`;
         const control = action.href
-            ? html`<a href=${action.href} id=${action.id} class=${`${tone} no-underline hover:underline`}>${action.label}</a>`
-            : html`<button type="button" id=${action.id} class=${`${tone} cursor-pointer border-none bg-transparent p-0 text-xs hover:underline`} @click=${() => action.run?.()}>${action.label}</button>`;
+            ? html`<a href=${action.href} id=${action.id} class=${classes}>${action.label}</a>`
+            : html`<button type="button" id=${action.id} class=${classes} @click=${() => action.run?.()}>${action.label}</button>`;
         return index ? [separator, control] : [control];
     })}</div>`;
 }
 
 export function countBadge(count: number): TemplateResult {
     if (!count) return html``;
-    return html`<span class="ml-1.5 inline-flex align-middle">${component(Badge, { variant: 'default' }, String(count))}</span>`;
+    return html`<span class="cs-list-page__badge">${component(Badge, { variant: 'default' }, String(count))}</span>`;
 }
 
 export function tabFromQuery<T extends string>(query: string | undefined, values: readonly T[]): T {
