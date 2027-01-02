@@ -26,7 +26,7 @@ import { Button, Input, Icon } from "@cossackframework/ui";
 
 html`
   ${component(Button, { variant: "default", "@click": this.save }, "Save")}
-  <${Input} type="email" placeholder="you@example.com" />
+  ${component(Input, { type: "email", placeholder: "you@example.com" })}
   ${component(Icon, { entry: ArrowRightIcon, variant: "duotone", size: 20 })}
 `;
 ```

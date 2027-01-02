@@ -58,6 +58,7 @@ import {
 import { createCossackContext, HydratedContext, EnvContext, UserContext, RequestContext, RuntimeContext, CossackContext } from './context';
 import { adoptForms, captureForms, hydrateForms, serializeForms } from './form';
 import { StateContainer } from './state-container';
+import { refuseRemovedMethods } from './removed-methods';
 import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import { assertDeclaredNames } from './declared-names';
@@ -516,7 +517,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             (methodName ? `${this.constructor.name}.${methodName}` : 'A server method') +
             ' was called during a synchronous render phase (render/head/loadingTemplate). Server methods return Promises that ' +
             'render as "[object Promise]". Move the call into an event handler, ' +
-            'or load data in get()/init() before render.';
+            'or read data with server$().';
         if (!import.meta.env?.DEV) {
             // eslint-disable-next-line no-console
             console.warn(msg);
@@ -570,6 +571,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
     constructor() {
         super();
+        if (import.meta.env?.DEV) refuseRemovedMethods(this.constructor, Cossack.prototype);
         assertDeclaredNames(this.constructor);
         this._id = 'root';
         this.autoBindMethods();
@@ -868,7 +870,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return this as unknown as CossackElementInternal;
     }
 
-    public async bootstrap({ container, initialState, context, user, env, runtime, page, skipInit, skipGet, deferMount, stageNavigation }: BootstrapOptions = {}) {
+    public async bootstrap({ container, initialState, context, user, env, runtime, page, skipInit, deferMount, stageNavigation }: BootstrapOptions = {}) {
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this._transitionToPhase(LifecyclePhase.Bootstrapping, [LifecyclePhase.Creating]);
         let bootstrapped = false;
@@ -960,16 +962,10 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             if (!stageNavigation) this._frameworkConnectClientTransport();
         }
 
-        // The build removes `get()` and `init()` from the browser bundle.
-        if (this.isServer) {
-            if (!skipGet) {
-                if (this._stopsForResponse(await this.get())) return;
-                if (this.isInPhase(LifecyclePhase.Destroyed)) return;
-            }
-            if (!skipInit) {
-                if (this._stopsForResponse(await this.init())) return;
-                if (this.isInPhase(LifecyclePhase.Destroyed)) return;
-            }
+        // The build removes `init()` from the browser bundle.
+        if (this.isServer && !skipInit) {
+            if (this._stopsForResponse(await this.init())) return;
+            if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         }
 
         this.isBootstrapping = false;
@@ -996,7 +992,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         }
     }
 
-    /** `get()` or `init()` answered the request with this response, so the server renders no page. */
+    /** `init()` answered the request with this response, so the server renders no page. */
     public __cossack_response?: Response;
     private _redirectResponse?: Response;
 
@@ -1052,7 +1048,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     }
 
     private _wrapLifecycleMethods() {
-        const wrap = (methodName: 'init' | 'get' | 'clientInit') => {
+        const wrap = (methodName: 'init' | 'clientInit') => {
             const proto = this._componentPrototypes().find(candidate => Object.hasOwn(candidate, methodName));
             const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, methodName) : undefined;
             const original = descriptor?.value;
@@ -1078,7 +1074,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         };
 
         wrap('init');
-        wrap('get');
         wrap('clientInit');
     }
 
@@ -1994,8 +1989,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     }
 
     public render(): TemplateResult | null { return null; }
-    /** Runs on the server when the page renders, and before each server method that a browser calls over HTTP. */
-    public async get(): Promise<any> {}
     /** Runs on the server when the page renders, and not for a server method call. */
     public init(): any {}
 

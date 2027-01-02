@@ -1,9 +1,8 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { areaRead, areaReset, areaUpdate } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => areaRead(c, c.req.param('name') ?? ''));
+export const GET = cmsRead(({ c, params }) => areaRead(c, params.name));
 
-export const PUT = (c: Context) => answer(c, body => areaUpdate(c, c.req.param('name') ?? '', body), { write: true });
+export const PUT = cmsWrite(({ c, params, body }) => areaUpdate(c, params.name, body));
 
-export const DELETE = (c: Context) => answer(c, () => areaReset(c, c.req.param('name') ?? ''), { write: true });
+export const DELETE = cmsWrite(({ c, params }) => areaReset(c, params.name));

@@ -1236,15 +1236,15 @@ function createOAuthForRequest(c: Context): OAuthKit {
 }
 
 export const oauth: OAuthKit = {
-  redirect: (provider) => async (c, next) => {
+  redirect: (provider) => async (c) => {
     const error = oauthConfigurationError(c, provider);
     if (error) return oauthUnavailable(c, error);
-    return createOAuthForRequest(c).redirect(provider)(c, next);
+    return createOAuthForRequest(c).redirect(provider)(c);
   },
-  callback: (provider, options) => async (c, next) => {
+  callback: (provider, options) => async (c) => {
     const error = oauthConfigurationError(c, provider);
     if (error) return oauthUnavailable(c, error);
-    return createOAuthForRequest(c).callback(provider, options)(c, next);
+    return createOAuthForRequest(c).callback(provider, options)(c);
   },
 };
 

@@ -35,13 +35,11 @@ function problems(page) {
 }
 
 it('accepts the attributes of the element of a generated component', () => {
-  expect(problems(`html\`<\${Widget} id="a" title="b" data-kind="c" @click=\${() => {}}></\${Widget}>\`;
-component(Widget, { id: 'a', class: 'b' });`)).toEqual([]);
+  expect(problems("component(Widget, { id: 'a', class: 'b', title: 'c', 'data-kind': 'd', '@click': () => {} });")).toEqual([]);
 });
 
 it('refuses a prop that a generated component does not have', () => {
   expect(problems("component(Widget, { titel: 'a' });")).toEqual([expect.stringContaining('titel')]);
-  expect(problems('html`<${Widget} titel="a"></${Widget}>`;')).toEqual([expect.stringContaining('titel')]);
 });
 
 it('generates no props type that accepts every name', () => {

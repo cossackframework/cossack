@@ -184,15 +184,13 @@ Never put passwords, tokens or reset links in `@State`, because the server sends
 `auth.createLoginHandler()` makes a login route for `fetch()` calls:
 
 ```typescript
-// src/auth.ts
-export const loginHandler = auth.createLoginHandler({
+// src/pages/api/login.ts
+import { auth } from '@/auth';
+
+export const POST = auth.createLoginHandler({
     // The user, null (401), or a Response, such as a request for a second factor.
     validateCredentials: async ({ email, password }, c) => { /* ... */ },
 });
-
-// src/index.ts
-const app = createApp({ AppComponent: App, htmlTemplate: template });
-app.post('/api/login', loginHandler);
 ```
 
 It uses the `createSession` of `createAuth()`, or one that you pass here. The body must be a JSON object of at most 64 KiB, sent as `application/json`. A request from another site answers 403.

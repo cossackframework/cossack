@@ -20,9 +20,11 @@ export async function writeRpcConcurrencyAcceptance(root,adapter) {
  render(){return html\`<main>Concurrency acceptance</main>\`;}
  }
  `);
- await write('src/pages/api/concurrency.ts',`import {audit} from '../../private-rpc-audit';export const GET=(c:any)=>c.json(Object.fromEntries(audit));`);
+ await write('src/pages/api/concurrency.ts',`import { defineApi } from '@cossackframework/framework/api';
+import {audit} from '../../private-rpc-audit';export const GET=defineApi({handler:({c}:any)=>c.json(Object.fromEntries(audit))});`);
  if(adapter==='cloudflare') {
- await write('src/pages/api/lifecycle.ts',`export const GET=(c:any)=>{const id=c.env.COSSACK_OBJECT.idFromName('lifecycle');const op=new URL(c.req.url).searchParams.get('op');if(op==='id')return c.json({id:id.toString()});const stub=c.env.COSSACK_OBJECT.get(id);if(op)return stub.fetch('https://fixture.test/'+op);return stub.fetch(new Request('https://fixture.test/global?pathname=/live&params={}',{headers:{Upgrade:'websocket','X-Component-Path':'/fixture/live.ts'}}));};`);
+ await write('src/pages/api/lifecycle.ts',`import { defineApi } from '@cossackframework/framework/api';
+export const GET=defineApi({handler:({c}:any)=>{const id=c.env.COSSACK_OBJECT.idFromName('lifecycle');const op=new URL(c.req.url).searchParams.get('op');if(op==='id')return c.json({id:id.toString()});const stub=c.env.COSSACK_OBJECT.get(id);if(op)return stub.fetch('https://fixture.test/'+op);return stub.fetch(new Request('https://fixture.test/global?pathname=/live&params={}',{headers:{Upgrade:'websocket','X-Component-Path':'/fixture/live.ts'}}));}});`);
 
  await useAppDurableObject(root);
  await write('src/fixture-do.ts',`
@@ -31,7 +33,7 @@ import { CossackDurableObject } from '@cossackframework/core/internal';
  @Page({transport:'websocket',stateful:true}) class Live extends Cossack {
  storage!:DurableObjectStorage;
  @State() count=0;
- async get(){const n=await this.storage.get<number>('gets')??0;await this.storage.put('gets',n+1);}
+ override async bootstrap(options?:Parameters<Cossack['bootstrap']>[0]){const n=await this.storage.get<number>('starts')??0;await this.storage.put('starts',n+1);await super.bootstrap(options);}
  async init(){const n=await this.storage.get<number>('inits')??0;await this.storage.put('inits',n+1);while(!await this.storage.get('released'))await new Promise(r=>setTimeout(r,5));this.count=91;}
  @Server() increment(){return ++this.count;}
  }
@@ -39,7 +41,7 @@ import { CossackDurableObject } from '@cossackframework/core/internal';
  export class FixtureDO extends CossackDurableObject {
  async getComponentRegistry(){const storage=this.state.storage;class RegisteredLive extends Live {constructor(){super();this.storage=storage;}}return new Map([['/fixture/live.ts',RegisteredLive]]);}
  override async fetch(request:Request){const path=new URL(request.url).pathname;
- if(path==='/audit')return Response.json({inits:await this.state.storage.get('inits')??0,gets:await this.state.storage.get('gets')??0,published:!!this.componentInstance,count:this.componentInstance?.getInitialState().public.count,peers:this.state.getWebSockets().length});
+ if(path==='/audit')return Response.json({inits:await this.state.storage.get('inits')??0,starts:await this.state.storage.get('starts')??0,published:!!this.componentInstance,count:this.componentInstance?.getInitialState().public.count,peers:this.state.getWebSockets().length});
  if(path==='/release'){await this.state.storage.put('released',true);return Response.json({ok:true});}
  return super.fetch(request);}
  }
@@ -62,13 +64,13 @@ export async function checkDurableLifecycle(runtime,origin) {
  await open();await expect.poll(async()=> (await (await request('audit')).json()).inits).toBe(1);await open();
  expect(await (await request('audit')).json()).toMatchObject({inits:1,published:false,peers:0});await (await request('release')).json();
  await expect.poll(()=>page.evaluate(()=>window.__lifecyclePeers.map(peer=>peer.readyState))).toEqual([1,1]);
- expect(await (await request('audit')).json()).toMatchObject({inits:1,gets:1,published:true,count:91,peers:2});
+ expect(await (await request('audit')).json()).toMatchObject({inits:1,starts:1,published:true,count:91,peers:2});
  await page.evaluate(()=>{for(const peer of window.__lifecyclePeers)peer.close();});
  await expect.poll(()=>page.evaluate(()=>window.__lifecyclePeers.map(peer=>peer.readyState))).toEqual([3,3]);
  await expect.poll(async()=> (await (await request('audit')).json()).peers).toBe(0);
  await browser.close();
  await worker.evictDurableObject('AppDurableObject',{id,webSockets:'close'});
  const states=await Promise.all([request('state'),request('state')]);for(const response of states)expect(await response.json()).toMatchObject({public:{count:91}});
- expect(await (await request('audit')).json()).toMatchObject({inits:1,gets:2,published:true,count:91});
+ expect(await (await request('audit')).json()).toMatchObject({inits:1,starts:2,published:true,count:91});
  }finally{await browser.close();}
 }

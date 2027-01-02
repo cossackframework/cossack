@@ -1,15 +1,15 @@
-import type { Context } from 'hono';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 import { isCmsError, type CmsError } from '@cossackframework/cms';
 import { formDataValues, FORM_UPLOAD_LIMIT_MB, isSameOriginPost, type FormField, type PostedValue, type SubmittedValues } from '@cossackframework/cms/internal';
 import { renderMarkdown } from '@cossackframework/cms/server';
 import { type LoadedForm } from '@cossackframework/cms/server/internal';
 import { getClientIp } from '@cossackframework/core';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError, cappedRequest } from '#app/cms/content-api';
 import { messageHtml, type FormResult } from '#app/cms/site-forms';
 import { mailOrigin } from '#app/cms/seo';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     try {
         const form = await cms.forms.get(c.req.param('slug') ?? '');
@@ -23,7 +23,7 @@ export const GET = async (c: Context) => {
             blocks: form.blocks,
         });
     } catch (error) { return apiError(c, error); }
-};
+} });
 
 function describeInputs(inputs: readonly FormField[]): unknown[] {
     return inputs.map(input => ({ name: input.name, label: input.label, kind: input.kind, type: input.type, required: input.required, options: input.options, ...(input.multiple ? { multiple: true } : {}), ...(input.kind === 'rows' ? { inputs: describeInputs(input.inputs) } : {}) }));
@@ -68,7 +68,7 @@ function samePath(value: string | undefined): string {
     return value && /^\/(?![/\\])[^\s]*$/.test(value) && value.length <= 2048 ? value.replace(/[?#].*$/, '') : '/';
 }
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Cross-site form posts are not allowed.', code: 'CMS_FORBIDDEN' }, 403);
     const cms = c.get('cms');
     const json = (c.req.header('accept') ?? '').includes('application/json') || (c.req.header('content-type') ?? '').includes('application/json');
@@ -141,4 +141,4 @@ export const POST = async (c: Context) => {
         const result: FormResult = { kind: 'error', html, ...(failure.fields ? { errors: failure.fields } : {}), values: postedValues(form.ref.inputs, values) };
         return back(result);
     }
-};
+} });

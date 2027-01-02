@@ -3,7 +3,6 @@ import { getTemplateAnalysis, RAW_TEXT_TAGS, tokenizeHtml, type AttributeBinding
 import { recordStyleScope, stylesForScope, type FinalizedStyles } from './style-runtime';
 import { acquireStyle, flushStyleAcquisitions, isManagedStyle, releaseStyle, updateStyleRoot, type StyleUse } from './style-registry';
 import { ComponentResult, isComponentResult } from './component';
-import { compileComponentTags, mayContainComponentTags, type ComponentPlan, type TemplatePlan, type TemplateSlot } from './component-tags';
 import { CossackElement, pushCurrentInstance, popCurrentInstance, getComponentRange, setComponentRange, type ComponentRange } from './cossack-element';
 import { LiveResult, RepeatResult, KeyResult, BindResult, PreventDefaultResult, IfDefinedResult, GuardResult, CacheResult, LiveSlot, resolveField, setField } from './directives';
 
@@ -38,79 +37,22 @@ const ownedTemplate = <T extends TemplateResultType>(strings: TemplateStringsArr
   return result;
 };
 
-const componentTagPlans = new WeakMap<TemplateStringsArray, TemplatePlan | null>();
+export const html = (strings: TemplateStringsArray, ...values: unknown[]): TemplateResult<1> => ownedTemplate(strings, values, 1);
 
-const componentTagPlan = (strings: TemplateStringsArray, svg: boolean): TemplatePlan | null => {
-  let plan = componentTagPlans.get(strings);
-  if (plan === undefined) {
-    plan = mayContainComponentTags(strings) ? compileComponentTags(strings, { svg }) : null;
-    componentTagPlans.set(strings, plan);
-  }
-  return plan;
-};
-
-const describeValue = (value: unknown): string =>
-  value === null ? 'null' : typeof value === 'function' ? `function ${value.name || '(anonymous)'}` : typeof value;
-
-const componentFromTag = <T extends TemplateResultType>(plan: ComponentPlan, values: readonly unknown[], type: T): TemplateResult<1> => {
-  const clazz = values[plan.binding];
-  if (typeof clazz !== 'function') {
-    throw new TypeError(`[cossack/renderer] A component tag <\${...}> must bind a component class, not ${describeValue(clazz)}.`);
-  }
-  if (plan.closeBinding !== null && values[plan.closeBinding] !== clazz) {
-    throw new Error(`[cossack/renderer] The closing tag of <\${${clazz.name || 'Component'}}> binds ${describeValue(values[plan.closeBinding])}. Close a component tag with the same class.`);
-  }
-  const props: Record<string, unknown> = {};
-  for (const prop of plan.props) {
-    if (prop.kind === 'static') props[prop.name] = prop.value;
-    else if (prop.kind === 'value') props[prop.name] = values[prop.binding];
-    else if (prop.kind === 'spread') {
-      const spread = values[prop.binding];
-      if (typeof spread === 'object' && spread !== null) Object.assign(props, spread);
-    } else if (hasNothing(prop.bindings, values)) {
-      delete props[prop.name];
-    } else {
-      let text = prop.segments[0];
-      for (let i = 0; i < prop.bindings.length; i++) text += attributeValueText(values[prop.bindings[i]]) + prop.segments[i + 1];
-      props[prop.name] = text;
-    }
-  }
-  const children = plan.children;
-  return component(clazz as new () => CossackElement, props,
-    children.kind === 'none' ? undefined
-      : children.kind === 'text' ? children.text
-        : children.kind === 'slot' ? slotValue(children.slot, values, type)
-          : templateFromPlan(children.plan, values, type));
-};
-
-const slotValue = <T extends TemplateResultType>(slot: TemplateSlot, values: readonly unknown[], type: T): unknown =>
-  typeof slot === 'number' ? values[slot] : componentFromTag(slot, values, type);
-
-const templateFromPlan = <T extends TemplateResultType>(plan: TemplatePlan, values: readonly unknown[], type: T): TemplateResult<T> =>
-  ownedTemplate(plan.strings, plan.slots.map((slot) => slotValue(slot, values, type)), type);
-
-export const html = (strings: TemplateStringsArray, ...values: unknown[]): TemplateResult<1> => {
-  const plan = componentTagPlan(strings, false);
-  return plan ? templateFromPlan(plan, values, 1) : ownedTemplate(strings, values, 1);
-};
-
-export const svg = (strings: TemplateStringsArray, ...values: unknown[]): SVGTemplateResult => {
-  const plan = componentTagPlan(strings, true);
-  return plan ? templateFromPlan(plan, values, 2) : ownedTemplate(strings, values, 2);
-};
+export const svg = (strings: TemplateStringsArray, ...values: unknown[]): SVGTemplateResult => ownedTemplate(strings, values, 2);
 
 /** Renders nothing, and removes an attribute. */
 export const nothing: unique symbol = Symbol.for('cossack-nothing');
 
-// A separate overload, so that TypeScript can type callbacks in the props.
+export function component<T extends CossackElement>(
+  clazz: (new () => T) & ({} extends T['props'] ? unknown : 'This component has required props.'),
+  props?: undefined,
+  children?: unknown,
+): TemplateResult<1>;
+// The last overload gives the error message, so it is the one with the props.
 export function component<T extends CossackElement>(
   clazz: new () => T,
   props: T['props'],
-  children?: unknown,
-): TemplateResult<1>;
-export function component<T extends CossackElement>(
-  clazz: new () => T,
-  props?: T['props'],
   children?: unknown,
 ): TemplateResult<1>;
 export function component<T extends CossackElement>(
@@ -763,12 +705,16 @@ const disposeFailedParts = (parts: Part[]) => {
   }
 };
 
-const templateIdentities = new WeakMap<TemplateStringsArray, Map<string, object>>();
+const templateIdentities = new WeakMap<object, Map<string, object>>();
+/** Two component() results have the same strings, so the class tells them apart. */
+const identitySource = ({ strings, values }: TemplateResult): object =>
+  strings.length === 2 && !strings[0] && !strings[1] && isComponentResult(values[0]) ? values[0].clazz : strings;
 const templateIdentity = (result: TemplateResult): object => {
-  let byType = templateIdentities.get(result.strings);
+  const source = identitySource(result);
+  let byType = templateIdentities.get(source);
   if (!byType) {
     byType = new Map();
-    templateIdentities.set(result.strings, byType);
+    templateIdentities.set(source, byType);
   }
   const key = `${result['_$litType$']}:${result.__cossackScope ?? ''}`;
   let identity = byType.get(key);

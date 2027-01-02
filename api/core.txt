@@ -14,7 +14,6 @@ interface BootstrapOptions
   initialState?: any
   page?: string
   runtime?: CossackRuntimeInfo
-  skipGet?: boolean
   skipInit?: boolean
   stageNavigation?: boolean
   user?: User
@@ -40,7 +39,6 @@ abstract class Cossack<Props extends Record<string, any> = Record<string, any>> 
   destroy(): void
   destroyAsync(): Promise<void>
   executeAction(action: string, payload: any[], user: User | undefined, clientContext: unknown, requestId?: string, requestContext?: Context, development?: DevelopmentSocketDispatch): Promise<void>
-  get(): Promise<any>
   getInitialHtml(): string
   getInitialState(): SerializedComponentState
   getPhase(): LifecyclePhase

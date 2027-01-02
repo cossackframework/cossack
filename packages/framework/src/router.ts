@@ -149,7 +149,9 @@ async function rpcRedirectResponse(c: Context, result: unknown, send: (data: Rec
   const value = response ? undefined : snapshotRpcValue(result, 'value');
   return send(value === undefined ? { _cossack_redirect: location } : { _cossack_redirect: location, _cossack_return: value });
 }
-import { createApiHandler, getAuthoredRouteMember } from './api-handler.js';
+import { RAW_BODY_MAX_BYTES } from './request-body.js';
+import { createPageMethodHandler } from './page-method.js';
+import { endpointsOf, getAuthoredMember, pageOf, setEndpointHost, type EndpointHost } from './endpoint.js';
 import { createChainedComponent, createServiceScopeChain } from './service-scope-chain.js';
 import registry from 'virtual:cossack-pages';
 import realtimeRegistry from 'virtual:cossack-realtime-components';
@@ -177,7 +179,7 @@ import {
 } from './transports/sse.js';
 import { handleWebSocketProxy } from './transports/websocket.js';
 import { getRequestUpload } from './transports/upload-stream.js';
-import { isRpcBodyRead, readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RPC_UPLOAD_REQUEST_MAX_BYTES } from './transports/http.js';
+import { isRpcBodyRead, readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES } from './transports/http.js';
 import { discardRequestBody } from './request-body.js';
 import { protectTransport } from './transports/security.js';
 import { TRANSPORT_ROUTES } from './transport-routes.js';
@@ -194,7 +196,7 @@ import type { ConfigRuntime, ConfigRequirementContext } from './config-requireme
 import { assertRuntimeTransportSupport, type CossackRuntimeAdapter } from './runtime-adapter.js';
 import { withRuntimeRouteParams } from './runtime-websocket.js';
 import { createAssetsMiddleware } from './assets.js';
-import { isRealtimeOwner, realtimeConnectionScopeKey, realtimeInstanceName, resolveRealtimeOwnerScope, type RealtimeOwner } from './realtime-scope.js';
+import { isRealtimeOwner, realtimeConnectionScopeKey, realtimeInstanceName, resolveRealtimeOwnerScope, resolveRealtimeScopeKey, type RealtimeOwner } from './realtime-scope.js';
 import { realtimeOwnerMiddlewares, resolveRealtimeConnection } from './transports/realtime-target.js';
 import { createRpcStreamResponse, isRpcStream, retainRpcResponseBody } from './transports/rpc-stream.js';
 import { logRpcFailure, type RpcFailureContext } from './transports/rpc-logging.js';
@@ -275,20 +277,6 @@ const { pages, layouts } = registry;
 const owners: Record<string, string> = registry.owners ?? {};
 const sources: Record<string, string> = registry.sources ?? {};
 const loadPages = registry.load;
-const HTTP_HANDLER_EXPORTS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] as const;
-function isHandlerFunction(value: unknown): value is Handler {
-  return typeof value === 'function' && !/^class[\s{]/.test(Function.prototype.toString.call(value));
-}
-const answersWithResponse = (path: string, handler: Handler): Handler => async (c, next) => {
-  const result: unknown = await handler(c, next);
-  if (result === undefined || result === null || result instanceof Response || (typeof result === 'object' && 'headers' in result)) return result as Response;
-  throw new Error(`[Cossack] ${path} exports a function, so it is an HTTP endpoint and must return a Response. For a page, export a class that extends Cossack.`);
-};
-function isHttpHandlerExports(module: Record<string, unknown>): boolean {
-  const main = getModuleDefault(module);
-  if (main !== undefined) return isHandlerFunction(main);
-  return HTTP_HANDLER_EXPORTS.some(method => isHandlerFunction(module[method]));
-}
 function isBoundaryPath(path: string): boolean {
   const kind = classifyRoute(filePathToHttpRoute(path));
   return kind === '404' || kind === 'error';
@@ -520,7 +508,7 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   // On Workers, an unread request body breaks the next request on the connection.
-  const unreadBodyLimit = options.rpc?.maxUploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES;
+  const unreadBodyLimit = options.rpc?.maxUploadBytes ?? RAW_BODY_MAX_BYTES;
   app.use('*', async (c, next) => {
     await next();
     const upload = getRequestUpload(c);
@@ -901,7 +889,7 @@ Route: ${escapeHtml(context.route)}</pre>`
     return c.res;
   };
 
-  const endpointRoutes = new Set<string>();
+  const endpointRoutes = new Map<string, ReadonlySet<string>>();
   const deferredRoutes = new Map<string, () => Promise<unknown>>();
   const endpointPathByRoute = new Map<string, string>();
   const pluginAnswers = Symbol('cossack.pluginActive');
@@ -952,7 +940,17 @@ Route: ${escapeHtml(context.route)}</pre>`
     }
     return selected;
   };
+  /** The methods of the endpoints at this URL, if none of them takes the method of the request. */
+  const otherMethods = async (c: Context): Promise<string[]> => {
+    const methods = new Set<string>();
+    for (const route of matchedRoutes(c)) {
+      if (endpointRoutes.has(route.path) && !(await inactiveRoute(c, route.path))) for (const method of endpointRoutes.get(route.path)!) methods.add(method);
+    }
+    return methods.has(c.req.method === 'HEAD' ? 'GET' : c.req.method) ? [] : [...methods];
+  };
   const renderNotFound = async (c: Context): Promise<Response> => {
+    const allowed = await otherMethods(c);
+    if (allowed.length) return c.json({ error: 'Method Not Allowed', code: 'COSSACK_METHOD_NOT_ALLOWED' }, 405, { Allow: allowed.join(', ') });
     if (classifyRoute(c.req.path) === 'api' || TRANSPORT_PATH.test(c.req.path) || wantsJsonOnly(c)) {
       return c.json({ error: 'Not Found', code: 'COSSACK_NOT_FOUND' }, 404);
     }
@@ -1580,64 +1578,50 @@ Route: ${escapeHtml(context.route)}</pre>`
   app.post(TRANSPORT_ROUTES.upload, handleRpc);
 
   // Hono lets an earlier `/users/:id` hide a later `/users/new`, so sort specific routes first.
-  const apiHandlerOptions = (componentPath: string) => ({
-    componentPath, layouts, owners, routePathToIdMap, runtimeInfo: resolveRuntimeInfo,
-    maxBodyBytes: options.rpc?.maxUploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES,
+  const maxBodyBytes = options.rpc?.maxUploadBytes ?? RAW_BODY_MAX_BYTES;
+  const servicesOf = (componentPath: string) => async (c: Context) => createServiceScopeChain({
+    componentPath, layouts, owners, routePathToIdMap, scopeKey: await resolveRealtimeScopeKey(c, undefined),
+    facilities: { context: c, user: c.get('user'), env: c.env },
   });
   const pagePaths = resolvePageRouteFiles(Object.keys(pages)).sort((a, b) =>
     compareHttpRoutes(filePathToHttpRoute(a), filePathToHttpRoute(b)),
   );
   type RouteTarget = { add(method: string | null, handler: Handler | Middleware): void };
   const registerRoute = (target: RouteTarget, path: string, httpRoute: string, module: any): void => {
-    const mainExport = getModuleDefault(module);
+    const PageComponent = pageOf(path, module);
+    const owner = owners[path];
+    const step = <H extends (c: Context, next: Next) => unknown>(handler: H): H => owner ? skippable(path, handler) : handler;
 
-    if (mainExport && typeof mainExport === 'function' && mainExport.prototype instanceof Cossack) {
-      const PageComponent = mainExport as new () => Cossack;
+    if (PageComponent) {
       const pageOptions: PageOptions | undefined = Reflect.getMetadata('page:options', PageComponent);
       const combinedMiddlewares = getMiddlewares(path);
 
-      const pageOwner = owners[path];
-      if (pageOwner) target.add(null, routeGate(path, pageOwner));
-      const step = <H extends (c: Context, next: Next) => unknown>(handler: H): H => pageOwner ? skippable(path, handler) : handler;
+      if (owner) target.add(null, routeGate(path, owner));
       target.add(null, step(markRoute(httpRoute)));
       for (const middleware of combinedMiddlewares) {
         target.add(null, step(middleware));
       }
-      // A class without its own render() is an API route, so GET returns JSON.
-      const isApiRoute =
-        pageOptions?.transport === 'http' &&
-        !getAuthoredRouteMember(PageComponent, 'render');
-
-      if (isApiRoute) {
-        // `init()` is the old name of `get()`.
-        target.add('GET', step(createApiHandler(PageComponent, ['get', 'init'], apiHandlerOptions(path))));
-      } else {
-        const ssrHandler = createSsrHandler(PageComponent, path, pageOptions);
-        target.add('GET', step(ssrHandler));
-      }
+      target.add('GET', step(createSsrHandler(PageComponent, path, pageOptions)));
 
       if (pageOptions?.transport === 'http') {
-        const httpMethods = ['post', 'put', 'patch', 'delete'];
-        for (const method of httpMethods) {
-          if (typeof getAuthoredRouteMember(PageComponent, method)?.value === 'function') {
-            const handler = createApiHandler(PageComponent, method, apiHandlerOptions(path));
+        for (const method of ['post', 'put', 'patch', 'delete'] as const) {
+          if (typeof getAuthoredMember(PageComponent, method)?.value === 'function') {
+            const handler = createPageMethodHandler(PageComponent, method, { services: servicesOf(path), runtimeInfo: resolveRuntimeInfo, maxBodyBytes });
             target.add(method.toUpperCase(), step(pageOptions.allowCrossSiteForms ? handler : refuseCrossSiteForms(handler)));
           }
         }
       }
+      return;
     }
-    else if (isHttpHandlerExports(module)) {
-      endpointRoutes.add(httpRoute);
+    const handlers = endpointsOf(path, module ?? {});
+    if (handlers.length) {
+      endpointRoutes.set(httpRoute, new Set(handlers.map(([method]) => method)));
       endpointPathByRoute.set(httpRoute, path);
-      const owner = owners[path];
+      const host: EndpointHost = { maxBodyBytes, services: servicesOf(path) };
       if (owner) target.add(null, routeGate(path, owner));
-      const step = <H extends (c: Context, next: Next) => unknown>(handler: H): H => owner ? skippable(path, handler) : handler;
       target.add(null, step(markRoute(httpRoute)));
-      if (isHandlerFunction(mainExport)) target.add('ALL', step(answersWithResponse(path, mainExport)));
-      for (const method of HTTP_HANDLER_EXPORTS) {
-        const handler = module[method];
-        if (isHandlerFunction(handler)) target.add(method, step(answersWithResponse(path, handler)));
-      }
+      target.add(null, step(async (c: Context, next: Next) => { setEndpointHost(c, host); return next(); }));
+      for (const [method, handler] of handlers) target.add(method, step(handler));
     } else if (import.meta.env.DEV) {
       const named = Object.entries(module ?? {}).find(([, value]) => typeof value === 'function' && value.prototype instanceof Cossack);
       if (named) console.warn(`[Cossack] ${httpRoute} has no page. ${path}: write \`export default class ${named[0]}\`.`);
@@ -1645,7 +1629,7 @@ Route: ${escapeHtml(context.route)}</pre>`
   };
   const direct = (httpRoute: string): RouteTarget => ({
     add: (method, handler) => method === null ? app.use(httpRoute, handler as Middleware)
-      : (app as any)[method === 'ALL' ? 'all' : method.toLowerCase()](httpRoute, handler),
+      : (app as any)[method.toLowerCase()](httpRoute, handler),
   });
   const deferred = (path: string, httpRoute: string): Middleware => {
     let collected: Promise<{ method: string | null; handler: Handler | Middleware }[]> | undefined;
@@ -1657,7 +1641,7 @@ Route: ${escapeHtml(context.route)}</pre>`
     deferredRoutes.set(httpRoute, collect);
     return async (c, next) => {
       const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
-      const chain = (await collect()).filter(entry => entry.method === null || entry.method === 'ALL' || entry.method === method);
+      const chain = (await collect()).filter(entry => entry.method === null || entry.method === method);
       let index = -1;
       const dispatch = async (position: number): Promise<void> => {
         if (position <= index) throw new Error('next() called multiple times');

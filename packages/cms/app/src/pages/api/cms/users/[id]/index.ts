@@ -1,9 +1,8 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { userDelete, userGet, userUpdate } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => userGet(c, c.req.param('id') ?? ''));
+export const GET = cmsRead(({ c, params }) => userGet(c, params.id));
 
-export const PATCH = (c: Context) => answer(c, body => userUpdate(c, c.req.param('id') ?? '', body), { write: true });
+export const PATCH = cmsWrite(({ c, params, body }) => userUpdate(c, params.id, body));
 
-export const DELETE = (c: Context) => answer(c, () => userDelete(c, c.req.param('id') ?? ''), { write: true });
+export const DELETE = cmsWrite(({ c, params }) => userDelete(c, params.id));

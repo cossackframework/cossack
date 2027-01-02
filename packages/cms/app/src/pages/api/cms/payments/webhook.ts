@@ -1,11 +1,11 @@
-import type { Context } from 'hono';
 import { isCmsError } from '@cossackframework/cms';
+import { defineApi } from '@cossackframework/framework/api';
 import { cappedRequest } from '#app/cms/content-api';
 
 const WEBHOOK_MAX_BYTES = 1024 * 1024;
 
 /** The 503 answer makes the provider send the event again. */
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     if (!cms.payments.provider) return c.json({ error: 'The application has no payments provider.', code: 'CMS_UNAVAILABLE' }, 404);
     const request = await cappedRequest(c, WEBHOOK_MAX_BYTES);
@@ -18,4 +18,4 @@ export const POST = async (c: Context) => {
         if (isCmsError(error)) return c.json({ error: error.message, code: error.code }, 400);
         throw error;
     }
-};
+} });

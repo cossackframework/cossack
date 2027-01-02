@@ -10,12 +10,12 @@ const password = 'PRIVATE_FORM_PASSWORD_🙂_123';
 export async function writeAuthFormsAcceptance(root) {
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/auth-forms-contract.ts'), `
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { getCookie } from 'hono/cookie';
 import { sql } from '@cossackframework/database';
 import { authSessions } from '@cossackframework/dashboard/app/auth';
 import { User, Session } from '../../models';
-export const POST = async (c: Context) => {
+export const POST = defineApi({ handler: async ({ c }) => {
   const { operation, email = '', fault = '' } = await c.req.json<Record<string, string>>();
   if (operation === 'inspect') {
     const user = await User.findOne({ where: { email } });
@@ -51,7 +51,7 @@ export const POST = async (c: Context) => {
     return c.json({ accepted: true });
   }
   return c.json({ error: 'Unknown fixture operation' }, 400);
-};
+} });
 `);
 }
 

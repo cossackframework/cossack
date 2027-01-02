@@ -124,26 +124,25 @@ export default class MyComponent extends Cossack {
 
 | Hook | Runs |
 | --- | --- |
-| `get()` | On the server when the page renders, and again before each server method that a browser calls over HTTP. |
-| `init()` | On the server when the page renders, after `get()`. It does not run for a server method call. |
+| `init()` | On the server when the page renders. It does not run for a server method call. |
 | `onMount()` | Once, after the first render in the browser. |
 | `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, the page, and then the mounted components. |
 | `onCleanup()` | Before the component is destroyed. It can return a promise. |
 
-Over HTTP, each server method call creates the page again and gives it the public state from the browser. So load the data to show in `init()`. Use `get()` for what every call needs, such as a private field that server methods read, and keep it fast:
+Over HTTP, each server method call creates the page again and gives it the public state from the browser. A private field that `init()` sets is then empty, so load the value in the method:
 
 ```typescript
 @State() title = '';
-private project!: Project;
 
-async get() { this.project = await findProject(this.c.req.param('id'), this.user!.id); }
-async init() { this.title = this.project.title; }
+private project() { return findProject(this.c.req.param('id'), this.user!.id); }
+
+async init() { this.title = (await this.project()).title; }
 
 @Server({ input: input.string({ maxLength: 200 }) })
-async rename(title: string) { await this.project.rename(title); }
+async rename(title: string) { await (await this.project()).rename(title); }
 ```
 
-On a WebSocket page, `get()` runs when the server creates the live component, and not for each call.
+On a WebSocket page, `init()` runs once when the server creates the live component. Its private fields stay for later calls.
 
 A page is created again on each navigation, so its `onMount()` runs again. The App, the layouts and the components in them stay, so use `onNavigateComplete()` there, for example to mark the active link of a menu. A component that mounts after the navigation, such as in a list that loads later, gets only `onMount()`.
 

@@ -9,8 +9,8 @@ const IMPORT = /(?:from|import|import\(|@import|@source) ?['"]((?:@cossackframew
 /** Exports that only Cossack's own packages use. Add an entry here or to docs/versioning.md. */
 const INTERNAL = {
   cossack: ['src/*', 'bin/*'],
-  core: ['internal', 'storage-capabilities', 'runtime-capabilities', 'server-diagnostics', 'static-assets', 'prebundle-dependencies', 'hooks'],
-  framework: ['storage-capabilities', 'runtime-capabilities', 'vite-plugin', 'vite-security-plugin', 'vite-ssg-plugin', 'api-handler',
+  core: ['internal', 'storage-capabilities', 'runtime-capabilities', 'server-diagnostics', 'static-assets', 'prebundle-dependencies', 'removed-methods', 'hooks'],
+  framework: ['storage-capabilities', 'runtime-capabilities', 'vite-plugin', 'vite-security-plugin', 'vite-ssg-plugin',
     'ssg-renderer', 'ssg-config', 'route-ids', 'page-inspection', 'route-codegen', 'package-mounts', 'plugin-sources', 'plugin-isolation',
     'development-traces', 'config-codegen', 'config-inspection', 'config-preflight', 'build-budgets', 'deployment-artifact',
     'vite-build-budgets', 'schedules-inspection', 'workflows-inspection', 'security-check'],

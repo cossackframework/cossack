@@ -115,10 +115,11 @@ describe('security plugin load() parses each module once', () => {
     expect(parses).toBe(1);
   });
 
-  it('reads and parses a functional HTTP route once while stubbing it', async () => {
+  it('reads and parses an endpoint once while stubbing it', async () => {
     const path = file('src/pages/api/hello/index.ts', `
-      export const GET = () => new Response('secret body');
-      export const POST = () => new Response('ok');
+      import { defineApi } from '@cossackframework/framework/api';
+      export const GET = defineApi({ handler: () => new Response('secret body') });
+      export const POST = defineApi({ handler: () => new Response('ok') });
     `);
     const { result, parses, reads } = await load(path);
     expect(result).toContain('"GET"');

@@ -5,11 +5,10 @@ description: "Handle requests in a page: actions, HTTP methods, form data, flash
 
 # HTTP Transport
 
-HTTP is the default transport of a page. A page uses it in three ways:
+HTTP is the default transport of a page. A page uses it in two ways:
 
 - A click calls a `@Server()` method. The browser sends the state of the component, the method runs, and the page updates with the new state. See [Server calls](./rpc.md).
 - A page with HTTP method handlers, such as `post()`, answers a form. See [Forms](./forms.md).
-- A page without `render()` answers with JSON. See [API routes](./api-routes.md).
 
 ```typescript
 import { Page, State, Cossack, Server, html } from '@cossackframework/core';
@@ -30,20 +29,22 @@ export default class Counter extends Cossack {
 }
 ```
 
-For live updates over WebSockets, use `@Page({ transport: 'websocket' })`. See [WebSockets](./websockets.md).
+To answer requests with data instead of a page, write an [API route](./api-routes.md). For live updates over WebSockets, use `@Page({ transport: 'websocket' })`. See [WebSockets](./websockets.md).
 
 ## Requests
 
-The methods `get()`, `post()`, `put()`, `patch()` and `delete()` handle the matching HTTP method. Read the request from `this.c`, the Hono context:
+The methods `post()`, `put()`, `patch()` and `delete()` of a page handle the matching HTTP method. Each one returns a `Response` or calls `this.redirect()`. A `GET` request shows the page. Read the request from `this.c`, the Hono context:
 
 ```typescript
 async post() {
     const { id } = this.c.req.param();                // /tasks/:id
     const details = this.c.req.query('include');      // ?include=details
     const agent = this.c.req.header('User-Agent');
-    const task = await this.c.req.json();             // or formData()
+    const form = await this.c.req.formData();         // or json()
 }
 ```
+
+The body can be at most 32 MiB (`rpc.maxUploadBytes` in `createApp()`). A page can set its own limit with `static maxBodyBytes`.
 
 ### Nested Form Data (PHP-style brackets)
 
@@ -119,9 +120,9 @@ If the next request redirects again, keep the data in it:
 ```typescript
 import { reflash } from '@cossackframework/core';
 
-async get() {
+init() {
   reflash();
-  return this.c.redirect('/dashboard');
+  this.redirect('/dashboard');
 }
 ```
 

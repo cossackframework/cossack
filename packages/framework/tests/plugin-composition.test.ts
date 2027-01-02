@@ -36,7 +36,7 @@ describe('plugin pages', () => {
       'src/plugins/support-desk/pages/admin/tickets/[id]/index.ts': page,
       'src/plugins/support-desk/pages/admin/tickets/layout.ts': page,
       'src/plugins/support-desk/pages/admin/tickets/loading.ts': page,
-      'src/plugins/support-desk/pages/api/tickets.ts': 'export const GET = () => new Response();',
+      'src/plugins/support-desk/pages/api/tickets.ts': "import { defineApi } from '@cossackframework/framework/api';\nexport const GET = defineApi({ handler: () => new Response() });",
     });
     const sources = scanPageSources(root);
     expect(sources.pageKeys).toEqual([

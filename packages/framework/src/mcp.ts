@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { getAuthorizationFailure, isClientVisibleError, type InputOf, type Schema } from '@cossackframework/core';
-import { fieldErrorsOf, isSchema, jsonSchema, parseInput } from '@cossackframework/core/internal';
+import { fieldErrorsOf, isSchema, jsonSchema, markEndpoint, parseInput } from '@cossackframework/core/internal';
 import { isSameOriginRequest } from './form-origin.js';
 import { discardRequestBody, readBoundedBody } from './request-body.js';
 import { createServerFailureContext, logServerFailure } from './server-logging.js';
@@ -333,10 +333,7 @@ export function bearerToken(token: string | undefined | (() => string | undefine
     };
 }
 
-/**
- * A server that offers functions of the application to agents. Export it as
- * the default of an API route, such as `src/pages/api/mcp.ts`.
- */
+/** A server that offers functions of the application to agents. Export it as `POST` of a file such as `src/pages/api/mcp.ts`. */
 export function defineMcp(definition: McpDefinition): (c: Context) => Promise<Response> {
     const { name, version = '1', instructions, authorize, tools } = definition;
     if (authorize !== true && typeof authorize !== 'function') {
@@ -348,7 +345,7 @@ export function defineMcp(definition: McpDefinition): (c: Context) => Promise<Re
         parse: async value => input ? parseInput(input, value) : {},
         run: async (value, { c }) => run({ input: value, c, signal: c.req.raw.signal }),
     } satisfies McpTool<{ c: Context }>]));
-    return async (c: Context) => {
+    return markEndpoint(async (c: Context) => {
         // A page of another site can send the cookies of a visitor.
         if (!isSameOriginRequest(c.req.raw)) {
             await discardRequestBody(c.req.raw, MCP_MAX_BYTES);
@@ -365,5 +362,5 @@ export function defineMcp(definition: McpDefinition): (c: Context) => Promise<Re
             tools: (await allowedTools(c, tools)).map(([tool]) => listed[tool]!),
             onError: (error, tool) => reportToolFailure(c, tool, error),
         });
-    };
+    });
 }

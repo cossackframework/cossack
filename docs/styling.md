@@ -59,7 +59,7 @@ export class Button extends Cossack<ButtonAttributes> {
 In the parent:
 
 ```typescript
-html`<${Button} class="w-full">Submit</${Button}>`
+component(Button, { class: 'w-full' }, 'Submit')
 ```
 
 ## Custom CSS

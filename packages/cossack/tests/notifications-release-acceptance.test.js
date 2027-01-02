@@ -23,11 +23,12 @@ async function project() {
     for (const name of ['core', 'framework']) expect((await fs.realpath(path.join(root, 'node_modules/@cossackframework', name))).startsWith(root + path.sep)).toBe(true);
   } else root = await scaffoldLinkedApp(parent, { adapter: 'cloudflare', features: ['notifications'], packages: ['core', 'renderer', 'framework'] });
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/api/notifications-test.ts'), `import {createNotifications} from '../../notifications';
+  await fs.writeFile(path.join(root, 'src/pages/api/notifications-test.ts'), `import { defineApi } from '@cossackframework/framework/api';
+import {createNotifications} from '../../notifications';
 const owner=(c:any)=>({tenantId:c.req.query('tenant')==='other'?'tenant-b':'tenant-a',userId:c.req.query('user')==='b'?'user-b':'user-a'});
-export const POST=async(c:any)=>{const data=await c.req.json();const service=createNotifications(c.env);const recipient=owner(c);if(data.preview)return c.json(await service.preview('notice',{title:data.title,body:data.body}));const result=await service.enqueue('notice',{title:data.title,body:data.body},{recipient,channel:'in-app',idempotencyKey:data.key});return c.json(result);};
-export const GET=async(c:any)=>c.json(await createNotifications(c.env).list(owner(c)));
-export const PATCH=async(c:any)=>{const data=await c.req.json();return c.json({changed:await createNotifications(c.env).setRead(data.id,owner(c),data.read)});};`);
+export const POST=defineApi({handler:async({c}:any)=>{const data=await c.req.json();const service=createNotifications(c.env);const recipient=owner(c);if(data.preview)return c.json(await service.preview('notice',{title:data.title,body:data.body}));const result=await service.enqueue('notice',{title:data.title,body:data.body},{recipient,channel:'in-app',idempotencyKey:data.key});return c.json(result);}});
+export const GET=defineApi({handler:async({c}:any)=>c.json(await createNotifications(c.env).list(owner(c)))});
+export const PATCH=defineApi({handler:async({c}:any)=>{const data=await c.req.json();return c.json({changed:await createNotifications(c.env).setRead(data.id,owner(c),data.read)});}});`);
   await fs.writeFile(path.join(root, 'notifications-types.ts'), `import {createNotificationRuntime,defineNotificationTemplate,notificationHtml,MemoryNotificationStore} from '@cossackframework/core/notifications';
 import {input} from '@cossackframework/core/input';import {createD1NotificationStore,createCloudflareNotificationEmailProvider} from '@cossackframework/framework/notifications';
 const runtime=createNotificationRuntime({namespace:'test',store:new MemoryNotificationStore(),dispatch:async()=>{},preferences:()=>true,templates:{notice:defineNotificationTemplate({schema:input.object({value:input.string()}),render(data){return{subject:'Notice',text:data.value,html:notificationHtml\`<p>\${data.value}</p>\`};}})}});

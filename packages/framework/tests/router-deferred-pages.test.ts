@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defineApi } from '../src/api';
 import { Cossack, Page, Server } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import type { MiddlewareHandler as Middleware } from 'hono';
@@ -37,7 +38,7 @@ class NotFound extends Cossack { render() { return html`<h1>app not found</h1>`;
 class Team extends Cossack {
   render() { return html`<main>team</main>`; }
   @Server() async team() { log.push('action'); return this.c.req.param('team') ?? null; }
-  async post() { return { posted: true }; }
+  async post() { return this.c.json({ posted: true }); }
 }
 @Page()
 class NewTeam extends Cossack { render() { return html`<main>new team</main>`; } }
@@ -49,10 +50,10 @@ modules[home] = { default: Home };
 modules[team] = { default: Team };
 modules[fresh] = { default: NewTeam };
 modules['/src/pages/site/[...path]/index.ts'] = { default: CatchAll };
-modules['/src/pages/feed.xml/index.ts'] = { GET: (c: any) => c.text('<rss/>') };
-modules['/src/pages/webhooks/crm/index.ts'] = { POST: async (c: any) => c.json({ received: await c.req.json() }) };
-modules['/src/pages/downloads/[file]/index.ts'] = { default: (c: any) => c.text(`download ${c.req.param('file')}`) };
-modules['/src/pages/private/report/index.ts'] = { GET: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } };
+modules['/src/pages/feed.xml/index.ts'] = { GET: defineApi({ handler: ({ c }) => c.text('<rss/>') }) };
+modules['/src/pages/webhooks/crm/index.ts'] = { POST: defineApi({ handler: async ({ c }) => c.json({ received: await c.req.json() }) }) };
+modules['/src/pages/downloads/[file]/index.ts'] = { DELETE: defineApi({ handler: ({ c }) => c.text(`download ${c.req.param('file')}`) }) };
+modules['/src/pages/private/report/index.ts'] = { GET: defineApi({ handler: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } }) };
 for (const key of Object.keys(modules)) registry.pages[key] = undefined;
 registry.pages['/src/pages/404/index.ts'] = { default: NotFound };
 
@@ -93,15 +94,14 @@ describe('pages that load on first use', () => {
     expect(removed.status).toBe(404);
   });
 
-  it('serves functional handlers by their exports', async () => {
+  it('serves endpoints by their exports', async () => {
     const app = createApp();
     expect(await (await app.request('/feed.xml', {}, env())).text()).toBe('<rss/>');
     const hook = await app.request('/webhooks/crm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 7 }) }, env());
     expect(await hook.json()).toEqual({ received: { id: 7 } });
     expect(await (await app.request('/downloads/report.pdf', { method: 'DELETE' }, env())).text()).toBe('download report.pdf');
-    const page = await app.request('/webhooks/crm', { headers: { accept: 'text/html' } }, env());
-    expect(page.status).toBe(404);
-    expect(await page.text()).toContain('app not found');
+    const other = await app.request('/webhooks/crm', { headers: { accept: 'text/html' } }, env());
+    expect([other.status, other.headers.get('allow')]).toEqual([405, 'POST']);
     const denied = await app.request('/private/report', { headers: { accept: 'text/html' } }, env());
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({ code: 'COSSACK_AUTH_FORBIDDEN' });

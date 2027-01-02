@@ -5,8 +5,12 @@ export type BindingInfo =
   | AttributeBinding
   | { kind: 'raw-text'; tag: string; first: boolean }
   | { kind: 'comment' }
-  | { kind: 'element' }
-  | { kind: 'tag'; closing: boolean };
+  | { kind: 'element' };
+
+export const componentTagProblem = (name = 'Card') => ({
+  code: 'COSSACK_TEMPLATE_COMPONENT_TAG',
+  message: `A binding cannot be a tag name. Write \${component(${name}, { ... }, children)} instead of <\${${name}}>.`,
+} as const);
 
 export interface AttributeBinding {
   kind: 'attribute';
@@ -336,21 +340,11 @@ export const analyzeTemplate = (input: readonly string[], scopeId?: string): Tem
     if (i < input.length - 1) {
       switch (t.state) {
         case State.Data:
-          if (str.endsWith('</')) {
-            bindings.push({ kind: 'tag', closing: true });
-            t.state = State.EndTag;
-          } else if (str.endsWith('<')) {
-            bindings.push({ kind: 'tag', closing: false });
-            t.state = State.BeforeAttrName;
-            t.tagName = '';
-            tagBindings = [];
-            tagHasStaticValue = false;
-            tagString = i;
-            tagOffset = out.length - 1;
-            spaceStart = -1;
-          } else {
-            bindings.push({ kind: 'node' });
+          if (/<\/?$/.test(str)) {
+            const { code, message } = componentTagProblem();
+            throw Object.assign(new SyntaxError(`[${code}] ${message} The template is ${input.join('${…}').trim().slice(0, 200)}`), { code });
           }
+          bindings.push({ kind: 'node' });
           break;
         case State.Comment:
         case State.BogusComment:

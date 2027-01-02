@@ -33,7 +33,8 @@ export async function writeHydrationDiagnosticsAcceptance(root) {
     }`;
   await write('src/pages/hydration/index.ts',pageSource('HydrationPage'));
   await write('src/pages/hydration/next.ts',pageSource('HydrationNext'));
-  await write('src/pages/api/hydration-loads.ts', `import {resourceLoads} from '../../HydrationService';export const GET=(c:any)=>c.json({loads:resourceLoads});`);
+  await write('src/pages/api/hydration-loads.ts', `import { defineApi } from '@cossackframework/framework/api';
+import {resourceLoads} from '../../HydrationService';export const GET=defineApi({handler:({c}:any)=>c.json({loads:resourceLoads})});`);
 }
 
 export async function checkHydrationDiagnosticsAcceptance(browser,origin,{production=false}={}) {

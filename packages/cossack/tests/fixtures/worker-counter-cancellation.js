@@ -34,16 +34,17 @@ export async function writeCounterCancellation(root) {
       },`));
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/rpc-check-counter.ts'), `
+    import { defineApi } from '@cossackframework/framework/api';
     import { counterFixture } from '../../rpc-counter-store';
-    export const POST = async c => {
+    export const POST = defineApi({ handler: async ({ c }) => {
       const { key, command } = await c.req.json();
       counterFixture[command](key); return c.json({ ok: true });
-    };
-    export const GET = async c => {
+    } });
+    export const GET = defineApi({ handler: async ({ c }) => {
       const route = c.req.query('route'); const scope = c.req.query('scope');
       const queue = route && scope ? await c.env.COSSACK_SSE.getByName(JSON.stringify([route, scope])).queueStatus() : null;
       return c.json({ ...counterFixture.stats(c.req.query('key')), queue });
-    };
+    } });
   `);
 }
 

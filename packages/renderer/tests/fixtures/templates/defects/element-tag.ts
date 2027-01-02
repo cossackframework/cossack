@@ -1,4 +1,4 @@
-// COSSACK_TEMPLATE_NOT_A_COMPONENT: a component tag needs a component class.
+// COSSACK_TEMPLATE_COMPONENT_TAG: a tag name from a binding.
 import { html } from '@cossackframework/renderer';
 
 const tag = 'div';

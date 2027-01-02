@@ -77,10 +77,6 @@
       "types": "./dist/esm/root.d.ts",
       "import": "./dist/esm/root.js"
     },
-    "./api-handler": {
-      "types": "./dist/esm/api-handler.d.ts",
-      "import": "./dist/esm/api-handler.js"
-    },
     "./cors": {
       "types": "./dist/esm/middlewares/cors.d.ts",
       "import": "./dist/esm/middlewares/cors.js"

@@ -18,8 +18,28 @@ beforeAll(() => {
 
 describe('template diagnostics', () => {
   it('passes the clean fixture', () => {
-    expect(check('clean.ts').filter((diagnostic) => diagnostic.severity !== 'hint')).toEqual([]);
+    expect(check('clean.ts')).toEqual([]);
     expect(check('components.ts')).toEqual([]);
+  });
+
+  it('leaves the props of component() to TypeScript, which rejects each wrong one', () => {
+    const errors = program.getSemanticDiagnostics(program.getSourceFile(path.join(root, 'component-types.ts')));
+    expect(errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))).toEqual([]);
+    expect(check('component-types.ts')).toEqual([]);
+  });
+
+  it('names the class in the error for a component tag', () => {
+    expect(check('defects/component-tag.ts')).toMatchObject([{ line: 6, column: 3,
+      message: 'A binding cannot be a tag name. Write ${component(Card, { ... }, children)} instead of <${Card}>.' }]);
+    const messages = checkText('__tags.ts', `import { html } from '@cossackframework/renderer';
+import { Button, Counter } from './components';
+export const a = html\`<p><\${Counter} label="x"><\${Button}>Save</\${Button}></p></\${Counter}>\`;
+`).map(({ code, line, column, message }) => [code, line, column, message.match(/component\((\w+)/)![1]]);
+    expect(messages).toEqual([
+      ['COSSACK_TEMPLATE_COMPONENT_TAG', 3, 26, 'Counter'],
+      ['COSSACK_TEMPLATE_COMPONENT_TAG', 3, 48, 'Button'],
+      ['COSSACK_TEMPLATE_COMPONENT_TAG', 3, 79, 'Counter'],
+    ]);
   });
 
   const defects = readdirSync(path.join(root, 'defects')).filter((file) => file.endsWith('.ts')).sort();
@@ -96,7 +116,7 @@ class Price extends CossackElement {
   row(item: number) { return html\`<i>\${item}</i>\`; }
   render() {
     return html\`<p @click=\${this.sum}>\${this.total} \${this.sum()} \${this.items.map(this.row)} \${repeat(this.items, this.row, this.row)} \${this.unknownValue}
-      \${component(Button, {})} <\${Button}>\${this.sum}</\${Button}> \${this.maybe?.()}</p>
+      \${component(Button, {}, this.sum as any)} \${this.maybe?.()}</p>
       <p>\${this.sum}</p>
       <p>\${this.open ? this.sum : 'no'}</p>
       <p>\${this.maybe}</p>
@@ -127,18 +147,14 @@ export const v = html\`<my-widget size="2" title="ok"></my-widget>\`;
     ]);
   }, 60_000);
 
-  it('hints at component() calls with a literal class, not a computed one', () => {
-    const diagnostics = checkText('__hint.ts', `import { component, html } from '@cossackframework/renderer';
+  it('finds markup without html in the children of component()', () => {
+    const diagnostics = checkText('__children.ts', `import { component, html } from '@cossackframework/renderer';
 import { Button, Card } from './components';
-const pick = (wide: boolean): typeof Card => wide ? Card : Card;
 export const a = component(Card, { hoverable: true }, html\`<p>x</p>\`);
-export const b = component(pick(true), {});
-export const c = component(Button, {}, \`<b>Save</b>\`);
+export const b = component(Button, {}, \`<b>Save</b>\`);
 `);
     expect(diagnostics.map(({ code, severity, line }) => ({ code, severity, line }))).toEqual([
-      { code: 'COSSACK_TEMPLATE_COMPONENT_CALL', severity: 'hint', line: 4 },
-      { code: 'COSSACK_TEMPLATE_COMPONENT_CALL', severity: 'hint', line: 6 },
-      { code: 'COSSACK_TEMPLATE_UNTAGGED_MARKUP', severity: 'error', line: 6 },
+      { code: 'COSSACK_TEMPLATE_UNTAGGED_MARKUP', severity: 'error', line: 4 },
     ]);
   }, 60_000);
 });
@@ -174,12 +190,8 @@ describe('template completions', { timeout: 60_000 }, () => {
     expect(complete('html`<button type="|"`')).toMatchObject({ typed: '', names: ['button', 'reset', 'submit'] });
   });
 
-  it('completes component props, and leaves bindings to TypeScript', () => {
-    const props = complete('html`<${Card} hoverable pad|`')!;
-    expect(props.names).toEqual(expect.arrayContaining(['padding', 'id']));
-    expect(props.names).not.toContain('hoverable');
-    expect(props.entries.find((entry) => entry.name === 'padding')).toMatchObject({ kind: 'prop', type: expect.stringContaining('"sm"') });
-    expect(complete('html`<${Card} padding="|"`')!.names).toEqual(['default', 'lg', 'none', 'sm']);
+  it('leaves bindings to TypeScript, and completes nothing in a component tag', () => {
+    expect(complete('html`<${Card} hoverable pad|`')).toBeUndefined();
     expect(complete('html`<p>${Car|}</p>`')).toBeUndefined();
   });
 });

@@ -26,18 +26,18 @@ function objectFixture(Component: new () => Cossack, restored = false) {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('coalesces overlapping restored actions into one fully restored component owner', async () => {
-    const bootstrap = gate(); let instances = 0, gets = 0, inits = 0;
+    const bootstrap = gate(); let instances = 0, starts = 0, inits = 0;
     @Page({ transport: 'websocket', stateful: true })
-    class Live extends Cossack { @State() count = 0; constructor() { super(); instances++; } async get() { gets++; await bootstrap.wait; } async init() { inits++; } @Server() increment() { return ++this.count; } }
+    class Live extends Cossack { @State() count = 0; constructor() { super(); instances++; } override async bootstrap(options?: Parameters<Cossack['bootstrap']>[0]) { starts++; await bootstrap.wait; await super.bootstrap(options); } async init() { inits++; } @Server() increment() { return ++this.count; } }
     const f = objectFixture(Live, true), first = socket(), second = socket();
     const a = f.object.webSocketMessage(first as unknown as WebSocket, JSON.stringify({ type: 'action', requestId: 'first', action: 'increment', payload: [] }));
-    await vi.waitFor(() => expect(gets).toBe(1));
+    await vi.waitFor(() => expect(starts).toBe(1));
     const b = f.object.webSocketMessage(second as unknown as WebSocket, JSON.stringify({ type: 'action', requestId: 'second', action: 'increment', payload: [] }));
     const state = f.object.fetch(new Request('https://fixture.test/state?componentPath=ignored&url=/forged'));
     try { await Promise.resolve(); await Promise.resolve(); expect(f.object.registryReads).toBe(1); }
     finally { bootstrap.release(); await Promise.all([a, b]); }
     expect((await (await state).json() as { public: { count: number } }).public.count).toBeGreaterThanOrEqual(37);
-    expect(instances).toBe(1); expect(gets).toBe(1); expect(inits).toBe(0);
+    expect(instances).toBe(1); expect(starts).toBe(1); expect(inits).toBe(0);
     const terminal = [...first.send.mock.calls, ...second.send.mock.calls].map(([data]) => JSON.parse(data)).filter(frame => frame.type === 'done');
     expect(terminal.map(frame => frame.value).sort()).toEqual([38, 39]); expect(new Set(terminal.map(frame => frame.requestId))).toEqual(new Set(['first', 'second']));
 });
@@ -72,14 +72,14 @@ it('restores persisted state quietly, without a redundant broadcast or storage w
     expect(peer.send.mock.calls.map(([data]) => JSON.parse(data)).filter(frame => frame.type === 'state-update')).toEqual([]);
 });
 it('cleans one failed shared restoration and permits a subsequent complete retry', async () => {
-    const restore = gate(); let fail = true, gets = 0, cleanup = 0;
+    const restore = gate(); let fail = true, starts = 0, cleanup = 0;
     @Page({ transport: 'websocket', stateful: true })
-    class Live extends Cossack { @State() count = 0; async get() { gets++; await restore.wait; if (fail) throw new Error('Private bootstrap failure'); } onCleanup() { cleanup++; } @Server() read() { return this.count; } }
+    class Live extends Cossack { @State() count = 0; override async bootstrap(options?: Parameters<Cossack['bootstrap']>[0]) { starts++; await restore.wait; if (fail) throw new Error('Private bootstrap failure'); await super.bootstrap(options); } onCleanup() { cleanup++; } @Server() read() { return this.count; } }
     const f = objectFixture(Live, true);
     const send = (id: string) => f.object.webSocketMessage(socket() as unknown as WebSocket, JSON.stringify({ type: 'action', requestId: id, action: 'read', payload: [] }));
-    const a = send('first'), b = send('second'); const results = Promise.allSettled([a, b]); await vi.waitFor(() => expect(gets).toBeGreaterThan(0)); restore.release();
-    expect((await results).map(result => result.status)).toEqual(['rejected', 'rejected']); expect(gets).toBe(1); expect(cleanup).toBe(1); expect(f.object.componentInstance).toBeUndefined();
-    fail = false; await send('retry'); expect(gets).toBe(2); expect(f.object.componentInstance?.getInitialState().public.count).toBe(37);
+    const a = send('first'), b = send('second'); const results = Promise.allSettled([a, b]); await vi.waitFor(() => expect(starts).toBeGreaterThan(0)); restore.release();
+    expect((await results).map(result => result.status)).toEqual(['rejected', 'rejected']); expect(starts).toBe(1); expect(cleanup).toBe(1); expect(f.object.componentInstance).toBeUndefined();
+    fail = false; await send('retry'); expect(starts).toBe(2); expect(f.object.componentInstance?.getInitialState().public.count).toBe(37);
 });
 it.each(['init', 'persistence'] as const)('keeps failed fresh %s unpublished, cleans once, and retries', async phase => {
     const blocked = gate(); let inits = 0, cleanup = 0, fail = true;
@@ -176,18 +176,18 @@ it('retires a terminal socket and cancels its owned RPC even when reciprocal clo
     expect(retire).toHaveBeenCalledExactlyOnceWith(ws);
 });
 it('runs a fresh create after a concurrent restore instead of adopting the restore promise', async () => {
-    const restore = gate(); let inits = 0, gets = 0, parked = false;
+    const restore = gate(); let inits = 0, starts = 0, parked = false;
     @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack { @State() count = 0; async init() { inits++; } }
     const f = objectFixture(Live);
     const originalGet = f.state.storage.get.getMockImplementation()!;
-    f.state.storage.get.mockImplementation(async (key: string | string[]) => { if (Array.isArray(key) && ++gets === 2) await restore.wait; return originalGet(key); });
+    f.state.storage.get.mockImplementation(async (key: string | string[]) => { if (Array.isArray(key) && ++starts === 2) await restore.wait; return originalGet(key); });
     const object = f.object as any;
     const ensure = object.ensureComponentInstance.bind(object);
     let other: Promise<unknown> | undefined;
     object.ensureComponentInstance = async () => {
         await ensure();
-        if (!other) { other = f.object.webSocketMessage(socket() as unknown as WebSocket, '{}'); await vi.waitFor(() => expect(gets).toBe(2)); parked = true; }
+        if (!other) { other = f.object.webSocketMessage(socket() as unknown as WebSocket, '{}'); await vi.waitFor(() => expect(starts).toBe(2)); parked = true; }
     };
     const join = f.object.fetch(new Request('https://fixture.test/global?pathname=/live&params={}', { headers: { 'X-Component-Path': '/src/pages/live/index.ts' } }));
     await vi.waitFor(() => expect(parked).toBe(true));

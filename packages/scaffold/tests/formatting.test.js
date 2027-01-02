@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as prettier from 'prettier';
-import { parseTemplate } from '@cossackframework/renderer/template';
 
 const template = fileURLToPath(new URL('../template', import.meta.url));
 const config = JSON.parse(await fs.readFile(path.join(template, '.prettierrc.json'), 'utf8'));
@@ -20,15 +19,15 @@ describe('generated application formatting', () => {
     }
   }, 120_000);
 
-  it('formats html templates, keeps component tags, and stays idempotent', async () => {
-    const source = `import { html } from '@cossackframework/renderer';
+  it('formats html templates, writes component() on several lines, and stays idempotent', async () => {
+    const source = `import { component, html } from '@cossackframework/renderer';
 import { Button, Card } from '@cossackframework/ui';
 export const view = (title: string, save: () => void) => html\`
   <main>
-      <\${Card} hoverable padding="sm" title=\${title}>
+      \${component(Card, { hoverable: true, padding: 'sm', title }, html\`
     <h2>\${title}</h2>
-        <\${Button} variant="ghost" @click=\${save}>Save</\${Button}>
-      </\${Card}>
+        \${component(Button, { variant: 'ghost', '@click': save }, 'Save')}
+      \`)}
   </main>
 \`;
 export const plain = (name: string) => html\`<div class="a"   id="x"><p>Hello \${name}</p><input type="text" .value=\${name} ?disabled=\${!name}></div>\`;
@@ -37,10 +36,14 @@ export const plain = (name: string) => html\`<div class="a"   id="x"><p>Hello \$
     expect(await format(once)).toBe(once);
     expect(once).toContain('<div class="a" id="x">\n');
     expect(once).toContain('<input type="text" .value=${name} ?disabled=${!name} />');
-    expect(once).toContain('<${Card} hoverable padding="sm" title=${title}>');
-    expect(once).toContain('</${Card}>');
-    for (const literal of once.matchAll(/html`([^`]*)`/g)) {
-      expect(parseTemplate(literal[1].split(/\$\{[^}]*\}/)).problems).toEqual([]);
-    }
+    expect(once).toContain(`    \${component(
+      Card,
+      { hoverable: true, padding: 'sm', title },
+      html\`
+        <h2>\${title}</h2>
+        \${component(Button, { variant: 'ghost', '@click': save }, 'Save')}
+      \`,
+    )}
+`);
   });
 });

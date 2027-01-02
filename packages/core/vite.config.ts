@@ -40,6 +40,7 @@ export default defineConfig({
         devtools: path.resolve(__dirname, 'src/devtools.ts'),
         'shared/server-diagnostics': path.resolve(__dirname, 'src/shared/server-diagnostics.ts'),
         'shared/static-assets': path.resolve(__dirname, 'src/shared/static-assets.ts'),
+        'shared/removed-methods': path.resolve(__dirname, 'src/shared/removed-methods.ts'),
         'shared/prebundle-dependencies': path.resolve(__dirname, 'src/shared/prebundle-dependencies.ts'),
         'shared/routes': path.resolve(__dirname, 'src/shared/routes.ts'),
         'shared/transport-routes': path.resolve(__dirname, 'src/shared/transport-routes.ts'),

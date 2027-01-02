@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
+import { defineApi } from '../src/api';
 import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
@@ -32,7 +33,7 @@ registry.pages['/src/pages/[...path]/index.ts'] = { default: CatchAll };
 registry.pages['/src/pages/error/index.ts'] = { default: RootError };
 registry.pages['/src/pages/shop/[...rest]/index.ts'] = { default: ShopPage };
 registry.pages['/src/pages/shop/error/index.ts'] = { default: ShopError };
-registry.pages['/src/pages/shop/feed/index.ts'] = { GET: () => new Response('feed') };
+registry.pages['/src/pages/shop/feed/index.ts'] = { GET: defineApi({ handler: () => new Response('feed') }) };
 registry.owners['/src/pages/shop/[...rest]/index.ts'] = 'shop';
 registry.owners['/src/pages/shop/error/index.ts'] = 'shop';
 registry.owners['/src/pages/shop/feed/index.ts'] = 'shop';

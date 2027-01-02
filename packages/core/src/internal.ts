@@ -44,6 +44,8 @@ export * from './shared/service-bootstrap';
 export * from './shared/service-scope';
 export * from './shared/cossack-service';
 export * from './shared/middleware';
+export { isEndpoint, markEndpoint } from './shared/endpoint';
+export { refuseRemovedMethods } from './shared/removed-methods';
 export { isRpcCallableAction, sanitizeClientState } from './shared/method-proxy';
 export { measureCallState, recordStateWrites, replyState, unsentStateKeys, type StateWriteRecord } from './shared/call-state';
 export { isOriginAllowed } from './shared/origin-security';

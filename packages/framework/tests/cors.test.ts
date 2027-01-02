@@ -146,7 +146,7 @@ describe('built-in API CORS middleware', () => {
     expect(res.status).toBe(500);
   });
 
-  it.each(['/api/hello', '/api/class-based'])('is registered for real API route %s', async (path) => {
+  it.each(['/api/hello', '/api/rate-limited'])('is registered for real API route %s', async (path) => {
     const app = createApp();
     const res = await app.request(path, {
       method: 'OPTIONS',

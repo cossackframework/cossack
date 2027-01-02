@@ -177,18 +177,19 @@ export async function writeWorkerRpcAcceptance(root) {
     }
   `);
   await write('src/pages/api/rpc-check.ts', `
+    import { defineApi } from '@cossackframework/framework/api';
     import { sql } from '@cossackframework/database';
-    export const POST = async c => {
+    export const POST = defineApi({ handler: async ({ c }) => {
       const body = await c.req.json();
       await sql\`CREATE TABLE IF NOT EXISTS rpc_audit (id TEXT, kind TEXT, path TEXT, user TEXT, PRIMARY KEY (id, kind))\`;
       await sql\`CREATE TABLE IF NOT EXISTS rpc_gate (id TEXT PRIMARY KEY, released INTEGER)\`;
       if (body.release) await sql\`INSERT OR REPLACE INTO rpc_gate VALUES (\${body.release}, 1)\`;
       return c.json({ ok: true });
-    };
-    export const GET = async c => {
+    } });
+    export const GET = defineApi({ handler: async ({ c }) => {
       const result = await sql\`SELECT kind, path, user FROM rpc_audit WHERE id = \${c.req.query('key')} ORDER BY kind\`;
       return c.json(result.rows);
-    };
+    } });
   `);
 }
 

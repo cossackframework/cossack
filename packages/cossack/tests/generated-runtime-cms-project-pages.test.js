@@ -67,12 +67,11 @@ export default class Members extends Cossack {
   }
 }
 `,
-  'src/pages/api/custom/titles.ts': `import type { Context } from 'hono';
-
-export async function GET(c: Context) {
+  'src/pages/api/custom/titles.ts': `import { defineApi } from '@cossackframework/framework/api';
+export const GET = defineApi({ handler: async ({ c }) => {
   const posts = await c.get('cms').resource('cms/posts').list({ where: { status: 'published' }, limit: 10 }, { principal: c.get('principal') });
   return c.json({ titles: posts.records.map(record => record.title) });
-}
+} });
 `,
 };
 
