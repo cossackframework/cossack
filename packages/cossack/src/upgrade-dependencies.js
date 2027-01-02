@@ -11,6 +11,17 @@ const majorOf = range => Number(/^[\s~^>=v]*(\d+)/.exec(range ?? '')?.[1] ?? NaN
 const sectionsWith = (pkg, name) => Object.keys(pkg).filter(section => Object.hasOwn(pkg[section], name));
 const rangeOf = (pkg, name) => pkg[sectionsWith(pkg, name)[0]]?.[name];
 
+/** The packages of the S3 provider that the sources need and package.json does not have. */
+export async function missingS3Packages(root, pkg, packages = {}) {
+  const missing = Object.entries(packages).filter(([name]) => !sectionsWith(dependencyBaseline(pkg), name).length);
+  if (!missing.length) return {};
+  for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile() || !/\.[cm]?[jt]sx?$/.test(entry.name)) continue;
+    if ((await fs.readFile(path.join(entry.parentPath, entry.name), 'utf8')).includes('@cossackframework/framework/storage/s3')) return Object.fromEntries(missing);
+  }
+  return {};
+}
+
 async function commandsOf(root, name) {
   const fallback = name.split('/').at(-1);
   try {
