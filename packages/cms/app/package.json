@@ -53,6 +53,6 @@
     "reflect-metadata": "^0.2.2",
     "@cossackframework/node-adapter": "workspace:*",
     "@hono/node-server": "^2.1.6",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   }
 }
