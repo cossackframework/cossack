@@ -9,7 +9,7 @@ import { checkProjectTemplates, formatTemplateDiagnostic } from '../../cossack/s
 const app = fileURLToPath(new URL('../app', import.meta.url));
 
 it('the served pages and components have no template errors or warnings', () => {
-  const { files, diagnostics } = checkProjectTemplates(app, { hints: false });
+  const { files, diagnostics } = checkProjectTemplates(app);
   expect(files).toBeGreaterThan(50);
   expect(diagnostics.map(formatTemplateDiagnostic)).toEqual([]);
 }, 300_000);

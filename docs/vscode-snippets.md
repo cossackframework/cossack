@@ -32,5 +32,5 @@ Type a prefix in a `.ts` file and press `Tab`.
 | `cinit` | `init()` method |
 | `conmount` | `onMount()` hook |
 | `concleanup` | `onCleanup()` hook |
-| `ccompose` | Component tag with props and children |
+| `ccompose` | Child component with props and children |
 | `ctranslate` | `__()` translation call |

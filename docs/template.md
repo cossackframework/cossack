@@ -59,35 +59,34 @@ html`<button @click=${() => this.remove(item)}>Remove</button>`;
 
 ## Using Components in Templates
 
-Use the class as the tag, also in the closing tag:
+Render a child component with `component(Class, props, children)`:
 
 ```typescript
+import { component, html } from '@cossackframework/renderer';
+
 html`
   <div class="parent">
-    <${ChildComponent} someProp="value">
+    ${component(ChildComponent, { someProp: 'value' }, html`
       <span>Child content</span>
-    </${ChildComponent}>
+    `)}
   </div>
 `;
 ```
 
-Attributes become `props`:
-
-| Attribute | Prop |
+| Argument | Meaning |
 | --- | --- |
-| `name="text"` | `name: 'text'` (character references decoded) |
-| `name` (bare) | `name: true` |
-| `name=${value}` | `name: value`, any value |
-| `name="a ${b}"` | `name: 'a …'`, text. `nothing` in it removes the prop |
-| `.prop=${v}`, `?bool=${v}`, `@event=${f}` | the same key with its prefix |
-| `...=${props}` | every key of `props`. Later attributes override earlier ones |
+| `Class` | The component. It can be a value, such as `notes[this.kind]`. |
+| `props` | The [`props`](./components.md) of the component. Leave them out when none is required. To give children only, write `{}`. |
+| `children` | Text, a value or a template. It becomes `this.children`. |
 
-Prop names keep their case.
+A prop name can have the prefix of the [template syntax](#template-syntax): `'@click': handler`, `'.value': text`, `'?disabled': busy`. A component that renders `...=${rest}` puts them on its element.
 
-The content between the tags becomes `this.children`. For a named slot, pass a template as a prop:
+TypeScript checks the props and types the parameters of callbacks. For a generic component, write its type: `component(DataTable<Row>, { ... })`.
+
+For a named slot, pass a template as a prop:
 
 ```typescript
-html`<${Card} footer=${html`<small>Updated today</small>`}><h1>Title</h1></${Card}>`;
+component(Card, { footer: html`<small>Updated today</small>` }, html`<h1>Title</h1>`);
 
 class Card extends Cossack<{ footer?: TemplateResult }> {
   render() {
@@ -96,16 +95,7 @@ class Card extends Cossack<{ footer?: TemplateResult }> {
 }
 ```
 
-Use `component(Class, props, children)` for a class that you choose at runtime:
-
-```typescript
-import { component } from '@cossackframework/renderer';
-
-const notes = { info: InfoNote, warning: WarningNote };
-html`${component(notes[this.kind], { text: 'Saved' })}`;
-```
-
-TypeScript cannot infer types inside a template. Annotate callback parameters, such as `onValueChange=${(value: string) => ...}`, and use `satisfies` for object props, such as `items=${[...] satisfies Item[]}`.
+A component cannot be a tag. `<${Card}>` fails with `COSSACK_TEMPLATE_COMPONENT_TAG`.
 
 ## Template Checks
 
@@ -114,14 +104,15 @@ The Vite build and `cossack check` check every `html` and `svg` template:
 - Unclosed or wrongly nested elements, and `<div />` on an HTML element.
 - Bindings that are not one of the forms above, or that are inside a comment.
 - A template literal with markup but without the `html` tag.
-- Types of attributes, events, properties, and component props, including missing props. Write `count=${3}`, not `count="3"`.
+- Types of attributes, events and properties.
+- A component as a tag.
 - A `<script>` that the browser runs (a warning), because it does not run when the template is rendered in the browser. Run the code in `onMount` instead.
 
 Errors fail the build. The dev server reports them while you edit. To turn the check off in the build, use `cossackApp({ pages: { templateDiagnostics: false } })` in `vite.config.ts`.
 
 ### Editor
 
-`@cossackframework/typescript-plugin` shows the same errors in the editor and completes tags, attributes, and props. Generated applications have it. In another project, install it as a dev dependency and add:
+`@cossackframework/typescript-plugin` shows the same errors in the editor and completes tags and attributes. Generated applications have it. In another project, install it as a dev dependency and add:
 
 ```json
 {
@@ -262,7 +253,7 @@ html`${guard([query, page], () => renderResults(query, page))}`;
 Keeps the DOM and state of a template while another one is shown:
 
 ```typescript
-html`${cache(this.showA ? html`<${PanelA} />` : html`<${PanelB} />`)}`;
+html`${cache(this.showA ? component(PanelA) : component(PanelB))}`;
 ```
 
 ## Context API

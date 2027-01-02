@@ -34,13 +34,13 @@ export class Button extends Cossack<ButtonProps> {
 
 `this.props` has the type in `Cossack<...>`. Without one, every prop is `any`. A generic base class passes the type on: `abstract class Field<Props extends FieldProps> extends Cossack<Props>`.
 
-Use it as a tag. Attributes become props, and the content becomes `this.children`:
+In the parent, pass the class, the props and the children to `component()`. The children are `this.children` in the component:
 
 ```typescript
-html`<${Button} variant="secondary" @click=${() => this.handleClick()}>Click Me</${Button}>`
+html`<main>${component(Button, { variant: 'secondary', '@click': () => this.handleClick() }, 'Click Me')}</main>`
 ```
 
-Listen for browser events with `@click`, not `onClick`. If you choose the class at runtime, use `component(Class, props, children)`. See [Template](./template.md#using-components-in-templates).
+Listen for browser events with `@click`, not `onClick`. See [Template](./template.md#using-components-in-templates).
 
 You can put shared code in an abstract class that extends `Cossack`, and extend it in pages and components.
 
@@ -70,7 +70,7 @@ A prop does not change a field with the same name. When the parent renders again
 
 ```typescript
 // Parent
-html`<${FileUploader} onUpload=${(file) => this.upload(file)} />`
+component(FileUploader, { onUpload: (file) => this.upload(file) })
 ```
 
 ## Server Actions in Components

@@ -25,20 +25,20 @@ To wire it by hand, run `pnpm add @cossackframework/ui` and add this to
 ## Usage
 
 ```ts
-import { html } from "@cossackframework/renderer";
+import { component, html } from "@cossackframework/renderer";
 import { Button, Input, Icon } from "@cossackframework/ui";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 
 html`
-  <${Button} variant="default" @click=${this.save}>Save</${Button}>
-  <${Input} type="email" placeholder="you@ex.com" />
-  <${Icon} entry=${ArrowRightIcon} variant="duotone" size=${20} />
+  ${component(Button, { variant: "default", "@click": this.save }, "Save")}
+  ${component(Input, { type: "email", placeholder: "you@ex.com" })}
+  ${component(Icon, { entry: ArrowRightIcon, variant: "duotone", size: 20 })}
 `;
 ```
 
 For the props and the guide of a component, run
 `pnpm exec cossack docs --package @cossackframework/ui --symbols --json`.
-`cossack check templates` and the Vite build check the props in your templates.
+TypeScript checks the props.
 
 ## Components
 
@@ -159,7 +159,7 @@ Import each icon by its path and pass it to `Icon`:
 ```ts
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 
-html`<${Icon} entry=${ArrowRightIcon} variant="duotone" size=${20} />`;
+component(Icon, { entry: ArrowRightIcon, variant: "duotone", size: 20 });
 ```
 
 `variant` is `line`, `bold`, `duotone`, `broken`, `outline` or `line-duotone`. A
@@ -176,7 +176,7 @@ template. The header is a button, so a template must contain text (or set
 `aria-label` in `triggerProps`) and no links or controls.
 
 ```ts
-html`<${Accordion} id="lead-42" summary=${html`<strong>${lead.name}</strong>`}>${details}</${Accordion}>`;
+component(Accordion, { id: "lead-42", summary: html`<strong>${lead.name}</strong>` }, details);
 ```
 
 Find-in-page opens closed panels.
@@ -189,7 +189,7 @@ that is not finite, or a `max` that is not positive, throws an error.
 ## Controlled DataTable
 
 ```ts
-html`<${DataTable<Row>} id="orders" ... />`;
+component(DataTable<Row>, { id: "orders", /* ... */ });
 ```
 
 - Give it a unique `id`, a caption, typed columns, a stable `getRowId`, the rows of

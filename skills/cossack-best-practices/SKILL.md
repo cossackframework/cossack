@@ -125,12 +125,12 @@ html`
     <input .value=${this.value} />
     ${this.show ? html`<p>Hi</p>` : ''}
     ${component(Child, { prop: 'x' }, 'content')}
-    <${Child} prop="x">content</${Child}>
 `;
 ```
 
 ## Common mistakes
 
+- A component as a tag, such as `<${Card}>`. Write `${component(Card, { ... }, children)}`.
 - `init()` with `@State` for read-only data. Use `server$`.
 - Models or `cache` in `@Client()`, `@Shared()` or `render()`. Use them in `@Server()` methods and `server$` loaders.
 - A form without `post() { return this.form.post(); }`. It then needs JavaScript.

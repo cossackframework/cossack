@@ -12,7 +12,7 @@ export const GUIDANCE_FAMILIES = Object.freeze({
   },
   renderer: {
     'templates, forms, lists and CSS': ['server-html', 'conditional-templates', 'keyed-lists', 'server-form-values', 'safe-component-css'],
-    'component tags and template checks': ['component-tags', 'binding-forms-and-template-checks'],
+    'child components and template checks': ['child-components', 'binding-forms-and-template-checks'],
   },
   framework: {
     'configuration, capabilities and cache': ['request-scoped-configuration', 'runtime-capability-planning', 'cache-storage-guarantees'],
