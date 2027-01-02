@@ -42,7 +42,7 @@ Before you deploy, run the same command without `--local`. The deployment create
 ## Define a job
 
 ```ts
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { createJobRuntime, createCloudflareJobAdapter, createSqlJobStore, defineJob } from '@cossackframework/core/jobs';
 
 export const createJobs = (env: Env) => createJobRuntime({

@@ -1,5 +1,4 @@
-import { html, ifDefined } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html, ifDefined } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>,

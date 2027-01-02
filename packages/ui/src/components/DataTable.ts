@@ -1,5 +1,4 @@
-import { html, live, repeat } from '@cossackframework/renderer';
-import { Client, Cossack, Component, Shared } from '@cossackframework/core';
+import { Client, Cossack, Component, Shared, html, live, repeat } from '@cossackframework/core';
 import { ControlledValue } from '../native-attributes';
 
 export interface DataTableSort { columnId: string; direction: 'asc' | 'desc' }

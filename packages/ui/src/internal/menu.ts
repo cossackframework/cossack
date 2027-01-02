@@ -1,4 +1,4 @@
-import { html, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
+import { html, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/core';
 import type { ControlEvent, GlobalAttributes } from '../native-attributes';
 
 export type MenuItem = { separator: true; label?: never; onClick?: never; disabled?: never; destructive?: never } | {

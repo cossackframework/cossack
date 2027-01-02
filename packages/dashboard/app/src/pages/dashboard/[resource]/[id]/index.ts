@@ -1,8 +1,6 @@
-import { Client, Cossack, createForm, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, createForm, Page, Server, State, type HeadValue, input, component, html } from '@cossackframework/core';
 import { AlertDialog, Button, Card, CardBody, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
-import { component, html } from '@cossackframework/renderer';
 import { recordFields } from '#app/dashboard/record-form';
 import { deleteResourceRows, requireResource, resourceForm, saveResource, type ResourceForm } from '#app/services/resources';
 

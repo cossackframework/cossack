@@ -5,7 +5,7 @@ import { cossackSecurityPlugin } from '../src/vite-security-plugin';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-const I = `import { Cossack, CossackService, Page, Server, Client, Service } from '@cossackframework/core';\nimport { html } from '@cossackframework/renderer';\n`;
+const I = `import { Cossack, CossackService, Page, Server, Client, Service } from '@cossackframework/core';\nimport { html } from '@cossackframework/core';\n`;
 const page = (m: string, top = '', opt = `{ transport: 'http' }`) => `${I}${top}\n@Page(${opt}) export default class A extends Cossack {\n${m}\nrender() { return html\`<p>x</p>\`; }\n}`;
 const P = 'src/pages/index.ts';
 const lib = { 'src/lib/stripe.ts': `class Stripe { constructor(readonly k: string) { console.log(k.length); } charge(n: any) { return n; } }\nexport const stripe = new Stripe('SECRET_MARKER');` };

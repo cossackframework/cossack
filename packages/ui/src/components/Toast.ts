@@ -1,5 +1,4 @@
-import { html, component, repeat } from '@cossackframework/renderer';
-import { Cossack, Component, ClientState } from '@cossackframework/core';
+import { Cossack, Component, ClientState, html, component, repeat } from '@cossackframework/core';
 import { Icon } from '../icons/Icon';
 import { CloseCircleIcon } from '@cossackframework/solar-icons/close-circle';
 import { InfoCircleIcon } from '@cossackframework/solar-icons/info-circle';

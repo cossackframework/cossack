@@ -1,6 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
-import { ActionValidationError, Cossack, createForm, Page, Server, State, Client, type HeadValue } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
+import { ActionValidationError, Cossack, createForm, Page, Server, State, Client, type HeadValue, component, html, type TemplateResult, input, type InputOf } from '@cossackframework/core';
 import { Alert, Badge, Button, Field, Form, Input, PasswordInput, Typography } from '@cossackframework/ui';
 
 const signUp = input.object({

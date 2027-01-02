@@ -1,6 +1,5 @@
-import { Cossack, Page, State, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, State, type HeadValue, html, component } from '@cossackframework/core';
 import { Badge, Card, CardBody, CardHeader } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { ANONYMOUS, isCmsError, PERMISSIONS, recordTitle, type Block, type FieldFilter, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
 import { blockLinks, internalLinkPath, markdownLinks, richTextLinks } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';

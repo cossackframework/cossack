@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Icon, Sheet } from '@cossackframework/ui';
 import type { ThemePresets } from '@cossackframework/cms';
 import type { BlockOption } from './editor';

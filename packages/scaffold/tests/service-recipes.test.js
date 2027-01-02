@@ -141,7 +141,7 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   const core = { Cossack: class {}, server$: loader => loader(), Page: decorator, Client: decorator, ClientState: decorator, State: decorator, Server: decorator,
     ActionValidationError: class extends Error {}, createForm: () => ({ attributes: {}, field: () => ({}), setValue() {} }) };
   const pageModule = await moduleFrom(await read(root, 'src/pages/contact/index.ts'), {
-    '@cossackframework/core': core, '@cossackframework/renderer': { html: () => '', component: () => '' }, '@cossackframework/ui': { Turnstile: class {} },
+    '@cossackframework/core': { ...core, html: () => '', component: () => '' }, '@cossackframework/ui': { Turnstile: class {} },
     '@cossackframework/auth/turnstile': { createTurnstileVerifier(settings) {
       expect(settings).toEqual({ secret: 'PRIVATE_SECRET', expectedHostname: 'forms.test', expectedAction: 'contact' });
       return { async verify(input) { verificationCalls++; expect(input).toEqual({ token: 'provided-token' }); return verification; } };

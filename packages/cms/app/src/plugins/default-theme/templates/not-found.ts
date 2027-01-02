@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 
 export default function notFound(): TemplateResult {
     return html`<section class="cms-measure space-y-3 py-16 text-center">

@@ -327,6 +327,11 @@ export async function isHttpHandlerModule(code: string): Promise<boolean> {
   return Boolean(program && isHttpHandlerProgram(program));
 }
 
+export function hasDefaultExport(program: AstNode): boolean {
+  return program.body.some((statement: AstNode) => statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration' &&
+    (statement.specifiers ?? []).some((item: AstNode) => (item.exported?.name ?? item.exported?.value) === 'default'));
+}
+
 export function isHttpHandlerProgram(program: AstNode): boolean {
   return apiSyntax(program).http;
 }

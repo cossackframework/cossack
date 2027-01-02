@@ -85,13 +85,11 @@ function generatedSessionsPage(files, api) {
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, Page: () => () => {}, State: () => () => {}, Server: () => () => {}, cookie: () => ({ get: () => ownerContext().cookie }) };
-    if (name === '@cossackframework/core/input') return { input };
+    if (name === '@cossackframework/core') return { input, Cossack: class {}, Page: () => () => {}, State: () => () => {}, Server: () => () => {}, cookie: () => ({ get: () => ownerContext().cookie }) };
     if (name === '#app/auth') return api;
     if (name === '#app/dashboard/session-list') return { sessionTable: () => null };
     if (name === '@cossackframework/ui/blocks') return { notice: () => null, pageHeader: () => null };
     if (name === '@cossackframework/ui' || name.startsWith('@cossackframework/solar-icons/')) return {};
-    if (name === '@cossackframework/renderer') return {};
     throw new Error(`Unexpected page dependency: ${name}`);
   }, module, module.exports);
   return new module.exports.default();
@@ -106,10 +104,9 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } }).code;
   const decorator = () => () => {};
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(), server$: loader => loader(), cookie: () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
+    if (name === '@cossackframework/core') return { input, Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(), server$: loader => loader(), cookie: () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
       Page: decorator, State: decorator, ClientState: decorator,
       Client: decorator, Server: decorator };
-    if (name === '@cossackframework/core/input') return { input };
     if (name === '#app/auth') return { beginTwoFactor: async () => null, twoFactorAvailable: false, TWO_FACTOR_COOKIE: 'two_factor', ...api };
     if (name === '#app/auth-input') return schemaModule.exports;
     if (name === '#app/auth-bot-check') return { botCheckKey: () => null, passesBotCheck: async () => bot.passes };
@@ -117,7 +114,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     if (name === '#app/passkeys.client') return { usePasskey: vi.fn() };
     if (name === '#app/auth-options') return { authOptions: { authMethods, oauth: ['github'] } };
     if (name === '#app/auth-providers') return { OAUTH_PROVIDER_ICONS: {}, OAUTH_PROVIDER_LABELS: {} };
-    if (name === '@cossackframework/ui' || name === '@cossackframework/renderer') return {};
+    if (name === '@cossackframework/ui') return {};
     throw new Error(`Unexpected form dependency: ${name}`);
   }, module, module.exports);
   const page = new module.exports.default();

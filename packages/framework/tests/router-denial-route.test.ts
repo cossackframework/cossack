@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { defineApi } from '../src/api';
-import { html } from '@cossackframework/renderer';
 
 const { registry } = vi.hoisted(() => ({
     registry: { pages: {} as Record<string, unknown>, layouts: {} as Record<string, unknown>, loadings: {}, owners: {} as Record<string, string> },

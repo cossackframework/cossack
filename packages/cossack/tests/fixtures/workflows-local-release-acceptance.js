@@ -8,7 +8,7 @@ export async function writeLocalWorkflowsAcceptance(root) {
  await changeCloudflareConfig(root,config=>{config.d1_databases=[{binding:'DB',database_name:'workflow-fixture',database_id:'11111111-1111-4111-8111-111111111111'}];});
  await write('src/workflows/approval.ts',`
  import {defineWorkflow,type WorkflowContext} from '@cossackframework/core/workflows';
- import {input as schema} from '@cossackframework/core/input';
+ import { input as schema } from '@cossackframework/core';
  const events={approved:schema.object({approved:schema.boolean()})};
  type WorkflowEnv={DB:D1Database};
  export const approvalWorkflow=defineWorkflow({name:'approval',version:1,schema:schema.object({reference:schema.string(),mode:schema.enum(['approval','failure'])}),events,

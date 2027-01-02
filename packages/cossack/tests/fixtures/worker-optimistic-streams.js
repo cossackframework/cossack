@@ -72,7 +72,7 @@ export async function writeWorkerOptimisticStreams(root) {
   `);
   await write('src/pages/resource-check/optimistic-streams/layout.ts', `
     import { Cossack,Page,Inject } from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import StreamCounter from '../../../services/OptimisticStreams';
     @Page({services:[StreamCounter]}) export default class StreamLayout extends Cossack {
       @Inject(StreamCounter) service!:StreamCounter;
@@ -104,7 +104,7 @@ export async function writeWorkerOptimisticStreams(root) {
   `);
   for(const transport of ['http','sse','websocket']) await write(`src/pages/resource-check/optimistic-streams/${transport}/index.ts`, `
     import { Cossack,Page,Component,Inject,State,ClientState,Client,Server,Optimistic,optimistic,input,rpc$,ClientVisibleError } from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';
+    import { html, component } from '@cossackframework/core';
     import StreamCounter from '../../../../services/OptimisticStreams';
     import {commit,waitForRelease,commitBound,waitForReleaseBound} from '../../../../private-optimistic-streams';
     @Component({transport:'http'}) class StreamWatcher extends Cossack {

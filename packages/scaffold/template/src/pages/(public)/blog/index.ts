@@ -1,5 +1,4 @@
-import { Cossack, HeadContext, HeadValue, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, HeadContext, HeadValue, Page, html } from '@cossackframework/core';
 
 const posts = [
     { title: 'Hello, world!', description: 'Meet your new Cossack application and its Markdown-powered routes.', href: '/blog/hello-world' },

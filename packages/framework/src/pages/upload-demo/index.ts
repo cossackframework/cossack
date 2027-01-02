@@ -1,6 +1,4 @@
-import { component, html } from '@cossackframework/renderer';
-import { Client, ClientState, ClientVisibleError, Cossack, Page, RpcError, Server, type HeadContext, type HeadValue, type UploadStream } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, ClientState, ClientVisibleError, Cossack, Page, RpcError, Server, type HeadContext, type HeadValue, type UploadStream, component, html, input } from '@cossackframework/core';
 import { Alert, Card, Progress, Typography } from '@cossackframework/ui';
 
 const MAX_BYTES = 100 * 1024 * 1024;

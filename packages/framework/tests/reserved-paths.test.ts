@@ -21,15 +21,15 @@ async function fixture(files: Record<string, string>) {
 const page = 'export default class Route {}';
 const reserved: [file: string, pattern: string, reservedPath: string][] = [
   ['src/pages/crpc/index.ts', '/crpc', '/crpc'],
-  ['src/pages/upload.ts', '/upload', '/upload'],
+  ['src/pages/upload/index.ts', '/upload', '/upload'],
   ['src/pages/(realtime)/sse/[id]/index.ts', '/sse/:id', '/sse/'],
   ['src/pages/sse/streams/live/index.ts', '/sse/streams/live', '/sse/'],
-  ['src/pages/ws/[room].ts', '/ws/:room', '/ws/'],
+  ['src/pages/ws/[room]/index.ts', '/ws/:room', '/ws/'],
   ['src/pages/ws/chat/[...path]/index.ts', '/ws/chat/:path{.+}', '/ws/'],
 ];
 const nearMisses = [
-  'src/pages/crpcx/index.ts', 'src/pages/websocket.ts', 'src/pages/sse-info/index.ts', 'src/pages/ws/index.ts', 'src/pages/sse.ts',
-  'src/pages/crpc/x/index.ts', 'src/pages/upload/files.ts', 'src/pages/api/crpc.ts', 'src/pages/[slug].ts', 'src/pages/ws/404/index.ts',
+  'src/pages/crpcx/index.ts', 'src/pages/websocket/index.ts', 'src/pages/sse-info/index.ts', 'src/pages/ws/index.ts', 'src/pages/sse/index.ts',
+  'src/pages/crpc/x/index.ts', 'src/pages/upload/files/index.ts', 'src/pages/api/crpc.ts', 'src/pages/[slug]/index.ts', 'src/pages/ws/404/index.ts',
 ];
 
 describe('reserved transport paths check', () => {
@@ -54,7 +54,7 @@ describe('reserved transport paths check', () => {
   });
 
   it('combines the /assets and transport diagnostics from one route list', async () => {
-    const root = await fixture({ 'public/assets/logo.svg': '<svg/>', 'src/pages/assets/index.ts': page, 'src/pages/crpc.ts': page });
+    const root = await fixture({ 'public/assets/logo.svg': '<svg/>', 'src/pages/assets/index.ts': page, 'src/pages/crpc/index.ts': page });
     expect(checkReservedPaths(root).map(diagnostic => diagnostic.code)).toEqual([
       'COSSACK_ASSETS_NAMESPACE_RESERVED', 'COSSACK_ASSETS_NAMESPACE_RESERVED', 'COSSACK_TRANSPORT_ROUTE_RESERVED']);
     expect(checkReservedPaths(root, { routes: [], publicDir: false })).toEqual([]);
@@ -91,12 +91,12 @@ describe('cossackPages reserved transport paths', () => {
       expect(warnings.filter(warning => warning.includes('COSSACK') || warning.includes('resolves to'))).toHaveLength(1);
       expect(warnings.join('\n')).toContain('src/pages/crpc/index.ts resolves to /crpc');
       warnings.length = 0;
-      const added = join(root, 'src/pages/ws/[room].ts');
+      const added = join(root, 'src/pages/ws/[room]/index.ts');
       await mkdir(dirname(added), { recursive: true });
       await writeFile(added, page);
       server.watcher.emit('add', added);
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain('src/pages/ws/[room].ts resolves to /ws/:room');
+      expect(warnings[0]).toContain('src/pages/ws/[room]/index.ts resolves to /ws/:room');
       expect(warnings[0]).not.toContain('src/pages/crpc/index.ts');
     } finally { await server.close(); }
   });

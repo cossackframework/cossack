@@ -1,5 +1,4 @@
-import { Client, ClientState, Cossack, Page, connectStore } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Cossack, Page, connectStore, component, html, type TemplateResult } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 import {
     describeBrowser,

@@ -1,4 +1,4 @@
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

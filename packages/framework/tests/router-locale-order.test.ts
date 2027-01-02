@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
-import { Cossack, Page, __, getSupportedLocales, setRequestLocale } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, __, getSupportedLocales, setRequestLocale, html } from '@cossackframework/core';
 
 const { registry, seen } = vi.hoisted(() => ({
     registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} },

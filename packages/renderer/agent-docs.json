@@ -8,7 +8,7 @@
       "imports": [
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Import `html` and `renderToString` from the server entry. Interpolated text is escaped. Never build HTML by joining strings with user input, and never pass user input to the raw HTML helpers. Escaping does not make a URL safe, so check user URLs yourself.",
+      "markdown": "Import `html` and `renderToString` from the server entry. Interpolated text is escaped. Never build HTML by joining strings with user input, and never pass user input to the raw HTML helpers. Escaping does not make a URL safe, so check user URLs yourself.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "escaped-text",
@@ -25,7 +25,7 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Write conditions, classes and styles as a ternary in the template. `nothing` renders nothing. `ifDefined(undefined)` removes an attribute, but `null`, `false` and `0` are written as values.",
+      "markdown": "Write conditions, classes and styles as a ternary in the template. `nothing` renders nothing. `ifDefined(undefined)` removes an attribute, but `null`, `false` and `0` are written as values.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "choose-safe-branches",
@@ -42,7 +42,7 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Use `repeat(items, keyFn, templateFn)` when items can move, or hold state such as focus or input. Otherwise `items.map()` is enough. `join` puts a separator between items.",
+      "markdown": "Use `repeat(items, keyFn, templateFn)` when items can move, or hold state such as focus or input. Otherwise `items.map()` is enough. `join` puts a separator between items.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "keyed-initial-markup",
@@ -59,7 +59,7 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Use `.value=${bind(state, path)}` and `.checked=${bind(state, path)}`. The server writes the initial value, and the browser updates the state after hydration. `live(value)` compares with the current DOM value, so it also corrects text that the user typed. A binding does not validate anything on the server.",
+      "markdown": "Use `.value=${bind(state, path)}` and `.checked=${bind(state, path)}`. The server writes the initial value, and the browser updates the state after hydration. `live(value)` compares with the current DOM value, so it also corrects text that the user typed. A binding does not validate anything on the server.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "seed-native-controls",
@@ -75,7 +75,7 @@
       "imports": [
         "@cossackframework/renderer"
       ],
-      "markdown": "A `css` template accepts numbers and other `css` results, but not strings. `unsafeCSS` inserts a string as it is. Never pass user input to it.",
+      "markdown": "A `css` template accepts numbers and other `css` results, but not strings. `unsafeCSS` inserts a string as it is. Never pass user input to it.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "safe-style-composition",
@@ -92,7 +92,7 @@
         "@cossackframework/renderer",
         "@cossackframework/renderer/server"
       ],
-      "markdown": "Write `${component(Card, { padding: 'sm' }, 'Text')}` in a template. Leave out the props when the component requires none: `component(Divider)`. To give children without props, write `component(Card, {}, 'Text')`.\n\n- `props`: every key is a prop of the component. The prefixes of a template work in the key: `'@click': handler`, `'.value': text`, `'?disabled': busy`.\n- `children`: text, a value or a template. The component shows them with `${this.children}`.\n- For more slots, pass a template as a prop: ``footer: html`<p>Saved</p>` ``.\n\nTypeScript checks the props and types the parameters of callbacks. For a generic component, write the type: `component(DataTable<Row>, { ... })`.\n\nA component cannot be a tag. `<${Card}>` fails with `COSSACK_TEMPLATE_COMPONENT_TAG`.",
+      "markdown": "Write `${component(Card, { padding: 'sm' }, 'Text')}` in a template. Leave out the props when the component requires none: `component(Divider)`. To give children without props, write `component(Card, {}, 'Text')`.\n\n- `props`: every key is a prop of the component. The prefixes of a template work in the key: `'@click': handler`, `'.value': text`, `'?disabled': busy`.\n- `children`: text, a value or a template. The component shows them with `${this.children}`.\n- For more slots, pass a template as a prop: ``footer: html`<p>Saved</p>` ``.\n\nTypeScript checks the props and types the parameters of callbacks. For a generic component, write the type: `component(DataTable<Row>, { ... })`.\n\nA component cannot be a tag. `<${Card}>` fails with `COSSACK_TEMPLATE_COMPONENT_TAG`.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "badge",
@@ -108,7 +108,7 @@
       "imports": [
         "@cossackframework/renderer/template"
       ],
-      "markdown": "| Binding | Effect |\n| --- | --- |\n| `${value}` in content | Text, a template, a list or a component |\n| `name=${value}` | Sets an attribute. `null`, `undefined` and `nothing` remove it. |\n| `name=\"a ${b}\"` | Text in an attribute |\n| `.prop=${value}` | Sets a DOM property |\n| `?name=${boolean}` | Adds or removes a boolean attribute |\n| `@event=${handler}` | Adds a listener |\n| `...=${object}` | Adds all of the above from an object |\n\nAfter you edit templates, run `cossack check templates`. The Vite build runs it too. Errors fail both, warnings do not. These are errors:\n\n- An element that is not closed, or `<div />`. Only void and SVG elements close themselves.\n- A binding in a comment, in `<div ${x}>` or inside an attribute name.\n- An unknown prefix such as `:value=`, or `@click=\"save()\"` without a binding.\n- Markup in a template literal without `html`.\n- An unknown attribute, a wrong value or an inline `onclick`.\n- A handler for the wrong event type, a non-boolean `?name`, or an unknown or read-only `.prop`.\n- A component as a tag, such as `<${Card}>`. Write `${component(Card, { ... }, children)}`.\n\n`parseTemplate` from `@cossackframework/renderer/template` returns the element tree and the structural problems.",
+      "markdown": "| Binding | Effect |\n| --- | --- |\n| `${value}` in content | Text, a template, a list or a component |\n| `name=${value}` | Sets an attribute. `null`, `undefined` and `nothing` remove it. |\n| `name=\"a ${b}\"` | Text in an attribute |\n| `.prop=${value}` | Sets a DOM property |\n| `?name=${boolean}` | Adds or removes a boolean attribute |\n| `@event=${handler}` | Adds a listener |\n| `...=${object}` | Adds all of the above from an object |\n\nAfter you edit templates, run `cossack check templates`. The Vite build runs it too. Errors fail both, warnings do not. These are errors:\n\n- An element that is not closed, or `<div />`. Only void and SVG elements close themselves.\n- A binding in a comment, in `<div ${x}>` or inside an attribute name.\n- An unknown prefix such as `:value=`, or `@click=\"save()\"` without a binding.\n- Markup in a template literal without `html`.\n- An unknown attribute, a wrong value or an inline `onclick`.\n- A handler for the wrong event type, a non-boolean `?name`, or an unknown or read-only `.prop`.\n- A component as a tag, such as `<${Card}>`. Write `${component(Card, { ... }, children)}`.\n\n`parseTemplate` from `@cossackframework/renderer/template` returns the element tree and the structural problems.\n\nIn a Cossack application, import the template functions, such as `html`, from `@cossackframework/core`. An import of them from `@cossackframework/renderer` stops the build.",
       "examples": [
         {
           "id": "structural-problems",

@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Checkbox, Icon, MultiSelect, Sheet } from '@cossackframework/ui';
 import { blockId, type EmbeddedBlock, type RichTextDoc } from '@cossackframework/cms';
 import {

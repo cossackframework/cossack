@@ -1,6 +1,5 @@
 import type { SnippetPart } from './search';
-import type { HeadValue } from '@cossackframework/core';
-import type { TemplateResult } from '@cossackframework/renderer';
+import type { HeadValue, TemplateResult } from '@cossackframework/core';
 import type { MenuItemView } from './menus';
 import type { SettingDeclaration } from './settings';
 import { BACKGROUND_SIZES, CUSTOM_COLOR, PRESET_SLUG, STYLE_PROPERTIES, TEXT_ALIGNMENTS, type StyleProperty } from './block-shape';

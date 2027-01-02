@@ -18,7 +18,8 @@ it('measures MessageScroller rows at most once per frame and only after geometry
     await fs.writeFile(path.join(root, 'style.css'), standardStyle());
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
-import {html,render,component,repeat} from '@cossackframework/renderer';
+import { html, component, repeat } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import {MessageScroller} from '@cossackframework/ui';
 const stats={reads:new Map(),passes:0,passesThisFrame:0,maxPassesPerFrame:0,reconciles:0,scrolls:0};window.stats=stats;
 const native=Element.prototype.getBoundingClientRect;window.nativeRect=element=>native.call(element);

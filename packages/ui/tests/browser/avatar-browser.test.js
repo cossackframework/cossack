@@ -31,7 +31,8 @@ it('recovers source-owned avatars and preserves named keyed groups across layout
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Avatar,AvatarGroup} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#avatar');let props={};window.actions=0;window.targets=[];window.loads=[];window.failures=[];window.beforeHydrationComplete=container.querySelector('#avatar img').complete;
 function current(){return {...props,capture:event=>window.targets.push(event.currentTarget.tagName+'#'+event.currentTarget.id),action:()=>window.actions++,loaded:event=>window.loads.push(event.currentTarget.tagName),failed:event=>window.failures.push(event.currentTarget.tagName)};}

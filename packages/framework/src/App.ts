@@ -1,5 +1,4 @@
-import { Cossack, Page, HeadContext, HeadValue, ClientState, Client } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Cossack, Page, HeadContext, HeadValue, ClientState, Client, component, html } from '@cossackframework/core';
 import { Button, Command } from '@cossackframework/ui';
 import { demoCommandItems } from './demo-catalog.js';
 

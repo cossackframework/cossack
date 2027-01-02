@@ -1,5 +1,4 @@
-import { Cossack, Page, State, ClientState, Client, HeadContext, HeadValue, OnWindow, getLocale } from '@cossackframework/core';
-import { component, html, TemplateResult } from '@cossackframework/renderer';
+import { Cossack, Page, State, ClientState, Client, HeadContext, HeadValue, OnWindow, getLocale, component, html, TemplateResult } from '@cossackframework/core';
 import { Badge, Button, ButtonGroup, Typography } from '@cossackframework/ui';
 
 @Page({

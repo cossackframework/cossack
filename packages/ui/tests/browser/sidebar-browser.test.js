@@ -35,7 +35,8 @@ it('preserves Sidebar navigation, disclosures, collapsed modes and native links'
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Sidebar} from '@cossackframework/ui';
 const template=${templateSource}
 const container=document.querySelector('#app'),initial=[...container.querySelectorAll('#main-nav,#main-nav-nav,#main-nav summary,#main-nav a')];let props={};window.visits=[];window.targets=[];window.toggles=[];

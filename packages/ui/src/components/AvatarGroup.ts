@@ -1,5 +1,4 @@
-import { html, component, repeat } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html, component, repeat } from '@cossackframework/core';
 import { Avatar } from './Avatar';
 import type { GlobalAttributes } from '../native-attributes';
 

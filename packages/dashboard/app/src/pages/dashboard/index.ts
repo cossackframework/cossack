@@ -1,6 +1,5 @@
-import { Cossack, Page, server$, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, server$, type HeadValue, html, component } from '@cossackframework/core';
 import { Alert, Card, CardBody, Avatar } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { administratorHint } from '#app/auth';
 import { resourceCounts } from '#app/services/resources';
 

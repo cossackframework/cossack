@@ -1,5 +1,4 @@
-import { html, ifDefined, IfDefinedResult, repeat } from '@cossackframework/renderer';
-import { Cossack, Component, ClientState } from '@cossackframework/core';
+import { Cossack, Component, ClientState, html, ifDefined, IfDefinedResult, repeat } from '@cossackframework/core';
 import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 
 export type AvatarProps = Omit<GlobalAttributes<HTMLSpanElement>,

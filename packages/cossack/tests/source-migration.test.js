@@ -323,7 +323,7 @@ class Third extends First {
 
 it('replaces the contact page of a new project if nobody edited it', async () => {
   const old = await fs.readFile(new URL('./fixtures/contact-page-1.0.0-rc.4.txt', import.meta.url), 'utf8');
-  const page = await fs.readFile(new URL('../../scaffold/template/src/pages/(public)/contact.ts', import.meta.url), 'utf8');
+  const page = await fs.readFile(new URL('../../scaffold/template/src/pages/(public)/contact/index.ts', import.meta.url), 'utf8');
   expect(await migrate(old)).toMatchObject({ text: page, notes: [] });
   expect(await migrate(old.replaceAll('\n', '\r\n'))).toMatchObject({ text: page, notes: [] });
   const edited = await migrate(`${old}\n// Mine\n`);

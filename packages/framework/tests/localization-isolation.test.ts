@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
-import { Cossack, Page, __, getLocale, getDefaultLocale, getSupportedLocales } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, __, getLocale, getDefaultLocale, getSupportedLocales, html } from '@cossackframework/core';
 import { prepareConfigStore, runWithConfig, type EnvFunction } from '../src/config';
 import { createLocaleMiddleware } from '../src/middlewares/locale';
 import { renderSsgPage } from '../src/ssg-renderer';

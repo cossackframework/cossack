@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Icon } from '@cossackframework/ui';
 import { PERMISSIONS } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';

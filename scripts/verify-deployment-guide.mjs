@@ -65,8 +65,7 @@ require('node:module').syncBuiltinESMExports();`);
     await fs.writeFile(path.join(root, '.dev.vars.staging'), 'APP_SECRET=local-guide-only\nGUIDE_DEPLOY_SECRET=local-guide-only\n');
     const page = path.join(root, 'src/pages/guide-static');
     await fs.mkdir(page, { recursive: true });
-    await fs.writeFile(path.join(page, 'index.ts'), `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    await fs.writeFile(path.join(page, 'index.ts'), `import { Cossack, Page, html } from '@cossackframework/core';
 @Page({ transport: 'http', ssg: true })
 export default class GuideStatic extends Cossack { render() { return html\`<h1>Guide static acceptance</h1>\`; } }
 `);

@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, type TemplateResult } from '@cossackframework/core';
 import { Badge, Button, Icon, Tabs } from '@cossackframework/ui';
 import { blockId, type Block, type BlockDeclaration } from '@cossackframework/cms';
 import { hiddenKey } from '@cossackframework/cms/internal';

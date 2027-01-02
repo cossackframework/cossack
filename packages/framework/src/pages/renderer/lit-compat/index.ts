@@ -5,8 +5,6 @@ import {
     Cossack,
     Page,
     Shared,
-} from '@cossackframework/core';
-import {
     component,
     css,
     html,
@@ -15,7 +13,7 @@ import {
     unsafeCSS,
     type CSSResultGroup,
     type TemplateResult,
-} from '@cossackframework/renderer';
+} from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
 const trustedAccent = unsafeCSS('#7c3aed');

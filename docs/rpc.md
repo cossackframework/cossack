@@ -8,8 +8,7 @@ description: "Call server methods from the browser: results, streams, timeouts, 
 When client code calls a `@Server()` method, Cossack sends a request (RPC) and the method runs on the server. The call returns an `RpcCall`. Await it for the result, or iterate it to receive the yields of a generator.
 
 ```typescript
-import { Client, Cossack, Page, Server, rpc$ } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, rpc$, input } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class ProgressPage extends Cossack {
@@ -93,8 +92,7 @@ The server holds these files in memory.
 To read a large file without holding it in memory, declare `upload` and take an `UploadStream`. Guards, rate limits and validation run before the method reads the file.
 
 ```typescript
-import { Client, Cossack, Page, Server, type UploadStream } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, type UploadStream, input } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class FilesPage extends Cossack {

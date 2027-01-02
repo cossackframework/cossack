@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Component, Cossack, Page, State, type Middleware } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, Page, State, type Middleware, component, html } from '@cossackframework/core';
 import { computeRouteIds } from '../src/route-ids';
 import { transportTargetPath } from '../src/transport-routes';
 

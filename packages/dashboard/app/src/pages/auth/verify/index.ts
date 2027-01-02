@@ -1,7 +1,5 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, State, type HeadValue, input, html, component } from '@cossackframework/core';
 import { Alert, Button } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { authSessions, linkAccountEmail, verifyEmail } from '#app/auth';
 
 /** A button confirms the account, because mail scanners open links.

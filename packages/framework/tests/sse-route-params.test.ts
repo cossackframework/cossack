@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server, State, type Middleware } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, type Middleware, html } from '@cossackframework/core';
 import { computeRouteIds } from '../src/route-ids';
 import { __resetSseStore, __sseStoreState, sseScopeName, syncSseState } from '../src/transports/sse';
 

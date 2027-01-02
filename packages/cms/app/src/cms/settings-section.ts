@@ -1,5 +1,4 @@
-import { Client, Component, Cossack } from '@cossackframework/core';
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, Component, Cossack, html, type TemplateResult } from '@cossackframework/core';
 import { settingsSectionId } from './settings-search';
 
 @Component()

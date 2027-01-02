@@ -17,7 +17,7 @@ const options = {
 function problems(page) {
   const sources = new Map([
     [path.join(directory, '__Widget.ts'), componentTemplate({ className: 'Widget', propsName: 'WidgetProps' })],
-    [path.join(directory, '__page.ts'), `import { component, html } from '@cossackframework/renderer';\nimport { Widget } from './__Widget';\n${page}`],
+    [path.join(directory, '__page.ts'), `import { component, html } from '@cossackframework/core';\nimport { Widget } from './__Widget';\n${page}`],
   ]);
   const host = ts.createCompilerHost(options);
   const { fileExists, readFile, getSourceFile } = host;

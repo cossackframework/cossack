@@ -8,8 +8,7 @@ Do not wrap `render()` in try/catch. Add these files:
 Cossack uses the nearest file above the failing route, so `dashboard/error/index.ts` covers all pages of the dashboard. The App and the root layout wrap both pages.
 
 ```typescript
-import { Cossack, Page, type HeadContext, type HeadValue } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, type HeadContext, type HeadValue, html } from '@cossackframework/core';
 
 @Page()
 export default class ErrorPage extends Cossack {

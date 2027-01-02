@@ -8,7 +8,7 @@ description: 'Build user interfaces with the html template function.'
 Templates use the `html` tag. The syntax is close to Lit.
 
 ```typescript
-import { html } from '@cossackframework/renderer';
+import { html } from '@cossackframework/core';
 
 html`<h1>Hello ${name}</h1>`;
 ```
@@ -28,7 +28,7 @@ Quotes around the expression are optional.
 `nothing` renders nothing. Use the `svg` tag for a fragment inside an `<svg>` element:
 
 ```typescript
-import { html, svg, nothing } from '@cossackframework/renderer';
+import { html, svg, nothing } from '@cossackframework/core';
 
 html`<p title=${this.hint ?? nothing}>${this.error ? html`<b>${this.error}</b>` : nothing}</p>`;
 html`<svg viewBox="0 0 10 10">${svg`<circle cx="5" cy="5" r="4" />`}</svg>`;
@@ -39,7 +39,7 @@ A value can be text, a number, a template, a list, or nothing. A function is not
 Text is escaped. To render an HTML string, use `unsafeHTML`. Do not pass it content from users that is not sanitized:
 
 ```typescript
-import { unsafeHTML } from '@cossackframework/renderer';
+import { unsafeHTML } from '@cossackframework/core';
 
 html`<div>${unsafeHTML('<p>Hello</p>')}</div>`;
 ```
@@ -64,7 +64,7 @@ html`<button @click=${() => this.remove(item)}>Remove</button>`;
 Render a child component with `component(Class, props, children)`:
 
 ```typescript
-import { component, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
 
 html`
   <div class="parent">
@@ -141,7 +141,7 @@ Import them from `@cossackframework/renderer`.
 Renders a list and moves the existing DOM nodes when the order changes. Without the key function, the index is the key.
 
 ```typescript
-import { repeat } from '@cossackframework/renderer';
+import { repeat } from '@cossackframework/core';
 
 html`
   <ul>
@@ -261,7 +261,7 @@ html`${cache(this.showA ? component(PanelA) : component(PanelB))}`;
 Share a value with every component below:
 
 ```typescript
-import { createContext } from '@cossackframework/renderer';
+import { createContext } from '@cossackframework/core';
 
 export const ThemeContext = createContext('light'); // default value
 
@@ -277,7 +277,7 @@ const theme = this.consume(ThemeContext);
 A controller holds logic that several components share. Create it as a field, such as `private clock = new ClockController(this)`:
 
 ```typescript
-import { ReactiveController, ReactiveControllerHost } from '@cossackframework/renderer';
+import { ReactiveController, ReactiveControllerHost } from '@cossackframework/core';
 
 class ClockController implements ReactiveController {
   host: ReactiveControllerHost;

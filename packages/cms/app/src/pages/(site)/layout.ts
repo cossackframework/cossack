@@ -1,8 +1,6 @@
-import { cookie, Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue, input, html } from '@cossackframework/core';
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
 import { blockTags } from '#app/cms/cache';
-import { html } from '@cossackframework/renderer';
 import { hasPermission, PERMISSIONS, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
 import { PLACEHOLDER_SCRIPT, usesUserBinding } from '@cossackframework/cms/internal';
 import { areaViews, bindableEntry, bindingScopes, languageLinks, resolvedOptions, siteMenus, siteView, themeData, themeState, unlockCookie, type Resolved, type ThemeState } from '#app/cms/site';

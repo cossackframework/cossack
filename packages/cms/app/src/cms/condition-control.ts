@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
 import { type BlockCondition } from '@cossackframework/cms';
 import { CONDITION_LIMIT, inputName, type ConditionOperator, type ConditionRule } from '@cossackframework/cms/internal';

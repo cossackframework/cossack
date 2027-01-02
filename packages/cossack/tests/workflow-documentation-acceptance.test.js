@@ -61,7 +61,7 @@ void eventChecks;
   await fs.writeFile(path.join(root,'tsconfig.workflow-guide.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'ESNext',moduleResolution:'Bundler',skipLibCheck:true,allowImportingTsExtensions:true,experimentalDecorators:true,types:[],lib:['ES2022','DOM']},files:[...files,'src/workflows/operations.ts','src/auth/authorize-workflow.ts','src/workflows/guide-negative.ts','workflow-guide-context.d.ts','.cloudflare/types/index.d.ts']}));
   try {await execute(process.execPath,[compiler,'--project','tsconfig.workflow-guide.json'],{cwd:root,timeout:30000,maxBuffer:1024*1024});}
   catch(error) {throw new Error(error.stdout+'\n'+error.stderr);}
-  await fs.writeFile(path.join(root,'workflow-public-contract.mts'),`import { input } from '@cossackframework/core/input';
+  await fs.writeFile(path.join(root,'workflow-public-contract.mts'),`import { input } from '@cossackframework/core';
 import { defineWorkflow, createWorkflowClient, type WorkflowContext } from '@cossackframework/core/workflows';
 import { createCloudflareWorkflow } from '@cossackframework/framework/workflows';
 import { createCloudflareWorkflowProvider, type CloudflareWorkflowBinding } from '@cossackframework/framework/workflows/provider';

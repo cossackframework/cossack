@@ -169,8 +169,7 @@ export const template = `
 `src/App.ts` wraps every page:
 
 ```ts
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class App extends Cossack {
@@ -207,8 +206,7 @@ createClientApp({ container: '#root', AppComponent: App });
 `src/pages/index.ts` is the first page:
 
 ```ts
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class HomePage extends Cossack {

@@ -14,8 +14,7 @@ const paragraph = text => [{ _id: 'rt', type: 'core/richtext', data: { text: { t
 const post = (title, status) => ({ title, slug: '', excerpt: '', content: paragraph(`${title} body`), status, publishedAt: '', sticky: false, featuredImage: '', categories: [], tags: [] });
 
 const PAGES = {
-  'src/pages/custom-route/index.ts': `import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  'src/pages/custom-route/index.ts': `import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class CustomRoute extends Cossack {
@@ -45,8 +44,7 @@ export default class CustomRoute extends Cossack {
   }
 }
 `,
-  'src/pages/(site)/inside/index.ts': `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  'src/pages/(site)/inside/index.ts': `import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class Inside extends Cossack {
@@ -55,8 +53,7 @@ export default class Inside extends Cossack {
   }
 }
 `,
-  'src/pages/members/index.ts': `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  'src/pages/members/index.ts': `import { Cossack, Page, html } from '@cossackframework/core';
 import { PERMISSIONS } from '@cossackframework/cms';
 import { requireAny } from '@cossackframework/cms/app/cms/guards';
 

@@ -129,16 +129,15 @@ describe('generate page', () => {
     expect(content).not.toContain('head() {');
   });
 
-  it('--no-index generates a flat file instead of a directory', async () => {
+  it('refuses --no-index for a TypeScript page', async () => {
     ctx.flags = { 'no-index': true };
-    await generateCommand(['page', 'hello'], ctx);
-    expect(fs.existsSync(path.join(tmp, 'src/pages/hello.ts'))).toBe(true);
-    expect(fs.existsSync(path.join(tmp, 'src/pages/hello/index.ts'))).toBe(false);
-    const content = fs.readFileSync(path.join(tmp, 'src/pages/hello.ts'), 'utf8');
-    expect(content).toContain('export default class HelloPage extends Cossack');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await generateCommand(['page', 'hello'], ctx)).toBe(1);
+    expect(error.mock.calls.flat().join(' ')).toContain('A TypeScript page is src/pages/hello/index.ts.');
+    expect(fs.existsSync(path.join(tmp, 'src/pages'))).toBe(false);
   });
 
-  it('--no-index supports nested + md', async () => {
+  it('--no-index writes a Markdown page without a folder', async () => {
     ctx.flags = { 'no-index': true };
     await generateCommand(['page', '/docs/intro.md'], ctx);
     expect(fs.existsSync(path.join(tmp, 'src/pages/docs/intro.md'))).toBe(true);
@@ -241,8 +240,8 @@ describe('delete', () => {
 
   it('removes a flat (--no-index) page file', async () => {
     ctx.flags = { 'no-index': true };
-    await generateCommand(['page', 'flat'], ctx);
-    const file = path.join(tmp, 'src/pages/flat.ts');
+    await generateCommand(['page', 'flat.md'], ctx);
+    const file = path.join(tmp, 'src/pages/flat.md');
     expect(fs.existsSync(file)).toBe(true);
     ctx.flags = {};
     ctx.force = true;

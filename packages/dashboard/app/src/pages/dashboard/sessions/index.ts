@@ -1,8 +1,6 @@
-import { cookie, Cossack, Page, State, Server, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Cossack, Page, State, Server, type HeadValue, input, html, component } from '@cossackframework/core';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import { Card, CardBody, CardHeader, Button } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import {
     authSessions,
     listUserSessions,

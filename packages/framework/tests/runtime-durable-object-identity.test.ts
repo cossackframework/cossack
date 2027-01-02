@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 import { realtimeInstanceName } from '../src/realtime-scope';
 

@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
 import { defineApi } from '../src/api';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 const { source } = vi.hoisted(() => ({ source: { pages: {} as Record<string, unknown>, layouts: {} as Record<string, unknown>, loadings: {} } }));
 vi.mock('virtual:cossack-pages', () => ({ default: source }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: { app: ({ env }: any) => ({ name: env('APP_NAME') }) } }));

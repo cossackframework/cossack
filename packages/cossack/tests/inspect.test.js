@@ -87,7 +87,7 @@ describe('Cloudflare configuration inspection', () => {
     roots.push(root);
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@cossackframework/node-adapter': '*' } }));
     const page = "@Page({ transport: 'http' }) export default class P { render() { return 1; } }";
-    for (const file of ['src/pages/index.ts', 'src/pages/crpc/index.ts', 'src/pages/ws/chat.ts', 'src/pages/assets/index.ts']) {
+    for (const file of ['src/pages/index.ts', 'src/pages/crpc/index.ts', 'src/pages/ws/chat/index.ts', 'src/pages/assets/index.ts']) {
       await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
       await fs.writeFile(path.join(root, file), page);
     }
@@ -98,7 +98,7 @@ describe('Cloudflare configuration inspection', () => {
     const reserved = diagnostics.filter(d => d.code.endsWith('_RESERVED')).map(({ code, source }) => ({ code, source }));
     expect(reserved).toEqual(expect.arrayContaining([
       { code: 'COSSACK_TRANSPORT_ROUTE_RESERVED', source: 'src/pages/crpc/index.ts' },
-      { code: 'COSSACK_TRANSPORT_ROUTE_RESERVED', source: 'src/pages/ws/chat.ts' },
+      { code: 'COSSACK_TRANSPORT_ROUTE_RESERVED', source: 'src/pages/ws/chat/index.ts' },
       { code: 'COSSACK_ASSETS_NAMESPACE_RESERVED', source: 'src/pages/assets/index.ts' },
       { code: 'COSSACK_ASSETS_NAMESPACE_RESERVED', source: 'public/assets' },
     ]));

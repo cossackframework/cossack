@@ -26,8 +26,7 @@ export async function createDataTableBackend() {
 export async function writeDataTableAcceptance(root, origin) {
   const directory=path.join(root,'src/pages/people');await fs.mkdir(directory,{recursive:true});
   await fs.writeFile(path.join(directory,'index.ts'), `
-import { Cossack, Page, Client, ClientState, server$, defineUrlState, url } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, Client, ClientState, server$, defineUrlState, url, html, component } from '@cossackframework/core';
 import { DataTable, type DataTableColumn, type DataTableState } from '@cossackframework/ui';
 interface Person { id:string; name:string }
 interface Result { rows:Person[]; total:number }

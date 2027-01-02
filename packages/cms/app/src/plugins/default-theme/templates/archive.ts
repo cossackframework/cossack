@@ -1,5 +1,5 @@
 /** Copy to `archive-<collection>.ts`, `term.ts` or `term-<taxonomy>.ts` for a narrower template. */
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { ArchiveContext } from '@cossackframework/cms';
 import { list } from '../parts/list';
 

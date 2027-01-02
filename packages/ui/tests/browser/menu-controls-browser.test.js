@@ -31,7 +31,8 @@ it('navigates native dropdown and context menus without trapping page focus', as
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component,preventDefault} from '@cossackframework/renderer';
+import { html, component, preventDefault } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {DropdownMenu as BaseDropdown,ContextMenu as BaseContext} from '@cossackframework/ui';
 class DropdownMenu extends BaseDropdown {constructor(){super();window.dropdown=this;}}
 class ContextMenu extends BaseContext {constructor(){super();window.context=this;}}

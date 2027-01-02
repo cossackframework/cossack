@@ -7,8 +7,7 @@ import { cleanupRoots, project } from './fixtures/generated-app.js';
 
 afterEach(cleanupRoots);
 
-const page = ({ title = 'one', step = 1, start = 0, attribute = '@click' } = {}) => `import { Client, Cossack, Page, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+const page = ({ title = 'one', step = 1, start = 0, attribute = '@click' } = {}) => `import { Client, Cossack, Page, State, html } from '@cossackframework/core';
 @Page()
 export default class Hot extends Cossack {
   @State() count = ${start};

@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { Hono } from 'hono';
 import { expect, it, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));

@@ -1,6 +1,4 @@
-import { Cossack, Page, ClientState, Client, Server, State, Debounce, Throttle, RateLimit } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, Client, Server, State, Debounce, Throttle, RateLimit, input, html, component } from '@cossackframework/core';
 import { Button, Card, Input, Typography } from '@cossackframework/ui';
 
 @Page({

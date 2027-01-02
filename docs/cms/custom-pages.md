@@ -28,8 +28,7 @@ Do not put your API routes under `/api/cms/`. The CMS uses that prefix for its o
 
 ```ts
 // src/pages/custom-route/index.ts
-import { Cossack, Page, Server, server$ } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, server$, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class CustomRoute extends Cossack {
@@ -98,8 +97,7 @@ A value in `where` means equality. You can also use `{ ne }`, `{ in }`, a range 
 
 ```ts
 // src/pages/members/index.ts
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { PERMISSIONS } from '@cossackframework/cms';
 import { requireAny } from '@cossackframework/cms/app/cms/guards';
 

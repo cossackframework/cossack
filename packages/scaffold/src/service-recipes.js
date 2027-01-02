@@ -1,6 +1,6 @@
 export function turnstileRecipeFiles() {
   return {
-    'src/turnstile-input.ts': `import { input } from '@cossackframework/core/input';
+    'src/turnstile-input.ts': `import { input } from '@cossackframework/core';
 export const contactInput = input.object({ message: input.string({ required: true, maxLength: 1000 }), token: input.string({ maxLength: 2048 }) });
 `,
     'src/config/turnstile.ts': `import type { EnvFunction } from '@cossackframework/framework/config';
@@ -11,9 +11,7 @@ export const requirements = { variables: {
 } } as const;
 export default ({ env }: { env: EnvFunction }) => ({ siteKey: env('TURNSTILE_SITE_KEY'), secret: env('TURNSTILE_SECRET_KEY'), hostname: env('TURNSTILE_HOSTNAME') });
 `,
-    'src/pages/contact/index.ts': `import { Cossack, Page, Server, server$, State, ActionValidationError, createForm } from '@cossackframework/core';
-import type { InputOf } from '@cossackframework/core/input';
-import { html, component } from '@cossackframework/renderer';
+    'src/pages/contact/index.ts': `import { Cossack, Page, Server, server$, State, ActionValidationError, createForm, type InputOf, html, component } from '@cossackframework/core';
 import { Turnstile } from '@cossackframework/ui';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 import { contactInput } from '../../turnstile-input';
@@ -139,8 +137,7 @@ export const POST = defineMcp({
   tools,
 });
 `,
-    'src/pages/assistant/index.ts': `import { Client, ClientState, Cossack, Page, RateLimit, RpcError, Server, input, rpc$, type HeadValue, type RpcCall } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+    'src/pages/assistant/index.ts': `import { Client, ClientState, Cossack, Page, RateLimit, RpcError, Server, input, rpc$, type HeadValue, type RpcCall, component, html } from '@cossackframework/core';
 import { Bubble, Button, Message, MessageScroller, Textarea } from '@cossackframework/ui';
 import { answer, type ChatMessage } from '../../ai/assistant';
 
@@ -270,7 +267,7 @@ export function jobLedger(env: Env): RqlDatabase {
 export function jobsRecipeFiles(options = {}) {
   const ledger = ledgerOf(options);
   const files = {
-    'src/jobs/index.ts': `${options.notifications ? "import { createNotifications } from '../notifications';\n" : ''}import { input } from '@cossackframework/core/input';
+    'src/jobs/index.ts': `${options.notifications ? "import { createNotifications } from '../notifications';\n" : ''}import { input } from '@cossackframework/core';
 import { defineJob, createJobRuntime, createCloudflareJobAdapter } from '@cossackframework/core/jobs';
 import { createSqlJobStore } from '@cossackframework/framework/jobs';
 ${ledger.import}export function createJobs(env: Env) {
@@ -320,7 +317,7 @@ export function notificationsRecipeFiles(options = {}) {
   const ledger = ledgerOf(options);
   const files = {
     'src/jobs/migrations/0002_notifications.sql': "CREATE TABLE IF NOT EXISTS cossack_notifications (\n id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL,\n channel TEXT NOT NULL CHECK(channel IN ('email','in-app')), record_json TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('queued','provider-accepted','failed','unknown','delivered')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, attempt INTEGER NOT NULL DEFAULT 0,\n is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)), code TEXT, message_id TEXT,\n token TEXT, lease_until INTEGER NOT NULL DEFAULT 0, sending TEXT CHECK(sending IN ('none','provider'))\n);\nCREATE INDEX IF NOT EXISTS cossack_notifications_inbox ON cossack_notifications(tenant_id,user_id,channel,status,created_at,id);\nCREATE TABLE cossack_notification_preferences (tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,template TEXT NOT NULL,channel TEXT NOT NULL CHECK(channel IN ('email','in-app')),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),PRIMARY KEY(tenant_id,user_id,template,channel));\n",
-    'src/notifications/index.ts': `import { input } from '@cossackframework/core/input';
+    'src/notifications/index.ts': `import { input } from '@cossackframework/core';
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml } from '@cossackframework/core/notifications';
 import { createSqlNotificationStore, createCloudflareNotificationEmailProvider } from '@cossackframework/framework/notifications';
 import { createJobs } from '../jobs';

@@ -8,8 +8,7 @@ description: 'Render pages to HTML files at build time.'
 SSG renders a page to an HTML file during the build. Use it for pages that are the same for every visitor, such as marketing pages, blogs, and documentation.
 
 ```typescript
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ ssg: true })
 export default class About extends Cossack {
@@ -26,8 +25,7 @@ export default class About extends Cossack {
 List the params to render with `generateStaticParams`. Each entry must contain every param of the route:
 
 ```typescript
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({
   ssg: {

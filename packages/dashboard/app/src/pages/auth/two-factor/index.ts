@@ -1,7 +1,5 @@
-import { cookie, Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Cossack, Page, State, Server, Client, type HeadValue, input, html, component } from '@cossackframework/core';
 import { Alert, Button, Field, Input } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { completeTwoFactor, createSession, TWO_FACTOR_COOKIE } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 

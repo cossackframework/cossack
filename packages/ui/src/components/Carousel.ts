@@ -1,5 +1,4 @@
-import { html, component, repeat, IfDefinedResult, PreventDefaultResult, preventDefault } from '@cossackframework/renderer';
-import { Cossack, Component, Client, ClientState } from '@cossackframework/core';
+import { Cossack, Component, Client, ClientState, html, component, repeat, IfDefinedResult, PreventDefaultResult, preventDefault } from '@cossackframework/core';
 import { Icon } from '../icons/Icon';
 import { AltArrowLeftIcon } from '@cossackframework/solar-icons/alt-arrow-left';
 import { AltArrowRightIcon } from '@cossackframework/solar-icons/alt-arrow-right';

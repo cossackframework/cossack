@@ -1,6 +1,4 @@
-import { Cossack, Page, Server, State, Client, ClientState, HeadContext, HeadValue } from "@cossackframework/core";
-import { input } from "@cossackframework/core/input";
-import { TemplateResult, component, html } from "@cossackframework/renderer";
+import { Cossack, Page, Server, State, Client, ClientState, HeadContext, HeadValue, input, TemplateResult, component, html } from "@cossackframework/core";
 import { Button, Input } from "@cossackframework/ui";
 
 interface ChatMessage {

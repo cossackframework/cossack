@@ -5,9 +5,12 @@ import {
     createForm,
     HeadContext,
     HeadValue,
+    input,
+    html,
+    component,
+    unsafeHTML,
+    type TemplateResult,
 } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import {
     Button,
     Input,

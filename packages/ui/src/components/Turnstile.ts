@@ -1,5 +1,4 @@
-import { Cossack, Client, Component } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Client, Component, html } from '@cossackframework/core';
 import { loadTurnstileClient, type TurnstileClient, type TurnstileLoader } from '../internal/turnstile-loader';
 export type { TurnstileClient, TurnstileLoader, TurnstileRenderOptions } from '../internal/turnstile-loader';
 export interface TurnstileError {

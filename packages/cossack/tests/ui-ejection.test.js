@@ -55,8 +55,7 @@ it('ejects every catalog component into one generated app that type-checks and b
     const imports = names.map(name => UI_COMPONENTS[name].className)
       .map(className => `import { ${className} } from '../../components/ui/${className}';`).join('\n');
     await fs.mkdir(path.join(root, 'src/pages/ejected-ui'), { recursive: true });
-    await fs.writeFile(path.join(root, 'src/pages/ejected-ui/index.ts'), `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    await fs.writeFile(path.join(root, 'src/pages/ejected-ui/index.ts'), `import { Cossack, Page, html } from '@cossackframework/core';
 ${imports}
 
 const ejected = [${names.map(name => UI_COMPONENTS[name].className).join(', ')}];

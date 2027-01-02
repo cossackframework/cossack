@@ -19,7 +19,8 @@ it('closes client-mounted Combobox and Popover popups when their fieldset is dis
     await fs.writeFile(path.join(root, 'style.css'), standardStyle());
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
-import {html,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import {Combobox,Popover} from '@cossackframework/ui';
 render(html\`<fieldset id="combo-set">\${component(Combobox,{id:'fruit','aria-label':'Fruit',options:[{value:'a',label:'Apple'},{value:'b',label:'Banana'}]})}</fieldset>
   <fieldset id="popover-set">\${component(Popover,{id:'info',trigger:'Info',side:'bottom'},html\`<p>Details</p>\`)}</fieldset>\`,document.querySelector('#app'));

@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { ColorPicker, Icon, Input, NativeSelect, Popover, Tabs } from '@cossackframework/ui';
 import { type BlockStyle, type Preset, type ThemePresets } from '@cossackframework/cms';
 import { BACKGROUND_SIZES, blockIdProblem, CUSTOM_COLOR, TEXT_ALIGNMENTS, type StyleProperty } from '@cossackframework/cms/internal';

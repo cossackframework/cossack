@@ -1,6 +1,5 @@
-import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, State, flash, flashed, type HeadValue, html, component } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
 import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { approveRegistration, deleteRegistration, registrations } from '#app/auth';

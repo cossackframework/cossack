@@ -189,7 +189,8 @@ export async function verifyAgentReleaseScenario(installedRoot) {
     assert.deepEqual(remote.structuredContent.diagnostics, checked.diagnostics);
     assert.equal(remote.structuredContent.ok, checked.ok);
     assert.deepEqual(await snapshot(), afterApply, 'MCP inspection must not change authored files');
-    const badPage = path.join(app, 'src/pages/agent-invalid.ts');
+    const badPage = path.join(app, 'src/pages/agent-invalid/index.ts');
+    await fs.mkdir(path.dirname(badPage), { recursive: true });
     await fs.writeFile(
       badPage,
       "import { Cossack, Page } from '@cossackframework/core';\n@Page({transport:'agent-invalid-transport'}) export default class Invalid extends Cossack {render(){return null;}}\n",
@@ -203,7 +204,7 @@ export async function verifyAgentReleaseScenario(installedRoot) {
     assert.equal(remoteInvalid.structuredContent.ok, false);
     assert.deepEqual(remoteInvalid.structuredContent.data, invalid.data);
     assert.deepEqual(remoteInvalid.structuredContent.diagnostics, invalid.diagnostics);
-    await fs.rm(badPage);
+    await fs.rm(path.dirname(badPage), { recursive: true });
     const recovered = await cli(['check', 'routes']);
     const remoteRecovered = await client.callTool({
       name: 'inspect_project',

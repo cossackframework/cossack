@@ -1,7 +1,5 @@
-import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, Server, State, type HeadValue, input, html, component } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { approveRegistration, deleteRegistration, registrationApproval, registrations, type Registration } from '#app/auth';
 import { guard } from '#app/services/rbac';
 import { timeAgo } from '#app/dashboard/time-ago';

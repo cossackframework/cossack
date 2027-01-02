@@ -14,7 +14,7 @@ Import them from `@cossackframework/ui/blocks`. They need the theme CSS.
 | ListPage | Functions for list screens: `listTable()`, `listFilters()`, `listFooter()`, `rowActions()`, `bulkBar()`, `selectAllBox()`, `selectBox()`, `toggleSelected()`, `countBadge()`, `tabFromQuery()`, `rememberTab()` | No |
 
 ```ts
-import { component, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
 import { DashboardStat, type StatItem } from '@cossackframework/ui/blocks';
 
 const stats: readonly StatItem[] = [

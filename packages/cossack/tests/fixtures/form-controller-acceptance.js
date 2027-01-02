@@ -12,7 +12,7 @@ export async function writeFormControllerAcceptance(root) {
     export const audit:Array<Record<string,unknown>>=[];
   `);
   await write('src/pages/form/index.ts',`import {Cossack,Page,Client,ClientState,Server,createForm,ActionValidationError} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';import {schema,audit} from '../../FormSchema';
+    import { html } from '@cossackframework/core';import {schema,audit} from '../../FormSchema';
     @Page({transport:'http'})export default class FormPage extends Cossack {
       form=createForm(this,schema,{id:'profile',values:{profile:{name:'',age:'17'},enabled:false,items:[{name:'first'}],attachment:undefined},action:this.save,validateOn:'submit'});
       @ClientState() outcome='';@ClientState() uploaded='';
@@ -39,7 +39,7 @@ export async function writeFormControllerAcceptance(root) {
   `);
   await write('src/pages/api/form-audit.ts',`import { defineApi } from '@cossackframework/framework/api';
 import {audit} from '../../FormSchema';export const GET=defineApi({handler:({c}:any)=>c.json(audit)});`);
-  await write('form-controller-types.ts',`import {Cossack,createForm} from '@cossackframework/core';import {input} from '@cossackframework/core/input';
+  await write('form-controller-types.ts',`import { Cossack, createForm, input } from '@cossackframework/core';
     const schema=input.object({profile:input.object({age:input.number({coerce:true})}),items:input.array(input.object({name:input.string()})),attachment:input.file().optional()});
     class Owner extends Cossack{form=createForm(this,schema,{values:{profile:{age:'18'},items:[{name:'first'}],attachment:undefined},action:data=>{const age:number=data.profile.age;return age;}});}
     const {form}=new Owner();

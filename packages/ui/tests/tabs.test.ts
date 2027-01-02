@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Tabs } from '../src/components/Tabs';
 
 const items = [{ value: 'a/b #?', label: 'First', content: 'First content' }, { value: 'disabled', label: 'Unavailable', disabled: true }, { value: 'last', label: 'Last' }];

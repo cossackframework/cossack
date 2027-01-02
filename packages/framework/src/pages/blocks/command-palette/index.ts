@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, HeadContext, HeadValue, html, component } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 import { CommandPalette, type CommandItem } from '@cossackframework/ui/blocks';
 import { HamburgerMenuIcon } from '@cossackframework/solar-icons/hamburger-menu';

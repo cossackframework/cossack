@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { BrowseTab } from '../app/src/components/studio/BrowseTab';
 import { SqlConsole } from '../app/src/components/studio/SqlConsole';
 import { StructureTab } from '../app/src/components/studio/StructureTab';

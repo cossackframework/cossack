@@ -1,4 +1,4 @@
-import { escapeHtml } from '@cossackframework/renderer';
+import { escapeHtml } from '@cossackframework/core';
 
 /** The answer for an unknown address when the project has no `404` page. */
 export function notFoundDocument(lang: string, nonce?: string): string {

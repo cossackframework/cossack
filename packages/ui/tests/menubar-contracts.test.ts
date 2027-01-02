@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Menubar } from '../src/components/Menubar';
 
 it('renders a named menubar with instance-scoped relationships and readonly items', () => {

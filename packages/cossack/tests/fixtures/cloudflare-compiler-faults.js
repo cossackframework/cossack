@@ -8,21 +8,21 @@ const PRIVATE = 'PRIVATE_COMPILER_SECRET_8672';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function verifyCloudflareCompilerFaults(root, { allowedPaths = [] } = {}) {
-  const filename = path.join(root, 'src/pages/compiler-fault.ts');
+  const filename = path.join(root, 'src/pages/compiler-fault/index.ts');
+  await fs.mkdir(path.dirname(filename), { recursive: true });
   const savePage = async source => {
     const temporary = filename + '.tmp';
     await fs.writeFile(temporary, source);
     await fs.rename(temporary, filename);
   };
-  const valid = `import {Cossack,Page,Server} from '@cossackframework/core';
-import {html} from '@cossackframework/renderer';
+  const valid = `import { Cossack, Page, Server, html } from '@cossackframework/core';
 @Page({transport:'http'}) export default class CompilerPage extends Cossack {
  @Server() private compilerOnly(){return 'unused';}
  render(){return html\`<p>Compiler native recovery passed</p>\`;}
 }`;
   const malformed = valid.replace("@Server() private compilerOnly(){return 'unused';}", `@Server() private compilerOnly(){const secret='${PRIVATE}';const broken=;return secret;}`);
   await fs.writeFile(filename, valid);
-  await fs.writeFile(path.join(root,'src/pages/layout.ts'), "import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
+  await fs.writeFile(path.join(root,'src/pages/layout.ts'), "import { Cossack, Page, html } from '@cossackframework/core';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
   await fs.rm(path.join(root,'src/pages/error.ts'), {force:true});
   const child = spawn(process.execPath, ['--input-type=module','-e', `
 import {createServer} from 'vite';
@@ -72,7 +72,7 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     expect(duration).toBeGreaterThanOrEqual(0);
     expect(body).not.toContain(PRIVATE);
     expect(body).not.toContain(filename);
-    await expect.poll(()=>output,{timeout:10000}).toContain('compiler-fault.ts');
+    await expect.poll(()=>output,{timeout:10000}).toContain('compiler-fault/index.ts');
     expect(output).toMatch(/(Unexpected|Expression expected|Parse error|Expected|Transform failed)/i);
     expect(output.replace(/\u001b\[[0-9;]*m/g,'')).toContain(PRIVATE);
     await savePage(valid);

@@ -1,6 +1,5 @@
 import type { FormAttributes, ControlEvent } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type FormProps = Omit<FormAttributes, "novalidate" | "?novalidate"> & {
     /** Usually a `@Server()` method. The page does not reload.

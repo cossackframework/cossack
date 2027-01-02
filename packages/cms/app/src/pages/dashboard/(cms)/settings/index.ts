@@ -1,7 +1,5 @@
-import { Client, ClientState, Cossack, Inject, OnDocument, OnWindow, Page, PreventNavigation, Server, Shared, server$, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, ClientState, Cossack, Inject, OnDocument, OnWindow, Page, PreventNavigation, Server, Shared, server$, type HeadValue, input, component, html, repeat, type TemplateResult } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
-import { component, html, repeat, type TemplateResult } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS, type SettingsDocument, type SettingsSection as SectionDeclaration } from '@cossackframework/cms';
 import { isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';

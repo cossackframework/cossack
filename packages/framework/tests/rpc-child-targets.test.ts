@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server, State, RateLimit } from '@cossackframework/core';
+import { Cossack, Page, Server, State, RateLimit, component, html } from '@cossackframework/core';
 import { readRpcStream, __resetRateLimitForTests } from '@cossackframework/core/internal';
-import { component, html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { registerSseStoreEntry, __sseStoreState } from '../src/transports/sse';
 

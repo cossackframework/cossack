@@ -1,5 +1,4 @@
-import { html } from "@cossackframework/renderer";
-import { Client, Component, Cossack } from "@cossackframework/core";
+import { Client, Component, Cossack, html } from "@cossackframework/core";
 
 export type ColorPickerProps = {
     /** ID of the color input. */

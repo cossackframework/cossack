@@ -75,7 +75,7 @@ cossack create my-app --preset=minimal --yes
 
 # Generate code
 cossack generate page dashboard --head --title "Dashboard"
-cossack generate page hello --no-index          # -> src/pages/hello.ts (flat, no folder)
+cossack generate page hello.md --no-index       # -> src/pages/hello.md (no folder)
 cossack generate component UserCard
 cossack generate migration create_posts
 

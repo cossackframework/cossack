@@ -1,5 +1,4 @@
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export interface BubbleReaction {

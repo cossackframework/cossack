@@ -21,8 +21,7 @@ This skill changes code and configuration in the project folder only. Do not dep
 ## 2. Set it on the page
 
 ```typescript
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'sse' }) // or 'websocket'
 export class LiveCounter extends Cossack {
@@ -60,8 +59,7 @@ For state that several page files share, set the transport and `scope` on a layo
 If users may see different data, do not put it in shared `@State`. Broadcast an event, and let each browser load its own data:
 
 ```typescript
-import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, Server, ClientState, OnEvent, input } from '@cossackframework/core';
 
 @Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {

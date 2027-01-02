@@ -21,7 +21,7 @@ A class that you pass to a component wins over its own style, also in the hover 
 ## Components
 
 ```ts
-import { html, component } from "@cossackframework/renderer";
+import { html, component } from "@cossackframework/core";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 import { Button, Input, Icon } from "@cossackframework/ui";
 

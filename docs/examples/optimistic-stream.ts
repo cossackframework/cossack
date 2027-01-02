@@ -1,8 +1,9 @@
 import {
     Cossack, Page, State, ClientState, Client, Server, Optimistic,
     optimistic, input, rpc$, RpcError, ClientVisibleError, server$, type RpcCall,
+    html,
+    bind,
 } from '@cossackframework/core';
-import { html, bind } from '@cossackframework/renderer';
 import { readCounter, incrementCounter } from '@/private/optimistic-stream.server';
 
 /** Copy this page and its server store into a database app with sign-in. */

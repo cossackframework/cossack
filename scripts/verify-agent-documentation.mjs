@@ -385,9 +385,9 @@ for (let i = 0; i < sources.length; i++) esbuild.buildSync({
 
     const coreDocs = await invoke(['docs', '--package', '@cossackframework/core', '--symbols', '--symbol', 'input', '--json', '--full']);
     assert.equal(coreDocs.ok, true);
-    const inputResolution = coreDocs.data.packages[0].declarations.resolutions.find(entry => entry.import === '@cossackframework/core/input' && entry.status === 'declaration');
+    const inputResolution = coreDocs.data.packages[0].declarations.resolutions.find(entry => entry.import === '@cossackframework/core' && entry.status === 'declaration');
     const inputEntry = coreDocs.data.packages[0].declarations.entries.find(entry => entry.file === inputResolution?.file);
-    assert.ok(inputEntry?.symbols.some(symbol => symbol.name === 'input' && symbol.status === 'indexed'), 'Portable input declarations must be indexed');
+    assert.ok(inputEntry?.symbols.some(symbol => symbol.name === 'input' && symbol.status === 'indexed'), 'The declaration of input must be indexed');
     const coreRemote = await client.callTool({ name: 'read_documentation', arguments: { package: '@cossackframework/core', symbols: true, symbol: 'input' } });
     assert.equal(coreRemote.isError, false);
     assert.deepEqual(coreRemote.structuredContent.data, (await invoke(['docs', '--package', '@cossackframework/core', '--symbols', '--symbol', 'input', '--json'])).data);

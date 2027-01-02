@@ -1,5 +1,4 @@
-import { html, component, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, component, PreventDefaultResult, preventDefault } from "@cossackframework/core";
 import type { GlobalAttributes, ButtonAttributes, AriaAttributes, ControlEvent } from "../native-attributes";
 import { Icon } from "../icons/Icon";
 import { CloseCircleIcon as closeCircleIcon } from "@cossackframework/solar-icons/close-circle";

@@ -1,5 +1,5 @@
 import type { SiteStatus } from '@cossackframework/cms/server';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Field, Icon, Input } from '@cossackframework/ui';
 import { icon } from './icons';
 

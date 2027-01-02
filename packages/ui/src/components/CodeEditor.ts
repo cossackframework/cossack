@@ -1,5 +1,4 @@
-import { html, type TemplateResult } from "@cossackframework/renderer";
-import { Client, ClientState, Component, Cossack } from "@cossackframework/core";
+import { Client, ClientState, Component, Cossack, html, type TemplateResult } from "@cossackframework/core";
 import type { CodeEditorHandle } from "../internal/code-editor.client";
 
 export type CodeEditorProps = {

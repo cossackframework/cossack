@@ -88,6 +88,9 @@ async function generateCommandInner(args, ctx) {
 async function generatePage(raw, root, ctx) {
   const noIndex = ctx.flags?.['no-index'] === true;
   const t = resolvePageTarget(raw, { noIndex });
+  if (noIndex && t.ext === '.ts') {
+    throw Object.assign(new Error(`--no-index is only for Markdown pages. A TypeScript page is ${resolvePageTarget(raw).full}.ts.`), { code: 'COSSACK_OPTION_UNSUPPORTED' });
+  }
   const target = path.resolve(root, `${t.full}${t.ext}`);
   const defaultTitle = toTitle(t.kebab || 'page');
   const flagTitle = ctx.flags?.title;
@@ -263,7 +266,7 @@ Examples:
   cossack generate page my-page --head                # page with a head() method (SEO)
   cossack generate page my-page --title "My Custom Title" \\
                        --description "Custom desc" # custom head() values
-  cossack generate page hello --no-index              # -> src/pages/hello.ts (flat file, no folder)
+  cossack generate page hello.md --no-index           # -> src/pages/hello.md (no folder)
   cossack generate component UserWidget
   cossack generate layout admin/dashboard             # -> src/pages/admin/dashboard/layout.ts
   cossack generate middleware request-logger

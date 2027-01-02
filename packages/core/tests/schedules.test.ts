@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { input } from '../src/input';
+import { input } from '../src/index';
 import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobStore, TransientJobError } from '../src/jobs';
 import { createScheduleRuntime, validateScheduleCron, validateScheduleDefinitions } from '../src/schedules';
 

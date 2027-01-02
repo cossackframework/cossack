@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { ArchiveContext, EntryView } from '@cossackframework/cms';
 import { pageHref } from '../parts/list';
 

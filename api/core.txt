@@ -6,6 +6,7 @@ class ActionValidationError extends ClientVisibleError
   readonly validationCode: "COSSACK_VALIDATION_FAILED"
 interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw>
 type AuthorizationFailure = { code: 'COSSACK_AUTH_UNAUTHENTICATED' | 'COSSACK_AUTH_FORBIDDEN'; message: string; status: 401 | 403 }
+from packages/renderer: BindResult
 interface BootstrapOptions
   container?: Element | string
   context?: Context | HydratedContext
@@ -19,6 +20,7 @@ interface BootstrapOptions
   user?: User
 from packages/renderer: CSSResult
 from packages/renderer: CSSResultGroup
+from packages/renderer: CacheResult
 function Client(options?: ClientOptions): any
 interface ClientOptions
   channel?: string
@@ -27,6 +29,7 @@ function ClientTask<Host = any>(options?: TaskOptions<Host>): MethodDecorator
 class ClientVisibleError extends Error
   constructor(message: string, options?: ErrorOptions)
 function Component(options?: PageOptions): ClassDecorator
+from packages/renderer: Context
 type CookieOptions = Parameters<typeof setCookie>[3]
 abstract class Cossack<Props extends Record<string, any> = Record<string, any>> extends CossackElement<Props>
   activeComponents: Map<string, Cossack>
@@ -181,6 +184,7 @@ class FormState<S extends Schema, Result = unknown>
 type FormSubmitResult<Result = unknown> = { status: 'submitted'; result: Result } | { status: 'invalid'; errors: FieldErrors } | { status: 'failed'; error: unknown } | { status: 'busy' }
 interface GetFormDataOptions
   maxBytes?: number
+from packages/renderer: GuardResult
 type HTMLElementEventName = 'click' | 'dblclick' | 'mousedown' | 'mouseup' | 'mouseover' | 'mouseenter' | 'mouseleave' | 'mousemove' | 'keydown' | 'keyup' | 'keypress' | 'input' | 'change' | 'submit' | 'reset' | 'focus' | 'blur' | 'scroll' | 'wheel' | 'contextmenu' | 'drag' | 'dragstart' | 'dragend' | 'drop' | 'touchstart' | 'touchmove' | 'touchend'
 interface HeadContext
   description: string
@@ -205,6 +209,7 @@ interface HeadValue
   title?: string
 interface Headed
   head(ctx: HeadContext): HeadValue
+from packages/renderer: IfDefinedResult
 function Image(props: ImageProps): import("@cossackframework/renderer").TemplateResult<1>
 interface ImageDiagnostic
   action: string
@@ -238,12 +243,14 @@ interface InputSchema<Output = unknown, Raw = Output> extends StandardSchemaV1<R
   parse(value: unknown, options?: InputParseOptions): Promise<Output>
   refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, options?: RuleMessage | RefineOptions): InputSchema<Output, Raw>
 type JsonSerialized<T> = 0 extends (1 & T) ? any : T extends string | number | boolean | null | undefined | void ? T : T extends symbol | bigint ? never : T extends (...args: any[]) => unknown ? never : T extends Date ? string : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView | Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> | RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never : T extends { toJSON(...args: any[]): infer Value } ? Value extends T ? T extends readonly unknown[] ? JsonSerializedArray<T> : JsonSerializedFields<T> : JsonSerialized<Value> : T extends readonly unknown[] ? JsonSerializedArray<T> : T extends object ? JsonSerializedOptionalHook<T> : T
+from packages/renderer: KeyResult
 class KvRateLimitStore implements RateLimitStore
   constructor(kv: RateLimitKvNamespace, options?: KvRateLimitStoreOptions)
   hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }>
   readonly capabilities: StorageCapabilities
 interface KvRateLimitStoreOptions
   namespace?: string
+from packages/renderer: LiveResult
 type Middleware = MiddlewareHandler
 interface NavigateOptions
   history?: 'push' | 'replace'
@@ -290,6 +297,7 @@ interface PageOptions
   stateful?: boolean
   transport?: CossackTransport
 type PathSegment = string | typeof ARRAY_NEXT
+from packages/renderer: PreventDefaultResult
 function PreventNavigation(): MethodDecorator
 type PublicUserProjection = (user: User) => Record<string, unknown>
 function RateLimit(options: RateLimitOptions): MethodDecorator
@@ -322,6 +330,8 @@ interface RateLimitStore
   hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }> | { count: number; resetAt: number }
   readonly capabilities?: StorageCapabilities
 type RawInputOf<S extends Schema> = NonNullable<S['~standard']['types']>['input']
+from packages/renderer: ReactiveController
+from packages/renderer: ReactiveControllerHost
 interface ReactiveStore<T>
   get(): T
   set(value: T): void
@@ -336,12 +346,14 @@ interface RedisRateLimitStoreOptions
   namespace?: string
   token?: string
   url?: string
+from packages/renderer: RefCallback
 interface RefObject<T = any>
   value: T | undefined
 interface RefineOptions
   message?: RuleMessage
   path?: string
 type RegisteredEnv = CossackRegister extends { env: infer Env } ? Env : any
+from packages/renderer: RepeatResult
 type RouteBuilder<Registry extends Readonly<Record<string, string>>> = <const Args extends [ name: keyof Registry & string, ...parameters: unknown[] ]>(...args: Args & CheckRouteArguments<Registry, NoInfer<Args>>) => string
 interface RouteParameter
   catchAll: boolean
@@ -506,6 +518,7 @@ type TranslationArguments<K extends TranslationKey> = keyof CossackTranslationRe
 type TranslationCatalog = Record<string, string>
 type TranslationKey = keyof CossackTranslationRegistry extends never ? string : Extract<keyof CossackTranslationRegistry, string>
 type TranslationParams = Record<string, string | number>
+from packages/renderer: UnsafeHTMLResult
 interface UploadStream
   readonly name: string
   readonly size: number
@@ -537,10 +550,14 @@ interface VisibleTaskOptions
   strategy?: 'intersection-observer' | 'document-ready'
   threshold?: number
 type WindowEventName = 'resize' | 'scroll' | 'load' | 'beforeunload' | 'unload' | 'hashchange' | 'popstate' | 'online' | 'offline' | 'storage' | 'focus' | 'blur' | 'error' | 'message'
+from packages/renderer: bind
 function buildHeadContext(tags: HeadTag[]): HeadContext
+from packages/renderer: cache
+from packages/renderer: component
 function connectStore<T extends Record<string, any>>(store: ReactiveStore<any>, target: T, key: keyof T): () => void
 function constantTimeEqual(a: string, b: string): boolean
 function cookie(): { get(name: string): string | undefined; getSigned(secret: string, name: string): Promise<string | undefined>; set(name: string, value: string, options?: CookieOptions): void; delete(name: string, options?: Pick<NonNullable<CookieOptions>, 'path' | 'domain' | 'secure' | 'sameSite' | 'prefix'>): void }
+from packages/renderer: createContext
 function createForm<S extends Schema, Result>(owner: object, schema: S, options: FormOptions<S, Result>): FormState<S, Result>
 function createRef<T = any>(): RefObject<T>
 function createRouteBuilder<const Registry extends Readonly<Record<string, string>>>(registry: Registry & LiteralPatterns<NoInfer<Registry>>): RouteBuilder<Registry>
@@ -550,6 +567,7 @@ from packages/renderer: css
 function defineServerMiddleware(handler: MiddlewareHandler): MiddlewareHandler
 function defineUrlState<const S extends Record<string, UrlCodec<UrlValue>>>(shape: S): UrlStateDefinition<S>
 function detectBrowserLocale(acceptLanguage: string | null | undefined, supported: string[], fallback?: string): string
+from packages/renderer: escapeHtml
 function flash(key: string, value: unknown): void
 function flash(values: Record<string, unknown>): void
 function flash(): FlashHandle
@@ -568,8 +586,10 @@ function getLocale(): string
 function getRequestContext(): Context | undefined
 function getSupportedLocales(): string[]
 function getTabbable(root: HTMLElement): HTMLElement[]
+from packages/renderer: guard
 function hasFlashed(key: string): boolean
 from packages/renderer: html
+from packages/renderer: ifDefined
 function imageDiagnostics(props: ImageProps, options?: { provider?: string; development?: boolean }): ImageDiagnostic[]
 const input: Readonly<{ string(options?: TextRules): InputSchema<string>; number<const C extends boolean = false>(options?: NumberRules & { coerce?: C; integer?: boolean }): InputSchema<number, C extends true ? number | string : number>; boolean<const C extends boolean = false>(options?: { coerce?: C; message?: RuleMessage }): InputSchema<boolean, C extends true ? boolean | string : boolean>; literal<const T extends string | number | boolean | null>(value: T): InputSchema<T>; enum<const Values extends readonly [ string, ...string[] ]>(values: Values): InputSchema<Values[number]>; date<const C extends boolean = false>(options?: { coerce?: C; message?: RuleMessage }): InputSchema<Date, C extends true ? Date | string : Date>; object<const S extends Shape>(shape: S, options?: { unknownKeys?: 'reject' | 'strip' }): InputSchema<ObjectOutput<S>, ObjectRaw<S>>; array<S extends Schema>(item: S, options?: { minItems?: number; maxItems?: number; message?: RuleMessage }): InputSchema<InputOf<S>[], RawInputOf<S>[]>; record<T extends object = Record<string, unknown>>(): InputSchema<T>; args<const S extends readonly Schema[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>>; file(options?: { maxBytes?: number; mediaTypes?: readonly string[] }): InputSchema<File>; upload(options?: { mediaTypes?: readonly string[] }): InputSchema<UploadStream> }>
 function inspectRateLimitStore(env?: Record<string, unknown>): StorageCapabilities
@@ -578,16 +598,22 @@ function isClientVisibleError(value: unknown): value is ClientVisibleError
 function isLocale(locale: string): boolean
 function isRealtimeComponent(component: unknown): boolean
 const isServer: boolean
+from packages/renderer: isTemplateResult
 function isUncertainRpcError(error: unknown): error is RpcError
+from packages/renderer: join
+from packages/renderer: key
+from packages/renderer: live
 function mergeHead(context: HeadContext, value: HeadValue): HeadTag[]
 from packages/renderer: nothing
 function old<T = unknown>(key: string): T | undefined
 function optimistic<Host extends object>(target: Host): OptimisticEdits<Host>
 function parseFormData(input: FormData | Record<string, unknown>): Record<string, unknown>
+from packages/renderer: preventDefault
 function realtimeComponentId(constructor: unknown): string | undefined
 function redisRateLimitStoreFromEnv(env: Record<string, string | undefined>, options?: Omit<RedisRateLimitStoreOptions, 'url' | 'token'>): RedisRateLimitStore
 function reflash(): void
 function registerLocale(locale: string, messages: TranslationCatalog): void
+from packages/renderer: repeat
 function replacePlaceholders(template: string, params: TranslationParams): string
 function rpc$<ServerReturn>(call: ServerReturn): RpcCall<RpcResult<ServerReturn>, RpcYield<ServerReturn>>
 function rpc$<Factory extends () => unknown>(factory: Factory, options: RpcCallOptions): RpcCall<RpcResult<ReturnType<Factory>>, RpcYield<ReturnType<Factory>>>
@@ -605,34 +631,10 @@ function supportsViewTransitions(): boolean
 from packages/renderer: svg
 function toPublicUser(user: User | undefined): User | undefined
 from packages/renderer: unsafeCSS
+from packages/renderer: unsafeHTML
 const url: Readonly<{ string(options?: { default?: string; minLength?: number; maxLength?: number }): UrlCodec<string>; number: typeof numberCodec; integer(options?: { default?: number; min?: number; max?: number }): UrlCodec<number>; boolean(options?: { default?: boolean }): UrlCodec<boolean>; enum<const V extends readonly [ string, ...string[] ]>(values: V, options?: { default?: V[number] }): UrlCodec<V[number]>; array<T extends UrlScalar>(item: UrlCodec<T>, options?: { default?: readonly T[]; maxItems?: number }): UrlCodec<readonly T[]>; optional<T extends UrlValue>(codec: UrlCodec<T>): UrlCodec<T | undefined>; custom<T extends UrlScalar>(options: { default: T; parse(raw: string): T | undefined; serialize(value: NoInfer<T>): string }): UrlCodec<T> }>
 function validate<S extends Schema>(schema: S, value: unknown, options?: InputParseOptions): Promise<ValidationResult<InputOf<S>>>
 function verifyValue<T>(token: string, secret: string): Promise<T | null>
-
-# @cossackframework/core/input
-
-from @cossackframework/core: ActionValidationError
-from @cossackframework/core: ArgsSchema
-from @cossackframework/core: FieldErrors
-from @cossackframework/core: InputOf
-from @cossackframework/core: InputParseOptions
-from @cossackframework/core: InputSchema
-from @cossackframework/core: NumberRules
-from @cossackframework/core: RawInputOf
-from @cossackframework/core: RefineOptions
-from @cossackframework/core: RuleMessage
-from @cossackframework/core: Schema
-from @cossackframework/core: StandardSchemaV1
-from @cossackframework/core: TextRules
-from @cossackframework/core: ValidationResult
-function fieldErrorsOf(error: unknown): FieldErrors | undefined
-from @cossackframework/core: input
-from @cossackframework/core: isActionValidationError
-function isArgsSchema(value: unknown): value is ArgsSchema<any, any>
-function isSchema(value: unknown): value is Schema
-from @cossackframework/core: parseFormData
-from @cossackframework/core: validate
-function validateSync<S extends Schema>(schema: S, value: unknown): ValidationResult<InputOf<S>>
 
 # @cossackframework/core/app-model
 
@@ -751,35 +753,6 @@ interface AppModelTextNode
   text: string
 const appModelSchema: { readonly type: string; readonly additionalProperties: boolean; readonly properties: Record<string, Schema>; readonly required: string[]; readonly $schema: 'https://json-schema.org/draft/2020-12/schema'; readonly $id: 'https://cossackframework.com/schemas/app-model-1.json'; readonly title: 'Cossack app model'; readonly $defs: { readonly json: { readonly anyOf: readonly [ { readonly type: readonly [ 'string', 'number', 'boolean', 'null' ] }, { type: string; items: Schema }, { readonly type: 'object'; readonly additionalProperties: { $ref: string } } ] }; readonly location: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly route: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly layout: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly decorator: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly member: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly class: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly expression: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly attribute: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly node: { readonly oneOf: readonly [ { $ref: string }, { $ref: string }, { $ref: string }, { $ref: string }, { $ref: string } ] }; readonly element: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly component: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly control: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly text: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly expressionNode: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] } } }
 function validateAppModel(value: unknown): { valid: boolean; errors: string[] }
-
-# @cossackframework/core/url-state
-
-from @cossackframework/core: ExactUrlStatePatch
-from @cossackframework/core: InferUrlState
-from @cossackframework/core: UrlCodec
-type UrlCodecValue<C> = C extends UrlCodec<infer T> ? T : never
-from @cossackframework/core: UrlScalar
-from @cossackframework/core: UrlStateDefinition
-from @cossackframework/core: UrlStateError
-from @cossackframework/core: UrlStateIssue
-from @cossackframework/core: UrlStateIssueCode
-from @cossackframework/core: UrlStatePatch
-interface UrlStateRead<T>
-  readonly issues: readonly UrlStateIssue[]
-  readonly values: T
-from @cossackframework/core: UrlStateValues
-from @cossackframework/core: UrlValue
-from @cossackframework/core: defineUrlState
-from @cossackframework/core: url
-
-# @cossackframework/core/routes
-
-from @cossackframework/core: RouteBuilder
-from @cossackframework/core: RouteParameter
-from @cossackframework/core: RouteParameters
-from @cossackframework/core: RouteUrlError
-from @cossackframework/core: createRouteBuilder
-function routeParameters(pattern: string): RouteParameter[]
 
 # @cossackframework/core/devtools
 
@@ -1498,6 +1471,10 @@ interface Types<Input = unknown, Output = Input>
   readonly input: Input
   readonly output: Output
 type UnionKeys<T> = T extends unknown ? keyof T : never
+type UrlCodecValue<C> = C extends UrlCodec<infer T> ? T : never
+interface UrlStateRead<T>
+  readonly issues: readonly UrlStateIssue[]
+  readonly values: T
 const VALIDATED_SCHEDULES: unique symbol
 type ValueAtPath<T, P extends string> = P extends `${infer Key}.${infer Rest}` ? T extends readonly (infer Item)[] ? Key extends `${number}` ? ValueAtPath<Item, Rest> : never : Key extends keyof T ? ValueAtPath<T[Key], Rest> : never : T extends readonly (infer Item)[] ? P extends `${number}` ? Item : never : P extends keyof T ? T[P] : never
 type WritableKeys<Host> = { [Key in keyof Host]-?: Equal<{ [Field in Key]: Host[Field] }, { -readonly [Field in Key]: Host[Field] }, Key, never> }[keyof Host] & string

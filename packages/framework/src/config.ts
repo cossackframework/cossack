@@ -3,8 +3,7 @@ export { ConfigRequirementError } from './config-requirements.js';
 export type { ConfigRequirements, VariableRequirement, BindingRequirement } from './config-requirements.js';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { RegisteredEnv } from '@cossackframework/core';
-import type { InputOf, Schema } from '@cossackframework/core/input';
+import type { RegisteredEnv, InputOf, Schema } from '@cossackframework/core';
 
 /** Reads a variable. Without a default, a missing or empty variable throws `COSSACK_ENV_MISSING`. */
 export type EnvFunction = (name: string, defaultValue?: string) => string;

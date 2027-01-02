@@ -1,5 +1,4 @@
-import { Cossack, Page, server$ } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, server$, html, component } from '@cossackframework/core';
 
 const items = [
     { id: 1, title: 'Mountain Sunset', color: '#f59e0b' },

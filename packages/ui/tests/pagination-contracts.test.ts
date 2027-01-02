@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Pagination } from '../src/components/Pagination';
 
 const draw = (props: any) => renderToString(component(Pagination, { page: 5, totalPages: 10, onPageChange: () => {}, ...props }));

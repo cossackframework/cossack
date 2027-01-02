@@ -1,7 +1,6 @@
 import { networkAccounts } from '#app/cms/network-accounts';
-import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, State, flash, flashed, type HeadValue, html, component, type TemplateResult } from '@cossackframework/core';
 import { Badge, Card, CardBody, CardHeader, Field, NativeSelect } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { DEFAULT_ROLES, isCmsError } from '@cossackframework/cms';
 import { isSameOriginPost, MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms/internal';
 import { type CmsHost } from '@cossackframework/cms/server';

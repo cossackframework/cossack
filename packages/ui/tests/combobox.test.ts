@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Combobox } from '../src/components/Combobox';
 
 const options = [{value:'us',label:'United States'},{value:'vn',label:'Vietnam'},{value:'de',label:'Germany',disabled:true}];

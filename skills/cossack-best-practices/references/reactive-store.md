@@ -3,8 +3,7 @@
 `createStore` holds browser state that unrelated components share, such as a theme or an open command palette.
 
 ```typescript
-import { Cossack, Component, ClientState, createStore, connectStore } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Component, ClientState, createStore, connectStore, html } from '@cossackframework/core';
 
 export const themeStore = createStore<'light' | 'dark'>('light');
 

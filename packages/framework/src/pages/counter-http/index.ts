@@ -1,6 +1,4 @@
-import { Cossack, Page, Server, State, Client, Optimistic, input, HeadContext, HeadValue } from "@cossackframework/core";
-import { TemplateResult } from "@cossackframework/renderer";
-import { component, html } from "@cossackframework/renderer";
+import { Cossack, Page, Server, State, Client, Optimistic, input, HeadContext, HeadValue, TemplateResult, component, html } from "@cossackframework/core";
 import { Button, ButtonGroup } from "@cossackframework/ui";
 
 @Page({

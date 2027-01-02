@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { html, renderToString, component } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { DashboardShell } from '../src/blocks/index';
 
 const base = {

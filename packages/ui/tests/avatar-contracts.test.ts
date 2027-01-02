@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString, ifDefined } from '@cossackframework/renderer';
+import { component, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Avatar } from '../src/components/Avatar';
 import { AvatarGroup } from '../src/components/AvatarGroup';
 

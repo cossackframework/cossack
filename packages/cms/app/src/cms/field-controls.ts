@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Checkbox, CodeEditor, Combobox, DropdownMenu, Icon, IconPicker, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { mediaKind } from '@cossackframework/cms';
 import { hasBinding, ITEM_LIMITS, withBinding } from '@cossackframework/cms/internal';

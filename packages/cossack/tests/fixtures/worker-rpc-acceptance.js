@@ -96,7 +96,7 @@ export async function writeWorkerRpcAcceptance(root) {
   `);
   await write('src/pages/rpc-check/layout.ts', `
     import { Cossack, Page } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { RpcAcceptance } from '../../services/RpcAcceptance';
     @Page({ services: [RpcAcceptance], middlewares: [async (c, next) => {
       if (!c.get('user')) return c.text('RPC authentication required', 401);
@@ -107,7 +107,7 @@ export async function writeWorkerRpcAcceptance(root) {
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/rpc-check/${transport}/index.ts`, `
       import { Cossack, Page, Server, Client, ClientState, State, Inject, RateLimit, getRequestContext, rpc$, input } from '@cossackframework/core';
-      import { html } from '@cossackframework/renderer';
+      import { html } from '@cossackframework/core';
       import { RpcAcceptance } from '../../../services/RpcAcceptance';
       import { audit } from '../../../rpc-audit';
       @Page({ transport: '${transport}' })
@@ -169,7 +169,7 @@ export async function writeWorkerRpcAcceptance(root) {
   }
   await write('src/pages/rpc-check/target/index.ts', `
     import { Cossack, Page, State, flashed, old } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page() export default class Target extends Cossack {
       @State() notice = ''; @State() title = '';
       async init() { this.notice = flashed<string>('success') ?? ''; this.title = old<string>('title') ?? ''; }

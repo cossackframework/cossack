@@ -32,7 +32,8 @@ it('owns menubar identities, keyboard navigation, dismissal and dynamic focus', 
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Menubar} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#one');
 window.actions=[];window.veto=false;window.vetoAction=false;window.submits=0;

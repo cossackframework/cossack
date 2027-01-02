@@ -8,7 +8,8 @@ import path from 'node:path';
 const packages = path.resolve(import.meta.dirname, '../..');
 const tsserver = path.join(path.dirname(createRequire(import.meta.url).resolve('typescript-api/package.json')), 'lib/tsserver.js');
 
-const VIEW = `import { CossackElement, html } from '@cossackframework/renderer';
+const VIEW = `import { html } from '@cossackframework/core';
+import { CossackElement } from '@cossackframework/renderer';
 
 class Card extends CossackElement<{ padding?: 'sm' | 'lg'; title: string }> {
   render() { return html\`<section>\${this.children}</section>\`; }
@@ -48,6 +49,7 @@ const at = (marker: string, delta = 0) => {
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-typescript-plugin-'));
   await fs.mkdir(path.join(root, 'node_modules/@cossackframework'), { recursive: true });
+  await fs.symlink(path.join(packages, 'core'), path.join(root, 'node_modules/@cossackframework/core'), 'junction');
   await fs.symlink(path.join(packages, 'renderer'), path.join(root, 'node_modules/@cossackframework/renderer'), 'junction');
   await fs.symlink(path.join(packages, 'typescript-plugin'), path.join(root, 'node_modules/@cossackframework/typescript-plugin'), 'junction');
   await fs.writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({

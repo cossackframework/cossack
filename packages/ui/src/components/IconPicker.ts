@@ -1,9 +1,7 @@
-import { html, type TemplateResult } from "@cossackframework/renderer";
-import { Client, ClientState, Component, Cossack } from "@cossackframework/core";
+import { Client, ClientState, Component, Cossack, html, type TemplateResult, component } from "@cossackframework/core";
 import type { IconEntry, IconStyle } from "@cossackframework/solar-icons/types";
 import { Icon } from "../icons/Icon";
 import { Popover } from "./Popover";
-import { component } from "@cossackframework/renderer";
 
 export interface IconPickerCategory {
     readonly id: string;

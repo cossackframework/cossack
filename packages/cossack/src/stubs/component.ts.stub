@@ -1,6 +1,5 @@
-import { html } from '@cossackframework/renderer';
 import type { GlobalAttributes } from '@cossackframework/renderer/attributes';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html } from '@cossackframework/core';
 
 interface {{propsName}} extends GlobalAttributes<HTMLDivElement> {}
 

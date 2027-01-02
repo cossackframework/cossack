@@ -1,5 +1,4 @@
-import { Component, Cossack } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, component, html } from '@cossackframework/core';
 import { ArrowToTopRightIcon } from '@cossackframework/solar-icons/arrow-to-top-right';
 import { ExportIcon } from '@cossackframework/solar-icons/export';
 import { FilterIcon } from '@cossackframework/solar-icons/filter';

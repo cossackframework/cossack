@@ -1,7 +1,5 @@
-import { Cossack, Page, State, ClientState, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, ClientState, Server, Client, type HeadValue, input, html, component, repeat, type TemplateResult } from '@cossackframework/core';
 import { AlertDialog, Button, Card, CardBody, Checkbox, Icon, Input, Sheet, Tabs } from '@cossackframework/ui';
-import { html, component, repeat, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS, recordTitle, safeLinkUrl, type Principal } from '@cossackframework/cms';
 import {
     allowedMoves, buildMenu, dropDepths, flattenMenu, MENU_ATTRIBUTE, MENU_LIMITS, menuItemId, moveRows, shiftRows, subtreeEnd, type MenuMove, type MenuRow,

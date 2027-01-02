@@ -1,5 +1,4 @@
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, html } from '@cossackframework/core';
 import { requireProtectedUser } from '../../middlewares/protected-route';
 
 @Page({ transport: 'http', middlewares: [requireProtectedUser] })

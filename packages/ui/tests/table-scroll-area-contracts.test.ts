@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, html, renderToString, ifDefined } from '@cossackframework/renderer';
+import { component, html, ifDefined } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../src/components/Table';
 import { ScrollArea } from '../src/components/ScrollArea';
 

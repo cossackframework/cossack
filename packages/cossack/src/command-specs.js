@@ -85,7 +85,7 @@ export const commandSpecs = {
       head: bool('Generate a head() method.', { when: ['page'] }),
       title: str('Page title.', { when: ['page'] }),
       description: str('Page description.', { when: ['page'] }),
-      'no-index': bool('Write a flat file, without a folder and index.ts.', { when: ['page'] }),
+      'no-index': bool('Write a Markdown page without a folder, such as src/pages/hello.md.', { when: ['page'] }),
       package: bool('Write an npm package in ./<name>/ instead of src/plugins/<name>/.', { when: ['plugin', 'theme'] }),
       extends: str('Parent theme (default: default-theme).', { when: ['theme'] }),
       standalone: bool('Write a full theme without a parent.', { when: ['theme'] }),

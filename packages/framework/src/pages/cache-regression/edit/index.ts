@@ -1,5 +1,4 @@
-import { Client, Cossack, Page, Server } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Client, Cossack, Page, Server, component, html } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 import { incrementVersion } from '../../../stores/cache-regression';
 

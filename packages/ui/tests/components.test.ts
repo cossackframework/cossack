@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderToString, html } from "@cossackframework/renderer";
+import { html } from "@cossackframework/core";
+import { renderToString } from "@cossackframework/renderer";
 import {
     Button,
     Input,

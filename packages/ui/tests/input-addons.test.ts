@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { PasswordInput, InputGroup } from '../src/index';
 
 it('serializes password defaults once without leaking callbacks or visual props', () => {

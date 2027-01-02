@@ -5,7 +5,7 @@ runs on Workers and Node.js. For the browser part, see the
 [widget guide](../../ui/docs/turnstile.md).
 
 ```ts
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 
 const verifier = createTurnstileVerifier({

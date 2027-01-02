@@ -9,16 +9,16 @@ import { chromium } from '@playwright/test';
 const PRIVATE = 'PRIVATE_BROWSER_COMPILER_SECRET_4921';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export async function verifyCompilerBrowserPrivacy(root, { allowedPaths = [] } = {}) {
-  const filename = path.join(root, 'src/pages/compiler-browser.ts');
-  const valid = `import {Cossack,Page,Server} from '@cossackframework/core';
-import {html} from '@cossackframework/renderer';
+  const filename = path.join(root, 'src/pages/compiler-browser/index.ts');
+  await fs.mkdir(path.dirname(filename), { recursive: true });
+  const valid = `import { Cossack, Page, Server, html } from '@cossackframework/core';
 @Page({transport:'http'}) export default class CompilerBrowserPage extends Cossack {
  @Server() private compilerOnly(){return 'unused';}
  render(){return html\`<p>Compiler browser recovery passed</p>\`;}
 }`;
   const malformed = valid.replace("@Server() private compilerOnly(){return 'unused';}", `@Server() private compilerOnly(){const secret='${PRIVATE}';const broken=;return secret;}`);
   await fs.writeFile(filename, malformed);
-  await fs.writeFile(path.join(root, 'src/pages/layout.ts'), "import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
+  await fs.writeFile(path.join(root, 'src/pages/layout.ts'), "import { Cossack, Page, html } from '@cossackframework/core';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
   await fs.rm(path.join(root, 'src/pages/error.ts'), { force: true });
   let child, exited, output = '', browser, page, lastFault, spawnFailed = false, phase = 'malformed-startup';
   const frames = [], diagnostics = [];
@@ -42,7 +42,7 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     if (child.exitCode !== null || spawnFailed) {
       expect(spawnFailed).toBe(false);
       expect(child.exitCode).not.toBe(0);
-      expect(output.replace(/\u001b\[[0-9;]*m/g, '')).toContain('compiler-browser.ts');
+      expect(output.replace(/\u001b\[[0-9;]*m/g, '')).toContain('compiler-browser/index.ts');
       expect(output).toMatch(/Unexpected|Expression expected|Parse error|Expected|Transform failed/i);
       expect(output.replace(/\u001b\[[0-9;]*m/g, '')).toContain(PRIVATE);
       expect(output).not.toContain('COMPILER_BROWSER_ORIGIN=');

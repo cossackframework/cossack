@@ -8,8 +8,7 @@ description: "Share live state between browsers over WebSockets."
 With `transport: 'websocket'`, a page has a live instance on the server, and every connected browser gets its state changes over a WebSocket. For updates in one direction only, [SSE](./sse.md) is simpler.
 
 ```typescript
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 
 @Page({ transport: 'websocket' })
 export default class Counter extends Cossack {
@@ -128,8 +127,7 @@ Each one has its own instance and its own connection.
 
 ```typescript
 // src/pages/layout.ts
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 import { perUser } from '../realtime';
 
 @Page({ transport: 'websocket', scope: perUser })
@@ -160,8 +158,7 @@ If `scope` throws for a guest, the page still renders, but the layout has no con
 
 ```typescript
 // src/components/CartBadge.ts
-import { Component, Cossack, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Component, Cossack, Server, State, html } from '@cossackframework/core';
 import { perUser } from '../realtime';
 
 @Component({ transport: 'websocket', scope: perUser })
@@ -237,8 +234,7 @@ The connection must come from an allowed origin.
 If users may see different data, do not put it in shared state. Broadcast an event instead, and let each browser load its own data:
 
 ```typescript
-import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, Server, ClientState, OnEvent, input } from '@cossackframework/core';
 
 @Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {

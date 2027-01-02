@@ -1,6 +1,5 @@
 import type { GlobalAttributes } from '../native-attributes';
-import { html, component, type TemplateResult } from "@cossackframework/renderer";
-import { Cossack, Component, Client, ClientState, createRef, type RefObject } from "@cossackframework/core";
+import { Cossack, Component, Client, ClientState, createRef, type RefObject, html, component, type TemplateResult } from "@cossackframework/core";
 import { Button } from "./Button";
 
 export type CopyFieldProps = GlobalAttributes<HTMLDivElement> & {

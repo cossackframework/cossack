@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
-import { Cossack, Page } from '@cossackframework/core';
-import { component, css, CossackElement, html } from '@cossackframework/renderer';
+import { Cossack, Page, component, css, html } from '@cossackframework/core';
+import { CossackElement } from '@cossackframework/renderer';
 import { getCookie } from 'hono/cookie';
 import { filePathToRoutePath, renderSsgPage } from '../src/ssg-renderer';
 

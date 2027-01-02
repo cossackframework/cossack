@@ -1,5 +1,4 @@
-import { Cossack, Page, State, ClientState, Client, Server, server$ } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, State, ClientState, Client, Server, server$, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class StateMechanisms extends Cossack {

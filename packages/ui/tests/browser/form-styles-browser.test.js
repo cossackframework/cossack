@@ -20,7 +20,8 @@ async function open(name, style, plugins) {
   await fs.writeFile(path.join(app, 'main.js'), `
 import './style.css';
 import * as UI from '@cossackframework/ui';
-import { html, component as c, render } from '@cossackframework/renderer';
+import { html, component as c } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 const options = html\`<option value="a">A</option>\`, name = { 'aria-label': 'Name' };
 const items = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
 render(html\`

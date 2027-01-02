@@ -21,9 +21,9 @@ export async function writeTestUtilitiesAcceptance(root) {
         audit.push({viewer:this.user?.id,request:this.c.get('utility.request' as any),marker:this.marker});}
     }
   `);
-  await write('src/pages/helper/layout.ts', `import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';import {UtilityService} from '../../UtilityService';
+  await write('src/pages/helper/layout.ts', `import { Cossack, Page, html } from '@cossackframework/core';import {UtilityService} from '../../UtilityService';
     @Page({transport:'http',services:[UtilityService]})export default class Layout extends Cossack {render(){return html\`\${this.children}\`;}}`);
-  await write('src/pages/helper/index.ts', `import {Cossack,Page,Server,State,Inject} from '@cossackframework/core';import {html} from '@cossackframework/renderer';import {UtilityService} from '../../UtilityService';
+  await write('src/pages/helper/index.ts', `import { Cossack, Page, Server, State, Inject, html } from '@cossackframework/core';import {UtilityService} from '../../UtilityService';
     @Page({transport:'http'})export default class UtilityPage extends Cossack {
       @State() count=2;@Inject(UtilityService)service!:UtilityService;
       @Server({authorize:(_input,{context})=>context.get('user')?.id==='alice'})async increment(){

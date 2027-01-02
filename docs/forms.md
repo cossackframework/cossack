@@ -8,9 +8,7 @@ description: "Create forms with checked input, field errors and a server method.
 `createForm()` connects a form to a schema and a server method. It checks the values in the browser and on the server, shows the errors, and also works without JavaScript.
 
 ```typescript
-import { Cossack, createForm, Page, Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
-import { html } from '@cossackframework/renderer';
+import { Cossack, createForm, Page, Server, input, type InputOf, html } from '@cossackframework/core';
 
 const contact = input.object({
   email: input.string({ required: true, email: true, message: 'Enter a valid email.' }),

@@ -36,7 +36,7 @@ export const loaders: ThemeLoaders = {
     },
 };
 `,
-  'templates/entry-projects.ts': `import { html, type TemplateResult } from '@cossackframework/renderer';
+  'templates/entry-projects.ts': `import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 
 /** The content is one list: the sections, then the overview as a rich text block, in field order. */
@@ -52,7 +52,7 @@ export default function project({ entry, helpers }: EntryContext): TemplateResul
     </article>\`;
 }
 `,
-  'templates/entry-wide.ts': `import { html, type TemplateResult } from '@cossackframework/renderer';
+  'templates/entry-wide.ts': `import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 
 export default function wide({ entry, helpers, site }: EntryContext): TemplateResult {

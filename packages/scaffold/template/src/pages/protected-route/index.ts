@@ -1,5 +1,4 @@
-import { Client, ClientState, Cossack, Page, RpcError, Server, server$ } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Client, ClientState, Cossack, Page, RpcError, Server, server$, html } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class ProtectedAccountPage extends Cossack {

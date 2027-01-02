@@ -10,21 +10,21 @@ export async function writeHydrationDiagnosticsAcceptance(root) {
     export let resourceLoads=0;export async function loadOnce(){resourceLoads++;return {loaded:true};}
     @Service() export class HydrationService extends CossackService { @State() clicks=0;@State() marker=crypto.randomUUID(); }
   `);
-  await write('src/components/HydrationChild.ts', `import {Cossack,State} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/components/HydrationChild.ts', `import { Cossack, State, html } from '@cossackframework/core';
     export default class HydrationChild extends Cossack { @State() note='child-default';render(){return html\`<section id="hydration-child"><strong id="child-text">hyd-text-baseline</strong><span>\${this.note}</span></section>\`;} }
   `);
-  await write('src/components/ClientOnlyChild.ts', `import {Cossack} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+  await write('src/components/ClientOnlyChild.ts', `import { Cossack, html } from '@cossackframework/core';
     export default class ClientOnlyChild extends Cossack {
       get hydrationMetadata(){return {...super.hydrationMetadata,expectedClientOnly:true};}
       render(){return html\`<p id="client-only">\${typeof window==='undefined'?'client-only-server-private':'client-only-browser-private'}</p>\`;}
     }
   `);
-  await write('src/pages/hydration/layout.ts' , `import {Cossack,Page,Inject} from '@cossackframework/core';import {html} from '@cossackframework/renderer';import {HydrationService} from '../../HydrationService';
+  await write('src/pages/hydration/layout.ts' , `import { Cossack, Page, Inject, html } from '@cossackframework/core';import {HydrationService} from '../../HydrationService';
     @Page({transport:'http',services:[HydrationService]})export default class HydrationLayout extends Cossack { @Inject(HydrationService)service!:HydrationService;
       render(){return html\`<aside><span id="hydration-service">\${this.service.clicks}</span><span id="hydration-marker">\${this.service.marker}</span></aside>\${this.children}\`;} }
   `);
-  const pageSource=name=>`import {Cossack,Page,State,Inject,server$} from '@cossackframework/core';import {html,component} from '@cossackframework/renderer';
-    import {HydrationService,loadOnce} from '../../HydrationService';import HydrationChild from '../../components/HydrationChild';import ClientOnlyChild from '../../components/ClientOnlyChild';
+  const pageSource=(name,up='../..')=>`import { Cossack, Page, State, Inject, server$, html, component } from '@cossackframework/core';
+    import {HydrationService,loadOnce} from '${up}/HydrationService';import HydrationChild from '${up}/components/HydrationChild';import ClientOnlyChild from '${up}/components/ClientOnlyChild';
     @Page({transport:'http'})export default class ${name} extends Cossack { @State() count=2; @Inject(HydrationService)service!:HydrationService;
       loaded=server$(async()=>loadOnce(),{initial:{loaded:false}});
       render(){return html\`<main id="hydration-main"><h1>Hydration acceptance</h1><span id="hydration-loaded">\${this.loaded.loaded}</span><span id="hydration-count">\${this.count}</span>
@@ -32,7 +32,7 @@ export async function writeHydrationDiagnosticsAcceptance(root) {
       \${component(HydrationChild)}\${component(ClientOnlyChild)}<a id="hydration-next" href="/hydration/next">Next</a></main>\`;}
     }`;
   await write('src/pages/hydration/index.ts',pageSource('HydrationPage'));
-  await write('src/pages/hydration/next.ts',pageSource('HydrationNext'));
+  await write('src/pages/hydration/next/index.ts',pageSource('HydrationNext','../../..'));
   await write('src/pages/api/hydration-loads.ts', `import { defineApi } from '@cossackframework/framework/api';
 import {resourceLoads} from '../../HydrationService';export const GET=defineApi({handler:({c}:any)=>c.json({loads:resourceLoads})});`);
 }

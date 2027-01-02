@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { Toggle } from '../src/components/Toggle';
 import { ToggleGroup } from '../src/components/ToggleGroup';
 import { Tabs } from '../src/components/Tabs';

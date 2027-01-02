@@ -1,6 +1,5 @@
 import type { GlobalAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type ItemProps = GlobalAttributes<HTMLDivElement> & {
     /** Content at the start, such as an avatar. */

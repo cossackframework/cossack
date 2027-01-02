@@ -1,5 +1,4 @@
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component, Client, ClientState } from "@cossackframework/core";
+import { Cossack, Component, Client, ClientState, html } from "@cossackframework/core";
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
 import { parseDate, isoDate, dateFromParts, dateRange, clampDate, monthDays, shiftDays, shiftMonths } from "../internal/date";

@@ -8,8 +8,7 @@ description: "Warn users about unsaved changes before they leave a page."
 A method with `@PreventNavigation()` can stop the user from leaving the page. Return `true` to stop the navigation. The method can be async.
 
 ```typescript
-import { Cossack, Page, State, PreventNavigation } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, State, PreventNavigation, html } from '@cossackframework/core';
 
 @Page()
 export default class UnsavedForm extends Cossack {

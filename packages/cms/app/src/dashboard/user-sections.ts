@@ -1,6 +1,5 @@
 import type { Context } from 'hono';
-import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, component, html, type TemplateResult } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 import { fieldVisibility, hasPermission, PERMISSIONS } from '@cossackframework/cms';
 import { groupsView, metaFilePreviews, metaValues, type GroupsView } from '../cms/content';

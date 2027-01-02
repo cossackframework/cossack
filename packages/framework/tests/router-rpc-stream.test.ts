@@ -2,9 +2,8 @@ import { DEVELOPMENT_RPC_HEADER, parseDevelopmentRpcEvidence, parseDevelopmentSt
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Cossack, CossackService, ClientVisibleError, cookie, flash, flashed, flashInput, old, getRequestContext, Inject, Page, Server, Service, State, input } from '@cossackframework/core';
+import { Cossack, CossackService, ClientVisibleError, cookie, flash, flashed, flashInput, old, getRequestContext, Inject, Page, Server, Service, State, input, html } from '@cossackframework/core';
 import { readRpcStream } from '@cossackframework/core/internal';
-import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { config } from '../src/config';
 import { createORM, sql } from '../../database/src/index.js';

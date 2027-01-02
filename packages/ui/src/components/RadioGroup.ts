@@ -1,6 +1,5 @@
 import type { GlobalAttributes, ControlEvent } from "../native-attributes";
-import { html, live, repeat } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, live, repeat } from "@cossackframework/core";
 
 export type RadioGroupItem = { value: string; label?: unknown; disabled?: boolean; id?: string };
 

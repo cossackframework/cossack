@@ -1,6 +1,5 @@
-import { Client, ClientState, Cossack, Page, State, type HeadValue } from '@cossackframework/core';
+import { Client, ClientState, Cossack, Page, State, type HeadValue, html, component } from '@cossackframework/core';
 import { Badge, Card, CardBody, Icon, Input } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { PERMISSIONS } from '@cossackframework/cms';
 import { BLOCK_CATEGORIES, blockCategory, blockSupports, type BlockCategory } from '@cossackframework/cms/internal';
 import { FIELD_TYPES, typeOf } from '#app/cms/builder';

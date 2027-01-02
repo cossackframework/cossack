@@ -1,8 +1,6 @@
-import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, Server, Client, type HeadValue, input, html, component, unsafeHTML, type TemplateResult } from '@cossackframework/core';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, CopyField, Field, Input } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import {
     addPasskey, apiTokensAvailable, confirmAuthenticator, createApiToken, disableAuthenticator, listApiTokens, newRecoveryCodes, passkeyRegistration,
     removePasskey, revokeApiToken, securityStatus, startAuthenticator, twoFactorAvailable, type ApiToken, type PublicUser, type SecurityStatus,

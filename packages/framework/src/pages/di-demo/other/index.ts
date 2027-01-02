@@ -1,5 +1,4 @@
-import { Component, Cossack, Inject, Page } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Component, Cossack, Inject, Page, component, html, type TemplateResult } from '@cossackframework/core';
 import { CounterService } from '../../../services/CounterService';
 import { Button } from '@cossackframework/ui';
 

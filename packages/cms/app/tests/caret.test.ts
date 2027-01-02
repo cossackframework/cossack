@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
-import { component, html, render } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { Input, Textarea } from '@cossackframework/ui';
 import { keepCaret } from '../src/cms/collab/caret';
 

@@ -1,5 +1,4 @@
-import { Cossack, Page, server$, HeadContext, HeadValue } from '@cossackframework/core';
-import { html, type TemplateResult, component } from '@cossackframework/renderer';
+import { Cossack, Page, server$, HeadContext, HeadValue, html, type TemplateResult, component } from '@cossackframework/core';
 
 @Page({
     transport: 'http',

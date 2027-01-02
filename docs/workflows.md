@@ -9,7 +9,7 @@ Run `cossack add workflows` to create the files below and the binding.
 `src/workflows/approval.ts`:
 
 ```ts
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { defineWorkflow, type WorkflowContext } from '@cossackframework/core/workflows';
 import { prepareRecord, finishRecord } from './operations';
 

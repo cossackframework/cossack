@@ -26,7 +26,8 @@ it('opens the sidebar over the page on a phone, and beside it on a wide screen',
     await fs.writeFile(path.join(root, 'style.css'), standardStyle());
     await fs.writeFile(path.join(root, 'main.js'), `
 import './style.css';
-import { html, hydrate, render, component } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import { DashboardShell } from '@cossackframework/ui/blocks';
 const template = ${templateSource}, container = document.querySelector('#app');
 let props = { onCollapsedChange: collapsed => { window.collapsed = collapsed; window.update({ collapsed }); } };

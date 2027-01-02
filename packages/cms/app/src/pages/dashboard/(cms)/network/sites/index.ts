@@ -1,8 +1,6 @@
 import { siteMemberCounts } from '#app/cms/network-accounts';
-import { Client, Cossack, Page, Server, State, flashed, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, Cossack, Page, Server, State, flashed, type HeadValue, input, html, component } from '@cossackframework/core';
 import { AlertDialog } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { isCmsError } from '@cossackframework/cms';
 import { MAIN_SITE } from '@cossackframework/cms/internal';
 import { type SiteStatus } from '@cossackframework/cms/server';

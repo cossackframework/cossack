@@ -24,7 +24,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
   const directory = path.join(root, 'src/pages/list'); await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(path.join(root, 'src/NestedDraft.ts'), `
     import {Cossack,ClientState,Client} from '@cossackframework/core';
-    import {html,component,cache} from '@cossackframework/renderer';
+    import { html, component, cache } from '@cossackframework/core';
     class Leaf extends Cossack {
       props={slot:''};
       @ClientState() draft={text:''};
@@ -56,7 +56,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
   `);
   await fs.writeFile(path.join(root, 'src/App.ts'), `
     import {Cossack,Page,Client} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     @Page({transport:'http'}) export class App extends Cossack {
       @Client() onMount(){(window as any).__queryTestApp=this;}
       @Client() updated(){if(this.c.req.path==='/retire' && !(window as any).__allowRetire) throw new Error('deliberate post-render failure');}
@@ -69,7 +69,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
   await fs.mkdir(path.join(root,'src/pages/retire'),{recursive:true});
   await fs.writeFile(path.join(root,'src/pages/retire/layout.ts'), `
     import {Cossack,CossackService,Page,Service,Inject,Client} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';
+    import { html, component } from '@cossackframework/core';
     @Service() class Resource extends CossackService {
       open=true;
       @Client() onDispose(){this.open=false;(window as any).__scopeEvents.push('disposed');}
@@ -88,7 +88,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
     }
   `);
   await fs.writeFile(path.join(root,'src/pages/retire/index.ts'), `
-    import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';
+    import { Cossack, Page, html } from '@cossackframework/core';
     @Page({transport:'http'}) export default class Retire extends Cossack {render(){return html\`<p>Retire</p>\`;}}
   `);
   await fs.writeFile(path.join(root, 'src/filters.ts'), `
@@ -97,7 +97,7 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
   `);
   await fs.writeFile(path.join(directory, 'layout.ts'), `
     import {Cossack,CossackService,Page,Service,State,Inject,ClientState,server$} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';
+    import { html, component } from '@cossackframework/core';
     import {filters} from '../../filters';
     import {NestedDraft} from '../../NestedDraft';
     @Service() class DraftService extends CossackService { @State() text=''; }
@@ -115,20 +115,20 @@ export async function writeUrlStateAcceptance(root, backendOrigin) {
     }
   `);
   await fs.writeFile(path.join(directory, 'loading.ts'), `
-    import {Cossack,Page} from '@cossackframework/core'; import {html} from '@cossackframework/renderer';
-    @Page({transport:'http'}) export default class Loading extends Cossack {render(){return html\`<p id="query-loading">Loading</p>\`;}}
+    import { Cossack, Page, html } from '@cossackframework/core';
+     @Page({transport:'http'}) export default class Loading extends Cossack {render(){return html\`<p id="query-loading">Loading</p>\`;}}
   `);
   await fs.mkdir(path.join(root,'src/pages/plain'),{recursive:true});
   await fs.writeFile(path.join(root,'src/pages/plain/index.ts'), `
-    import {Cossack,Page,Client} from '@cossackframework/core'; import {html} from '@cossackframework/renderer';
-    @Page({transport:'http'}) export default class Plain extends Cossack {
+    import { Cossack, Page, Client, html } from '@cossackframework/core';
+     @Page({transport:'http'}) export default class Plain extends Cossack {
       @Client() back(){return this.navigate('/list');}
       render(){return html\`<button id="return-list" @click=\${this.back}>List</button>\`;}
     }
   `);
   await fs.writeFile(path.join(directory, 'index.ts'), `
     import {Cossack,Page,Client,ClientState,PreventNavigation,server$} from '@cossackframework/core';
-    import {html,component} from '@cossackframework/renderer';
+    import { html, component } from '@cossackframework/core';
     import {filters} from '../../filters';
     import {NestedDraft,CachedDraft} from '../../NestedDraft';
     @Page({transport:'http'}) export default class List extends Cossack {

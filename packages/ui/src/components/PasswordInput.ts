@@ -1,5 +1,4 @@
 import type { PasswordAttributes, ControlEvent } from "../native-attributes";
-import { html, component, live, PreventDefaultResult, preventDefault } from "@cossackframework/renderer";
 import {
     Cossack,
     Component,
@@ -7,6 +6,11 @@ import {
     ClientState,
     createRef,
     type RefObject,
+    html,
+    component,
+    live,
+    PreventDefaultResult,
+    preventDefault,
 } from "@cossackframework/core";
 import { Icon } from "../icons/Icon";
 import { EyeIcon } from "@cossackframework/solar-icons/eye";

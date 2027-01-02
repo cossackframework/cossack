@@ -1,4 +1,3 @@
-import { html, component, type TemplateResult } from "@cossackframework/renderer";
 import {
     Cossack,
     Component,
@@ -6,6 +5,9 @@ import {
     Client,
     createRef,
     type RefObject,
+    html,
+    component,
+    type TemplateResult,
 } from "@cossackframework/core";
 import { ControlledValue } from "../native-attributes";
 import { DisclosureController, disclosureStyle, disclosureHidden, disclosureClick, validateDisclosure, restoreDisclosureFocus, type DisclosureProps } from "../internal/disclosure";

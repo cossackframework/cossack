@@ -1,6 +1,5 @@
 import type { GlobalAttributes } from "../native-attributes";
-import { html, component, ifDefined } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, component, ifDefined } from "@cossackframework/core";
 import { Icon } from "../icons/Icon";
 import type { IconEntry } from "@cossackframework/solar-icons/types";
 import { InfoCircleIcon } from "@cossackframework/solar-icons/info-circle";

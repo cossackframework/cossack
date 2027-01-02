@@ -9,9 +9,11 @@ import {
   Server,
   State,
   server$,
+  input,
+  component,
+  html,
+  repeat,
 } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { component, html, repeat } from '@cossackframework/renderer';
 import { CommandPalette } from '@cossackframework/ui/blocks';
 import { AddSquareIcon } from '@cossackframework/solar-icons/add-square';
 import { CheckCircleIcon } from '@cossackframework/solar-icons/check-circle';

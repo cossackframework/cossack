@@ -39,7 +39,8 @@ it('hydrates native Attachment actions, decorative previews and explicit localiz
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component,preventDefault} from '@cossackframework/renderer';
+import { html, component, preventDefault } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Attachment} from '@cossackframework/ui';
 const template=${templateSource};
 const container=document.querySelector('#app'),initial=[...container.querySelectorAll('#attachment,#remove')];let props={};

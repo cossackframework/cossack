@@ -2,10 +2,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
 import { findRemovedImports } from './removed-exports.js';
+import { folderOfFlatPage } from './route-codegen.js';
 import { cossackSecurityPlugin, findComponentMistakes, findTemplateEndpoint, findUncheckedServerMethods, findUndecoratedHandlers, type ComponentMistake } from './vite-security-plugin.js';
 
+export { importsFromCore } from './removed-exports.js';
+
 export interface BrowserCodeProblem {
-  code: ComponentMistake['code'] | 'COSSACK_EXPORT_REMOVED' | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_ENDPOINT_FORM' | 'COSSACK_METHOD_REMOVED' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
+  code: ComponentMistake['code'] | 'COSSACK_EXPORT_REMOVED' | 'COSSACK_PAGE_FILE_FLAT' | 'COSSACK_PAGE_NOT_A_CLASS' | 'COSSACK_ENDPOINT_FORM' | 'COSSACK_METHOD_REMOVED' | 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
   severity: 'error' | 'warning';
   message: string;
   file: string;
@@ -57,9 +60,12 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
   const outdated = new Set<string>();
   for (const file of scriptsIn(join(root, 'src'))) {
     const source = readFileSync(file, 'utf8');
+    const path = relative(root, file).replace(/\\/g, '/');
+    const folder = folderOfFlatPage(path, source);
+    if (folder) diagnostics.push({ code: 'COSSACK_PAGE_FILE_FLAT', severity: 'error', message: `A page is the index.ts of a folder. Move this file to ${folder}, and add one ../ to its relative imports.`, file: path });
     for (const { message, offset } of findRemovedImports(source)) {
       outdated.add(file);
-      diagnostics.push({ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', message, file: relative(root, file).replace(/\\/g, '/'), line: source.slice(0, offset).split('\n').length });
+      diagnostics.push({ code: 'COSSACK_EXPORT_REMOVED', severity: 'error', message, file: path, line: source.slice(0, offset).split('\n').length });
     }
   }
   const queue = [...scriptsIn(join(root, 'src/pages')), ...scriptsIn(join(root, 'src/client')), join(root, 'src/App.ts')].filter(file => existsSync(file));

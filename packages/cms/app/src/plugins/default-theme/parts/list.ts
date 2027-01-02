@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from '@cossackframework/renderer';
+import { html, type TemplateResult } from '@cossackframework/core';
 import type { ArchiveView, EntryView, Paging } from '@cossackframework/cms';
 import { image } from './media';
 

@@ -45,8 +45,7 @@ export function register(context: PluginContext) {
       : draft);
 }
 `,
-    'ui.ts': `import { Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    'ui.ts': `import { Component, Cossack, html } from '@cossackframework/core';
 
 @Component()
 export class Notice extends Cossack<{ block: { data: { text?: string } } }> {
@@ -57,9 +56,7 @@ export class Notice extends Cossack<{ block: { data: { text?: string } } }> {
 
 export const blocks = { notice: Notice };
 `,
-    [`pages/dashboard/${name}/index.ts`]: `import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { component, html, repeat } from '@cossackframework/renderer';
+    [`pages/dashboard/${name}/index.ts`]: `import { Cossack, Page, Server, State, input, component, html, repeat } from '@cossackframework/core';
 import { Button, Input } from '@cossackframework/ui';
 import { pageHeader } from '@cossackframework/ui/blocks';
 
@@ -132,7 +129,7 @@ export default function head({ helpers }: HeadContext): HeadValue {
 }
 `;
 
-const entryTemplate = `import { html, type TemplateResult } from '@cossackframework/renderer';
+const entryTemplate = `import { html, type TemplateResult } from '@cossackframework/core';
 import type { EntryContext } from '@cossackframework/cms';
 
 export default function entry({ entry, helpers }: EntryContext): TemplateResult {
@@ -166,7 +163,7 @@ export function themeFiles({ name, compatibility, parent }) {
     'assets/logo.svg': logo(title),
   };
   if (parent) return files;
-  files['templates/layout.ts'] = `import { html, type TemplateResult } from '@cossackframework/renderer';
+  files['templates/layout.ts'] = `import { html, type TemplateResult } from '@cossackframework/core';
 import { presetStyle, type LayoutContext } from '@cossackframework/cms';
 
 export default function layout({ site, content, helpers }: LayoutContext): TemplateResult {
@@ -184,7 +181,7 @@ export default function layout({ site, content, helpers }: LayoutContext): Templ
   </div>\`;
 }
 `;
-  files['templates/archive.ts'] = `import { html, type TemplateResult } from '@cossackframework/renderer';
+  files['templates/archive.ts'] = `import { html, type TemplateResult } from '@cossackframework/core';
 import type { ArchiveContext } from '@cossackframework/cms';
 
 export default function archive({ view }: ArchiveContext): TemplateResult {

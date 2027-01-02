@@ -31,7 +31,8 @@ it('preserves decorative loading shapes, native card slots and descriptive text 
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Skeleton,Card,CardHeader,CardBody,CardFooter,Badge,Kbd} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#card');let props={};window.actions=0;window.targets=[];
 function current(){return {...props,capture:event=>window.targets.push(event.currentTarget.tagName+'#'+event.currentTarget.id),action:()=>window.actions++};}

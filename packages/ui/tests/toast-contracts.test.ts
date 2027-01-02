@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, renderToString, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Toaster, createToastStore, toastStore, toast } from '../src/components/Toast';
 
 afterEach(() => vi.unstubAllGlobals());

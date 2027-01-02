@@ -1,7 +1,6 @@
-import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, State, flash, flashed, type HeadValue, html, component } from '@cossackframework/core';
 import { settingsSectionHref } from '#app/cms/settings-search';
 import { Badge, Card, CardBody, CardHeader } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { cachePurge, isCmsError, PERMISSIONS, type CacheHold } from '@cossackframework/cms';
 import { cacheHoldSeconds, isSameOriginPost } from '@cossackframework/cms/internal';
 import type { PurgeRecord } from '@cossackframework/cms/server';

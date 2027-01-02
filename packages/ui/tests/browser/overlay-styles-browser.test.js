@@ -21,7 +21,8 @@ async function open(name, style, plugins) {
   await fs.writeFile(path.join(app, 'main.js'), `
 import './style.css';
 import { Accordion, AlertDialog, Breadcrumb, Drawer, DropdownMenu, HoverCard, NavigationMenu, Pagination, Popover, Sheet, Sidebar, Tabs } from '@cossackframework/ui';
-import { html, component, render } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 const items = [{ label: 'Edit' }, { label: 'Copy', disabled: true }, { separator: true }, { label: 'Delete', destructive: true }];
 const nav = [{ value: 'home', label: 'Home', href: '#home', active: true }, { value: 'team', label: 'Team', children: [{ value: 'people', label: 'People', href: '#people' }] }];
 const footer = html\`<span class="group-[.is-collapsed]:hidden">Cossack</span>\`;

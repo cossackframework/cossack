@@ -31,7 +31,8 @@ it('hydrates date values and navigates bounded calendars with keyboard and nativ
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Calendar,DatePicker} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#due'),day=container.querySelector('[data-date="2024-02-29"]');
 let cal={},picker={};window.dates=[];window.picks=[];window.native=[];window.calAccept=true;

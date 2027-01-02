@@ -1,5 +1,4 @@
-import { Client, ClientState, Component, Cossack, getTabbable } from '@cossackframework/core';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { Client, ClientState, Component, Cossack, getTabbable, component, html, type TemplateResult } from '@cossackframework/core';
 import { AlertDialog, Badge, DropdownMenu, Icon } from '@cossackframework/ui';
 import { blockId, type BlockDeclaration } from '@cossackframework/cms';
 import {

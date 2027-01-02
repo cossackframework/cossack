@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { component, html, render } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { render } from '@cossackframework/renderer';
 import { Combobox } from '../src/components/Combobox';
 import { Popover } from '../src/components/Popover';
 

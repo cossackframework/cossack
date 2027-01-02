@@ -1,7 +1,5 @@
-import { Client, ClientState, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Client, ClientState, Cossack, Page, Server, State, type HeadValue, input, component, html, repeat } from '@cossackframework/core';
 import { Button, Card, CardBody, CardHeader, Field, IconPicker, Input } from '@cossackframework/ui';
-import { component, html, repeat } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
 import { applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardMenuProblems, DASHBOARD_MENU_LIMITS, type DashboardMenu, type DashboardMenuLink } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';

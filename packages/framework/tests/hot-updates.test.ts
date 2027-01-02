@@ -11,7 +11,7 @@ const inspect = (code: string) => (plugin.api as HotModuleApi).inspectHotModule(
 
 const page = ({ imports = '', state = '0', render = 'one', click = 'this.count++', load = '1', mount = '', extra = '' } = {}) => `import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
 ${imports}
-import { html } from '@cossackframework/renderer';
+import { html } from '@cossackframework/core';
 ${extra}
 @Page()
 export default class Home extends Cossack {

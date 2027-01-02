@@ -1,6 +1,5 @@
 import type { TextareaAttributes } from "../native-attributes";
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 export type TextareaProps = TextareaAttributes & {
     /** "error" shows a red border. */

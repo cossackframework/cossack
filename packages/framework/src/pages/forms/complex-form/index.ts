@@ -1,6 +1,4 @@
-import { ActionValidationError, Cossack, createForm, Page, Server } from '@cossackframework/core';
-import { input, type InputOf } from '@cossackframework/core/input';
-import { component, html } from '@cossackframework/renderer';
+import { ActionValidationError, Cossack, createForm, Page, Server, input, type InputOf, component, html } from '@cossackframework/core';
 import { Alert, Button, Field, Form, Input } from '@cossackframework/ui';
 
 const contact = input.object({

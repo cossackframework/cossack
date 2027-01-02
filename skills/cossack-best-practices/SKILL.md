@@ -142,7 +142,7 @@ These are global functions on the server. Do not import them.
 ## Templates
 
 ```typescript
-import { html, component } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
 
 html`
     <p>${this.message}</p>

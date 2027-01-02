@@ -1,5 +1,4 @@
-import { html, live, repeat, ifDefined } from '@cossackframework/renderer';
-import { Cossack, Component, Client, ClientState } from '@cossackframework/core';
+import { Cossack, Component, Client, ClientState, html, live, repeat, ifDefined } from '@cossackframework/core';
 import { DialogController, type DialogControlProps } from '../internal/dialog';
 import { ControlledValue } from '../native-attributes';
 

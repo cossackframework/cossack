@@ -31,7 +31,8 @@ it('preserves typography native variants and Item child actions through hydratio
 `);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';
-import {html,hydrate,render,component} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render } from '@cossackframework/renderer';
 import {Typography,Item} from '@cossackframework/ui';
 const template=${templateSource},container=document.querySelector('#app'),initial=container.querySelector('#row');let props={};window.actions=0;window.submissions=0;window.targets=[];
 function current(){return {...props,capture:event=>window.targets.push(event.currentTarget.tagName+'#'+event.currentTarget.id),action:()=>window.actions++,submit:event=>{event.preventDefault();window.submissions++;}};}

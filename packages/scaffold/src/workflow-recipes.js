@@ -2,7 +2,7 @@ export function workflowsRecipeFiles() {
   return {
     'src/workflows.json': JSON.stringify([{ name: 'approval', version: 1, binding: 'WORKFLOWS', className: 'ApprovalWorkflow' }], null, 2) + '\n',
     'src/workflows/approval.ts': `import { defineWorkflow } from '@cossackframework/core/workflows';
-import { input as schema } from '@cossackframework/core/input';
+import { input as schema } from '@cossackframework/core';
 
 export const approvalWorkflow = defineWorkflow({
   name: 'approval', version: 1,

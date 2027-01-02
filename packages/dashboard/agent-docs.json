@@ -31,7 +31,7 @@
         {
           "id": "dashboard-resources",
           "language": "typescript",
-          "source": "// src/dashboard.config.ts\nimport { defineResource, type DashboardConfig } from '@cossackframework/dashboard';\nimport { input } from '@cossackframework/core/input';\nimport { User } from '@cossackframework/database/tables';\n\nexport const dashboard: DashboardConfig = {\n    resources: [\n        defineResource(User, {\n            name: 'people',\n            columns: ['email', 'name'],\n            form: ['name'],\n            search: ['email', 'name'],\n            fields: { name: { hint: 'The name on the page.', schema: input.string({ maxLength: 80 }) } },\n            can: { create: false, delete: false },\n        }),\n    ],\n};\n"
+          "source": "// src/dashboard.config.ts\nimport { defineResource, type DashboardConfig } from '@cossackframework/dashboard';\nimport { input } from '@cossackframework/core';\nimport { User } from '@cossackframework/database/tables';\n\nexport const dashboard: DashboardConfig = {\n    resources: [\n        defineResource(User, {\n            name: 'people',\n            columns: ['email', 'name'],\n            form: ['name'],\n            search: ['email', 'name'],\n            fields: { name: { hint: 'The name on the page.', schema: input.string({ maxLength: 80 }) } },\n            can: { create: false, delete: false },\n        }),\n    ],\n};\n"
         }
       ]
     }

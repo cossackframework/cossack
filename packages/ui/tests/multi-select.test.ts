@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { MultiSelect } from '../src/components/MultiSelect';
 
 it('renders labeled tag controls, stable ARIA relationships and repeated form values',()=>{

@@ -1,5 +1,4 @@
-import { Cossack, Page, ClientState, PreventNavigation, html, Client } from '@cossackframework/core';
-import { component } from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, PreventNavigation, html, Client, component } from '@cossackframework/core';
 import { Alert, AlertDialog, Input, Typography } from '@cossackframework/ui';
 
 @Page()

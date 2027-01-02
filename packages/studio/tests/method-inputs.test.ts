@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isActionValidationError } from '@cossackframework/core/input';
+import { isActionValidationError } from '@cossackframework/core';
 import { describe, expect, it } from 'vitest';
 import { findUncheckedServerMethods } from '../../framework/src/vite-security-plugin';
 import { cellValue, filters, insertCells, rowKey, rowKeys, sort } from '../app/src/studio-input';

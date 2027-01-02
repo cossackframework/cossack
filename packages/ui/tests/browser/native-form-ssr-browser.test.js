@@ -37,7 +37,8 @@ it('serves native values without JS and hydrates controls with typed UI controls
     for (const name of ['renderer','core','ui']) await fs.symlink(path.join(repository,'packages',name),path.join(scope,name),'dir');
     await fs.writeFile(path.join(root, 'index.html'), `<html><body><main id="app">${minifyHtml(renderToString(template(value, 'b&c'), { hydrate: true }))}</main><script type="module" src="/main.js"></script></body></html>`);
     await fs.writeFile(path.join(root, 'main.js'), `
-import {html,hydrate,render,component,renderToString} from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/core';
+import { hydrate, render, renderToString } from '@cossackframework/renderer';
 import {Textarea,NativeSelect,InputGroup,PasswordInput} from '@cossackframework/ui';
 const template=${templateSource};
 try { renderToString(html\`<p>Example</p>\`); } catch(error) { window.ssrError=error.message; }

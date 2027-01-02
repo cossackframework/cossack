@@ -1,6 +1,5 @@
 import type { RangeAttributes } from "../native-attributes";
-import { html, live } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, live } from "@cossackframework/core";
 
 export type SliderProps = RangeAttributes & {
     /** Controlled value. */

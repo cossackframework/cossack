@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, Server, type Middleware } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, type Middleware, html } from '@cossackframework/core';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 import { computeRouteIds } from '../src/route-ids';
 

@@ -1,9 +1,7 @@
-import { cookie, Cossack, Page, State, Server, Client, createRef, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Cossack, Page, State, Server, Client, createRef, type HeadValue, input, html, component, type TemplateResult } from '@cossackframework/core';
 import { bulkBar } from '#app/dashboard/bulk';
 import { listFilters, listFooter, listTable } from '#app/dashboard/list-table';
 import { Avatar, AvatarGroup, HoverCard, Icon, NativeSelect, AlertDialog, Tooltip, Button, Input } from '@cossackframework/ui';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, mediaUrl, recordTitle, translationGroupOf, type EntryAction, type EntryColumn, type FieldFilter, type ListFilter, type RecordShape } from '@cossackframework/cms';
 import { ENTRY_ACTION_IDS, entryAuthors, evaluateRule, languageName, participantColor, type BuiltinEntryAction } from '@cossackframework/cms/internal';
 import { duplicateEntry, importEntries, importItems, listExtras, routeResource, runEntryCommand, termOptions, type ImportReport } from '#app/cms/content';

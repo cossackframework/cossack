@@ -1,5 +1,4 @@
-import { Cossack, Page } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Cossack, Page, component, html } from '@cossackframework/core';
 import { Button, Input, Label, Typography } from '@cossackframework/ui';
 
 @Page({ transport: 'http' })

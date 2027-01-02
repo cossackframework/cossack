@@ -1,5 +1,4 @@
-import { Component, Cossack } from '@cossackframework/core';
-import { component, html } from '@cossackframework/renderer';
+import { Component, Cossack, component, html } from '@cossackframework/core';
 import { KeyIcon } from '@cossackframework/solar-icons/key';
 import { Badge, Checkbox, Icon, Tooltip } from '@cossackframework/ui';
 import type { StudioObject, StudioSchema } from '../../../../src/lib/schema-types';

@@ -1,15 +1,4 @@
-import { Cossack, Page, ClientState, Client } from '@cossackframework/core';
-import {
-    html,
-    component,
-    type TemplateResult,
-    repeat,
-    ifDefined,
-    guard,
-    cache,
-    join,
-    key,
-} from '@cossackframework/renderer';
+import { Cossack, Page, ClientState, Client, html, component, type TemplateResult, repeat, ifDefined, guard, cache, join, key } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
 @Page({

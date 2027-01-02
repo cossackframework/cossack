@@ -380,8 +380,7 @@ async function writeReleaseComposition(projectDir) {
   }
   const directory = path.join(projectDir, 'src/pages/release-stripping');
   await fs.mkdir(directory, { recursive: true });
-  await fs.writeFile(path.join(directory, 'index.ts'), `import { Cossack, Page, Server } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  await fs.writeFile(path.join(directory, 'index.ts'), `import { Cossack, Page, Server, html } from '@cossackframework/core';
 @Page({transport:'http'})
 export default class ReleaseStrippingPage extends Cossack {
   @Server() async serverSecret() { return 'COSSACK_RELEASE_SERVER_ONLY_SENTINEL_090'; }
@@ -434,8 +433,7 @@ async function verifyScaffoldApplications(temporaryRoot, minimalProjectDir, tarb
   await fs.mkdir(typedSsgPageDirectory, { recursive: true });
   await fs.writeFile(
     path.join(typedSsgPageDirectory, 'index.ts'),
-    `import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+    `import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page({ transport: 'http', ssg: true })
 export default class PackagingSsgPage extends Cossack {

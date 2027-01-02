@@ -1,5 +1,4 @@
-import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { html, component, type TemplateResult } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, type HeadValue, html, component, type TemplateResult } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
 @Page({ transport: 'http' })
@@ -23,7 +22,7 @@ export default class OptionalSegmentPage extends Cossack {
             <div>
                 <h1 data-testid="optional-title">${id ? `Post ${id}` : 'All posts'}</h1>
                 <p>
-                    <code>src/pages/optional-segment/[[id]].ts</code> answers this URL with and without the last segment.
+                    <code>src/pages/optional-segment/[[id]]/index.ts</code> answers this URL with and without the last segment.
                 </p>
                 <nav class="flex gap-4 my-5">
                     <a href="/optional-segment" data-testid="optional-all">All posts</a>

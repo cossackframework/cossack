@@ -1,4 +1,4 @@
-import { input, type InputSchema } from '@cossackframework/core/input';
+import { input, type InputSchema } from '@cossackframework/core';
 import type {
   BrowseFilterOperator,
   BrowseSort,

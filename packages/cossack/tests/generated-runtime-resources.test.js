@@ -66,7 +66,7 @@ it('gives the models of an application list and form screens in the dashboard', 
   await fs.writeFile(index, `import { Category, DailyNote, Product } from './shop';\nexport { Category, DailyNote, Product } from './shop';\n${source.replace(/(export const models[^=]*= \[)/, '$1Category, Product, DailyNote, ')}`);
   const configFile = path.join(root, 'src/dashboard.config.ts');
   await fs.writeFile(configFile, (await fs.readFile(configFile, 'utf8'))
-    .replace("import type { DashboardConfig } from '@cossackframework/dashboard';", "import { defineResource, type DashboardConfig } from '@cossackframework/dashboard';\nimport { input } from '@cossackframework/core/input';\nimport { Category, DailyNote, Product } from '@/models';")
+    .replace("import type { DashboardConfig } from '@cossackframework/dashboard';", "import { defineResource, type DashboardConfig } from '@cossackframework/dashboard';\nimport { input } from '@cossackframework/core';\nimport { Category, DailyNote, Product } from '@/models';")
     .replace('export const dashboard: DashboardConfig = {\n', `export const dashboard: DashboardConfig = {\n${RESOURCES}`));
   await cossack(root, ['migration', 'generate', 'shop']);
   await cossack(root, ['migration', 'up', '--json']);

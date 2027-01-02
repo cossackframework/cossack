@@ -1,4 +1,4 @@
-import { component, html, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, unsafeHTML, type TemplateResult } from '@cossackframework/core';
 import { Turnstile } from '@cossackframework/ui';
 import type { CommentFormView, CommentView, CommentsView } from '@cossackframework/cms';
 

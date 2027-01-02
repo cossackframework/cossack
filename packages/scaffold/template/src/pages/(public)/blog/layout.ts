@@ -1,6 +1,5 @@
-import { Cossack, Page } from '@cossackframework/core';
+import { Cossack, Page, component, html } from '@cossackframework/core';
 import { Breadcrumb, type BreadcrumbItem } from '@cossackframework/ui';
-import { component, html } from '@cossackframework/renderer';
 
 function breadcrumbFor(pathname: string): { postTitle: string; items: BreadcrumbItem[] } {
     const slug = pathname.replace(/\/+$/, '').replace(/^\/blog\/?/, '');

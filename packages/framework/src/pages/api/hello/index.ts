@@ -1,4 +1,4 @@
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { defineApi } from '@cossackframework/framework/api';
 
 export const GET = defineApi({

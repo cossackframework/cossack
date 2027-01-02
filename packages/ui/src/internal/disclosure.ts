@@ -1,4 +1,4 @@
-import { PreventDefaultResult, preventDefault, isTemplateResult, type ReactiveControllerHost, type TemplateResult } from '@cossackframework/renderer';
+import { PreventDefaultResult, preventDefault, isTemplateResult, type ReactiveControllerHost, type TemplateResult } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, ControlEvent } from '../native-attributes';
 
 export type DisclosureTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'disabled' | '?disabled' | 'aria-expanded' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>;

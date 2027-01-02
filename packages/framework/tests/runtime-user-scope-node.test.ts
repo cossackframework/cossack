@@ -2,8 +2,7 @@ import 'reflect-metadata';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { Cossack, Page, Server, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, Page, Server, State, html } from '@cossackframework/core';
 import { createNodeAdapter } from '../../node-adapter/src/adapter';
 
 const { registry } = vi.hoisted(() => ({

@@ -1,5 +1,4 @@
-import { html } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Cossack, Component, html } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 type SeparatorAttributes<Element extends HTMLElement> = Omit<GlobalAttributes<Element>, 'role' | 'tabindex' | 'aria-hidden' | 'aria-orientation' | 'aria-valuenow' | 'aria-valuemin' | 'aria-valuemax'>;

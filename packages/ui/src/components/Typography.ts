@@ -1,6 +1,5 @@
 import type { GlobalAttributes, QuoteAttributes, OrderedListAttributes } from "../native-attributes";
-import { html, IfDefinedResult } from "@cossackframework/renderer";
-import { Cossack, Component } from "@cossackframework/core";
+import { Cossack, Component, html, IfDefinedResult } from "@cossackframework/core";
 
 type TextAttributes<Element extends HTMLElement> = GlobalAttributes<Element> & {
     cite?: never; start?: never; reversed?: never; '?reversed'?: never; type?: never;

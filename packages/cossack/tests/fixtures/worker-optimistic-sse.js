@@ -40,7 +40,7 @@ export async function writeWorkerOptimisticSse(root) {
   `);
   await write('src/pages/resource-check/optimistic-sse/index.ts', `
     import { Cossack, Page, State, ClientState, Client, Server, Optimistic, optimistic, input, rpc$, ClientVisibleError } from '@cossackframework/core';
-    import { html } from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import { read, commit, replace, waitForRelease } from '../../../private-sse-optimistic';
     @Page({transport:'sse'}) export default class OptimisticSse extends Cossack {
       @State() count=0;

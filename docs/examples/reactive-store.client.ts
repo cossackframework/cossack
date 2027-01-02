@@ -1,5 +1,4 @@
-import { ClientState, Cossack, createStore, connectStore } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { ClientState, Cossack, createStore, connectStore, html } from '@cossackframework/core';
 
 export const messages = createStore<string[]>([]);
 export function showMessage(message: string) { messages.update(current => [...current, message]); }

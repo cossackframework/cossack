@@ -1,5 +1,4 @@
-import { html } from "@cossackframework/renderer";
-import { Cossack, Component, createRef, type RefObject } from "@cossackframework/core";
+import { Cossack, Component, createRef, type RefObject, html } from "@cossackframework/core";
 import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type SheetProps = DialogControlProps & {

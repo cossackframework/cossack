@@ -1,6 +1,4 @@
-import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
-import { component, html } from '@cossackframework/renderer';
+import { Client, Cossack, Page, Server, State, type HeadValue, input, component, html } from '@cossackframework/core';
 import { Button, Card, CardBody, CardHeader, Checkbox, Field, Input, Textarea } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import { isCmsError, type RecordShape } from '@cossackframework/cms';

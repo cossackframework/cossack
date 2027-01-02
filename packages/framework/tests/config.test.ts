@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { input } from '@cossackframework/core/input';
+import { input } from '@cossackframework/core';
 import { config, defineConfig, env, runWithConfig, buildConfig, binding, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
 
 const sampleStore: ConfigStore = {

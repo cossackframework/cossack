@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString, html } from '@cossackframework/renderer';
+import { component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Carousel, type CarouselProps, type CarouselSlide } from '../src/components/Carousel';
 const slides: readonly CarouselSlide[] = [{value:'a',label:'First card',content:html`<button>Action</button>`},{value:'b',label:'Second card',content:'Second'}];
 const props:CarouselProps={id:'gallery',label:'Examples',slides};

@@ -37,8 +37,7 @@ Without Tailwind, import `tokens.css` in place of `theme.css`. The components lo
 ## 3. Add a demo page
 
 ```ts
-import { Cossack, Page, ClientState, Client } from "@cossackframework/core";
-import { html, component } from "@cossackframework/renderer";
+import { Cossack, Page, ClientState, Client, html, component } from "@cossackframework/core";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 import { Button, Input, Label, Card, Icon } from "@cossackframework/ui";
 import { notice } from "@cossackframework/ui/blocks";

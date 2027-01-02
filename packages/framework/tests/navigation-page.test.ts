@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, State, html } from '@cossackframework/core';
 import { __parseWire } from '@cossackframework/core/internal';
-import { html } from '@cossackframework/renderer';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));

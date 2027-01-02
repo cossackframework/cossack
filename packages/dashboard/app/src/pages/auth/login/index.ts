@@ -1,7 +1,5 @@
-import { cookie, Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { cookie, Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError, type HeadValue, input, html, component, unsafeHTML } from '@cossackframework/core';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
-import { html, component, unsafeHTML } from '@cossackframework/renderer';
 import { authSessions, beginTwoFactor, completePasskeySignIn, createSession, loginUser, passkeySignIn, registrationOpen, requestMagicLink, twoFactorAvailable, TWO_FACTOR_COOKIE } from '#app/auth';
 import { loginInput, magicLinkInput, returnPath, type LoginInput, type MagicLinkInput } from '#app/auth-input';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';

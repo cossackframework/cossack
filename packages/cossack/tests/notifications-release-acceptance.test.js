@@ -30,7 +30,7 @@ export const POST=defineApi({handler:async({c}:any)=>{const data=await c.req.jso
 export const GET=defineApi({handler:async({c}:any)=>c.json(await createNotifications(c.env).list(owner(c)))});
 export const PATCH=defineApi({handler:async({c}:any)=>{const data=await c.req.json();return c.json({changed:await createNotifications(c.env).setRead(data.id,owner(c),data.read)});}});`);
   await fs.writeFile(path.join(root, 'notifications-types.ts'), `import {createNotificationRuntime,defineNotificationTemplate,notificationHtml,MemoryNotificationStore} from '@cossackframework/core/notifications';
-import {input} from '@cossackframework/core/input';import {createSqlNotificationStore,createCloudflareNotificationEmailProvider} from '@cossackframework/framework/notifications';
+import { input } from '@cossackframework/core';import {createSqlNotificationStore,createCloudflareNotificationEmailProvider} from '@cossackframework/framework/notifications';
 const runtime=createNotificationRuntime({namespace:'test',store:new MemoryNotificationStore(),dispatch:async()=>{},preferences:()=>true,templates:{notice:defineNotificationTemplate({schema:input.object({value:input.string()}),render(data){return{subject:'Notice',text:data.value,html:notificationHtml\`<p>\${data.value}</p>\`};}})}});
 void runtime.enqueue('notice',{value:'ok'},{recipient:{tenantId:'tenant',userId:'user'},channel:'in-app'});void createSqlNotificationStore;void createCloudflareNotificationEmailProvider;
 // @ts-expect-error Invalid template name.

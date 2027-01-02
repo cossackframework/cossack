@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuth } from '../../auth/src';
-import { Cossack, CossackService, Inject, Page, RateLimit, Server, Service, State } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Cossack, CossackService, Inject, Page, RateLimit, Server, Service, State, html } from '@cossackframework/core';
 import { defineApi } from '../src/api';
 import { defineMcp } from '../src/mcp';
 

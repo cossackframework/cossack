@@ -1,5 +1,5 @@
 import { Textarea, Button, type TextareaProps, type ButtonProps } from '@cossackframework/ui';
-import { component, live, ifDefined } from '@cossackframework/renderer';
+import { component, live, ifDefined } from '@cossackframework/core';
 const text: TextareaProps = {
     rows: 6, cols: 80, minlength: 2, maxlength: 1000, wrap: 'soft',
     '.value': live('message'), disabled: false, required: true,

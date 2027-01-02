@@ -24,7 +24,7 @@ Without Tailwind, import `tokens.css` in place of `theme.css`.
 ## Usage
 
 ```ts
-import { component, html } from "@cossackframework/renderer";
+import { component, html } from "@cossackframework/core";
 import { Button, Input, Icon } from "@cossackframework/ui";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 

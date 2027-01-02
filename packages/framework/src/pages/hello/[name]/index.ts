@@ -1,6 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
-import { Cossack, isServer, Page, Server, State, HeadTag, HeadContext, HeadValue } from '@cossackframework/core';
+import { Cossack, isServer, Page, Server, State, HeadTag, HeadContext, HeadValue, component, html, type TemplateResult } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
 const loggingMiddleware: MiddlewareHandler = async (c, next) => {

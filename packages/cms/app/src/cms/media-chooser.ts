@@ -1,4 +1,4 @@
-import { component, html, type TemplateResult } from '@cossackframework/renderer';
+import { component, html, type TemplateResult } from '@cossackframework/core';
 import { Button, Modal, Input, NativeSelect } from '@cossackframework/ui';
 import { mediaKind } from '@cossackframework/cms';
 import type { MediaPreview } from './field-controls';

@@ -71,8 +71,7 @@ Declare the block in [the manifest](/docs/cms/manifest.md#blocks):
 Export its component from `ui.ts`. The key is the part of the name after the slash:
 
 ```ts
-import { Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Component, Cossack, html } from '@cossackframework/core';
 import type { RenderedBlock, ThemeHelpers } from '@cossackframework/cms';
 
 @Component()

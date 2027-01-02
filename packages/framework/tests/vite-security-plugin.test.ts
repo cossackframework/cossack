@@ -1030,8 +1030,7 @@ export class TestPage extends Cossack {
 
     it('should handle the counter-http pattern', () => {
       const code = `
-import { Cossack, Page, Server, State } from "@cossackframework/core";
-import { html } from "@cossackframework/renderer";
+import { Cossack, Page, Server, State, html } from "@cossackframework/core";
 
 @Page({
     transport: 'http'
@@ -1486,8 +1485,7 @@ export class B extends Cossack {}`;
   it('integration: real ssg-demo/users/[username] shape — class methods stripped AND generateStaticParams stripped', () => {
 
     const code = `
-import { Cossack, Page, State } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, State, html, component } from '@cossackframework/core';
 import { Layout } from '@/components/Layout';
 
 @Page({
@@ -2058,7 +2056,7 @@ describe('server-only module detection', () => {
     });
 
     it('does NOT flag a plain module with no server-only imports', () => {
-      const p = track(tempFile('util.ts', `import { html } from '@cossackframework/renderer';\nexport const greet = () => 'hi';\n`));
+      const p = track(tempFile('util.ts', `import { html } from '@cossackframework/core';\nexport const greet = () => 'hi';\n`));
       expect(isServerOnlyModule(p)).toBe(false);
     });
   });
@@ -2599,8 +2597,7 @@ describe('server-only application folders in the browser build', () => {
 });
 
 describe('methods a client method passes although the browser build strips them', () => {
-  const page = (body: string, extra = '') => `import { Cossack, Page, Server, Client } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+  const page = (body: string, extra = '') => `import { Cossack, Page, Server, Client, html } from '@cossackframework/core';
 @Page()
 export default class Rows extends Cossack {
   items = [1, 2];

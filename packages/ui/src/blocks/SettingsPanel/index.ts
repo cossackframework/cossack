@@ -1,5 +1,4 @@
-import { html, component, repeat, live } from '@cossackframework/renderer';
-import { Cossack, Component, ClientState, Client, createRef } from '@cossackframework/core';
+import { Cossack, Component, ClientState, Client, createRef, html, component, repeat, live } from '@cossackframework/core';
 import { Card } from '../../components/Card.js';
 import { Switch } from '../../components/Switch.js';
 import { Input } from '../../components/Input.js';

@@ -1,6 +1,5 @@
-import { Cossack, Page, Server, server$, ClientVisibleError, createForm, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, Server, server$, ClientVisibleError, createForm, type HeadValue, html, component } from '@cossackframework/core';
 import { Field, Input, Button, Alert, Turnstile } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { requestPasswordReset } from '#app/auth';
 import { resetRequestInput, type ResetRequestInput } from '#app/auth-input';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';

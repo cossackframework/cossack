@@ -1,6 +1,5 @@
-import { Client, ClientState, Cossack, Inject, Page } from '@cossackframework/core';
+import { Client, ClientState, Cossack, Inject, Page, component, html } from '@cossackframework/core';
 import { Button, Icon, Input } from '@cossackframework/ui';
-import { component, html } from '@cossackframework/renderer';
 import { PERMISSIONS } from '@cossackframework/cms';
 import { requireAny } from '#app/cms/guards';
 import { icon } from '#app/cms/icons';

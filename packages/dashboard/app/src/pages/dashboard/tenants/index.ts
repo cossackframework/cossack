@@ -1,7 +1,5 @@
-import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, Server, State, type HeadValue, input, html, component } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import {
     addTenantDomain, addTenantMember, createTenant, listNetworkAdmins, listTenantMembers, listTenants, onMainHost, removeTenantDomain, removeTenantMember,

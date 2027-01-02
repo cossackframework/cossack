@@ -1,6 +1,5 @@
-import { Cossack, Page, server$, type HeadValue } from '@cossackframework/core';
+import { Cossack, Page, server$, type HeadValue, html, component } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
-import { html, component } from '@cossackframework/renderer';
 import { PERMISSIONS, type FieldGroupTarget } from '@cossackframework/cms';
 import { flattenGroupFields } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';

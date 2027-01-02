@@ -81,8 +81,7 @@ Back and forward navigation has no types.
 `this.startViewTransition()` animates a state change on the same page:
 
 ```typescript
-import { Page, Cossack, Client, ClientState } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Page, Cossack, Client, ClientState, html } from '@cossackframework/core';
 
 @Page()
 export default class Tabs extends Cossack {

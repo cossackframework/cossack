@@ -2157,9 +2157,9 @@
    "framework"
   ],
   "messages": [
-   "the code uses a name that does not exist any more. …"
+   "the code uses a name that has another name or path now. …"
   ],
-  "help": "The code imports a name that the package does not have any more, or reads this.env. The message shows the file, the line and what to write now.",
+  "help": "The code imports a name that has another name or path now, or reads this.env. The message shows the file, the line and what to write. cossack upgrade changes the imports that only have another path.",
   "docs": [
    "cossack-cli.md#cossack-check"
   ]
@@ -2883,7 +2883,8 @@
   ],
   "messages": [
    "--… is not an option of …. Options: ….",
-   "Option --… is supported for: …."
+   "Option --… is supported for: ….",
+   "--no-index is only for Markdown pages. A TypeScript page is ….ts."
   ]
  },
  "COSSACK_OPTION_VALUE_REQUIRED": {
@@ -2961,6 +2962,21 @@
   ],
   "messages": [
    "the middleware module of ' + key + ' must default-export an array of middleware.'); middlewares.push(...list); } for (const key of Object.keys(pluginModules).sort()) { const list = pluginModules[key].default; if (!Array.isArray(list)) throw new Error('[Cossack] COSSACK_PLUGIN_MIDDLEWARE_INVALID: ' + key.slice(1) + ' must default-export an array of middleware.'); // Tagged with the plugin's name, so the router runs them only while it is active. const plugin = key.split('/')[3]; middlewares.push(...list.map(middleware => Object.assign((c, next) => middleware(c, next), { cossackPlugin: plugin }))); } export default middlewares;"
+  ]
+ },
+ "COSSACK_PAGE_FILE_FLAT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "a page is the index.ts of a folder, and its relative imports need one more ../ there. …",
+   "[Cossack] COSSACK_PAGE_FILE_FLAT: a page is the index.ts of a folder, and its relative imports need one more ../ there. …",
+   "A page is the index.ts of a folder. Move this file to …, and add one ../ to its relative imports."
+  ],
+  "help": "A page is the index.ts of a folder, such as src/pages/about/index.ts. Move the file to the path in the message, and add one ../ to its relative imports. cossack upgrade does both.",
+  "docs": [
+   "cossack-cli.md#cossack-check",
+   "routing.md"
   ]
  },
  "COSSACK_PAGE_NOT_A_CLASS": {

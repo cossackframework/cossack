@@ -23,7 +23,7 @@ async function renderedControls(file, state) {
 
 it('generated contact button is disabled while the form is sent', async () => {
   for (const pending of [false, true]) {
-    const controls=await renderedControls('src/pages/(public)/contact.ts', {
+    const controls=await renderedControls('src/pages/(public)/contact/index.ts', {
       form:{pending,attributes:{},error:undefined,submitted:false,field:()=>({})},
     });
     expect(controls.find(control=>control.name==='Button' && control.props.type==='submit').props.disabled).toBe(pending);

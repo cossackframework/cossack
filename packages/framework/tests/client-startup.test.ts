@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClientState, Component, Cossack, Page } from '@cossackframework/core';
-import { component, html, renderToString } from '@cossackframework/renderer';
+import { ClientState, Component, Cossack, Page, component, html } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 
 const { registry } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },

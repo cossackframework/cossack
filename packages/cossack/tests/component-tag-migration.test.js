@@ -49,7 +49,7 @@ describe('component tags become component()', () => {
     const tag = 'html`<p><${Card} /></p>`;\n';
     expect(rewrite(tag, "import { html } from '@cossackframework/core';\n").text).toBe("import { component, html } from '@cossackframework/core';\nhtml`<p>${component(Card)}</p>`;\n");
     expect(rewrite(tag, "import {\n  html,\n  nothing,\n} from '@cossackframework/renderer';\n").text).toContain('import {\n  component,\n  html,\n  nothing,\n}');
-    expect(rewrite(tag, '').notes).toEqual(['src/view.ts: Import component from @cossackframework/renderer.']);
+    expect(rewrite(tag, '').notes).toEqual(['src/view.ts: Import component from @cossackframework/core.']);
   });
 
   it('leaves a template with an error alone, and names it', () => {

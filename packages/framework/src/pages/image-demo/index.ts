@@ -1,6 +1,4 @@
-import { Cossack, Page } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
-import { Image } from '@cossackframework/core';
+import { Cossack, Page, html, Image } from '@cossackframework/core';
 
 @Page({ transport: 'http' })
 export default class ImageDemo extends Cossack {

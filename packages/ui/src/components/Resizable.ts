@@ -1,5 +1,4 @@
-import { html, IfDefinedResult } from '@cossackframework/renderer';
-import { Cossack, Component, ClientState, Client } from '@cossackframework/core';
+import { Cossack, Component, ClientState, Client, html, IfDefinedResult } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 import { ControlledValue } from '../native-attributes';
 

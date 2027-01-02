@@ -65,13 +65,13 @@ export async function writeWorkerSchemaAcceptance(root) {
   `);
   await write('src/pages/rpc-policy/schema/layout.ts', `
     import {Cossack,Page} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import {SchemaActions} from '../../../services/SchemaActions';
     @Page({services:[SchemaActions]})export default class SchemaLayout extends Cossack{render(){return html\`\${this.children}\`;}}
   `);
   for(const transport of ['http','sse'])await write(`src/pages/rpc-policy/schema/${transport}/index.ts`, `
     import {Cossack,Page,Server,Client,ClientState,Inject,rpc$,ClientVisibleError} from '@cossackframework/core';
-    import {html} from '@cossackframework/renderer';
+    import { html } from '@cossackframework/core';
     import {contract,persist,type Data} from '../../../../schema-contract';
     import {policy,lookup} from '../../../../post-policy';
     import {SchemaActions} from '../../../../services/SchemaActions';

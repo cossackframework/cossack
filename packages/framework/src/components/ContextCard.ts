@@ -1,5 +1,4 @@
-import { Cossack, Component } from "@cossackframework/core";
-import { html } from "@cossackframework/renderer";
+import { Cossack, Component, html } from "@cossackframework/core";
 
 @Component()
 export class ContextCard extends Cossack {

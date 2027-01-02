@@ -1,6 +1,5 @@
 /** The server and the browser both load this file, so do not use the database here. */
-import { Component, Cossack } from '@cossackframework/core';
-import { html } from '@cossackframework/renderer';
+import { Component, Cossack, html } from '@cossackframework/core';
 import type { PluginHead } from '@cossackframework/cms';
 
 @Component()

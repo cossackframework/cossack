@@ -9,7 +9,7 @@ export async function writeRpcConcurrencyAcceptance(root,adapter) {
  await write('src/private-rpc-audit.ts',`export const audit=new Map<string,{mutations:number,closed:number,disposed:number}>();`);
  await write('src/pages/concurrency/index.ts',`
  import {Cossack,Page,Client,Server,rpc$} from '@cossackframework/core';
- import {html} from '@cossackframework/renderer';
+ import { html } from '@cossackframework/core';
  import {audit} from '../../private-rpc-audit';
  @Page({transport:'http'}) export default class Concurrent extends Cossack {
  private operation?:string;

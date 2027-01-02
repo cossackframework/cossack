@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { Attachment, type AttachmentProps } from '../src/components/Attachment';
 const render = (props: AttachmentProps) => renderToString(component(Attachment, props));
 

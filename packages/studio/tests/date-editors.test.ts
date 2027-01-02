@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { component, renderToString } from '@cossackframework/renderer';
+import { component } from '@cossackframework/core';
+import { renderToString } from '@cossackframework/renderer';
 import { CellEditorSheet } from '../app/src/components/studio/CellEditorSheet';
 import { InsertRowSheet } from '../app/src/components/studio/InsertRowSheet';
 import type { StudioObject } from '../src/lib/schema-types';
