@@ -69,8 +69,8 @@ export default class ClientOnlyModulesExample extends Cossack {
 
                     <p class="text-sm text-muted-foreground">
                         Keep client-only exports out of <code>render()</code>, <code>init()</code>,
-                        and server-side field initializers. Access them from <code>onMount()</code>,
-                        <code>clientInit()</code>, or an <code>@Client()</code> method.
+                        and server-side field initializers. Access them from <code>onMount()</code>
+                        or an <code>@Client()</code> method.
                     </p>
                 </section>
             </main>

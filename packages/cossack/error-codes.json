@@ -2393,6 +2393,19 @@
    "Configure Cloudflare Image Resizing or generate local variants with cossack image optimize."
   ]
  },
+ "COSSACK_INIT_LOADS_DATA": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "….init() only loads …, and nothing else changes …. Read the data with server$: … = server$(async () => …, { initial: … }). Visitors can call the loader without init(), so it checks the access itself."
+  ],
+  "help": "init() only fills state that nothing else changes. Read the data with server$. The loader checks access itself, because a visitor can call it without init().",
+  "docs": [
+   "cossack-cli.md#cossack-check",
+   "server-functions.md"
+  ]
+ },
  "COSSACK_INSPECTION_FAILED": {
   "packages": [
    "cossack"

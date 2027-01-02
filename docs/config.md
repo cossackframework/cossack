@@ -28,20 +28,16 @@ config('search.limits.perPage');   // 20
 | A variable or a secret | `env('SEARCH_URL')` | A file in `src/config/` |
 | A binding, such as a database | [`binding('DB')`](./environment.md) | Your application code |
 
-`config`, `env` and `binding` are global functions, so you do not import them. They exist only on the server: in `@Server` methods, `init()`, middleware and API routes.
+`config`, `env` and `binding` are global functions, so you do not import them. They exist only on the server: in `@Server` methods, `server$` loaders, `init()`, middleware and API routes.
 
 The file must export a function, because Cloudflare variables exist only during a request. The function runs for every request and cannot be async.
 
-Config files are never sent to the browser. To show a value on a page, copy it to `@State` in `init()`:
+Config files are never sent to the browser. To show a value on a page, read it with `server$`:
 
 ```ts
 @Page()
 export default class About extends Cossack {
-    @State() appName = '';
-
-    async init() {
-        this.appName = config('app.name');
-    }
+    appName = server$(() => config('app.name'), { initial: '' });
 
     render() {
         return html`<h1>${this.appName}</h1>`;
@@ -49,7 +45,7 @@ export default class About extends Cossack {
 }
 ```
 
-Never copy a secret to `@State`.
+Never return a secret from a loader.
 
 ## Environment variables
 

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { processMarkdown } from '../src/markdown-processor';
+import { highlightCode, processMarkdown } from '../src/markdown-processor';
 import { cossackPages } from '../src/vite-plugin';
 
 function markdownProject(): string {
@@ -165,10 +165,91 @@ const five = 5;
     expect(highlighted('five')).toBe(true);
     expect(renderedLines.filter(line => line.startsWith(' sh__line--highlighted"'))).toHaveLength(5);
     expect(html).toContain('sh__token--keyword');
-    expect(html).toContain('&#x3C;tag>');
+    expect(html).toContain('&lt;tag&gt;');
     expect(html).not.toContain('highlight-next-line');
     expect(html).not.toContain('highlight-start');
     expect(html).not.toContain('highlight-end');
+  });
+
+  it('keeps GitHub tables, task lists, strikethrough and links', async () => {
+    const { html } = await processMarkdown(`| a | b |
+| :-: | - |
+| ~x~ ~~y~~ | www.example.com/a_b. |
+
+- [ ] open
+- [x] **done**
+
+https://example.com/a(b)?c=d). me@example.com, foo.md and example.com ~200 ms to ~300 ms
+`);
+    expect(html).toContain('<th align="center">a</th>\n<th>b</th>');
+    expect(html).toContain('<td align="center"><del>x</del> <del>y</del></td>');
+    expect(html).toContain('<td><a href="http://www.example.com/a_b">www.example.com/a_b</a>.</td>');
+    expect(html).toContain('<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" disabled> open</li>\n' +
+      '<li class="task-list-item"><input type="checkbox" checked disabled> <strong>done</strong></li>\n</ul>');
+    expect(html).toContain('<p><a href="https://example.com/a(b)?c=d">https://example.com/a(b)?c=d</a>). ' +
+      '<a href="mailto:me@example.com">me@example.com</a>, foo.md and example.com ~200 ms to ~300 ms</p>');
+  });
+
+  it('puts the footnotes that the text uses at the end', async () => {
+    const { html } = await processMarkdown(`## One[^b]
+
+Two[^A] and one again[^b], [^none].
+
+[^a]: First *note*.
+[^b]: Second
+
+    \`\`\`js
+    x
+    \`\`\`
+[^unused]: Nothing
+`);
+    const reference = (id: string, number: number, suffix = '') =>
+      `<sup><a href="#user-content-fn-${id}" id="user-content-fnref-${id}${suffix}" data-footnote-ref="" aria-describedby="footnote-label">${number}</a></sup>`;
+    const back = (id: string, number: string, suffix = '', mark = '↩') =>
+      `<a href="#user-content-fnref-${id}${suffix}" data-footnote-backref="" aria-label="Back to reference ${number}" class="data-footnote-backref">${mark}</a>`;
+    expect(html).toContain(`<h2 id="one">One${reference('b', 1)}</h2>`);
+    expect(html).toContain(`<p>Two${reference('a', 2)} and one again${reference('b', 1, '-2')}, [^none].</p>\n<section data-footnotes="" class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n<li id="user-content-fn-b">\n<p>Second</p>`);
+    expect(html).toContain(`</code></pre>\n${back('b', '1')} ${back('b', '1-2', '-2', '↩<sup>2</sup>')}\n</li>`);
+    expect(html).toContain(`<li id="user-content-fn-a">\n<p>First <em>note</em>. ${back('a', '2')}</p>\n</li>\n</ol>\n</section>`);
+    expect(html).not.toContain('Nothing');
+  });
+
+  it('gives each heading its own id, HTML headings too', async () => {
+    const { html } = await processMarkdown('# A `b()` & c\n\n## Same\n\n<h2 class="x">Same</h2>\n\n<h2 id="own">Same</h2>\n\n> ### Same\n\n## Été 中文\n');
+    expect([...html.matchAll(/ id="([^"]*)"/g)].map(match => match[1])).toEqual(['a-b--c', 'same', 'same-1', 'own', 'same-2', 'été-中文']);
+  });
+
+  it('replaces the text below the contents heading and nests its links', async () => {
+    const { html } = await processMarkdown('# Guide\n\n## Table of contents\n\nOld text\n\n## One [link](/x)\n\n#### Deep\n\n### Mid\n\n## One link\n');
+    expect(html).toContain(`<h2 id="table-of-contents">Table of contents</h2>
+<ul>
+<li><a href="#one-link">One link</a>
+<ul>
+<li>
+<ul>
+<li><a href="#deep">Deep</a></li>
+</ul>
+</li>
+<li><a href="#mid">Mid</a></li>
+</ul>
+</li>
+<li><a href="#one-link-1">One link</a></li>
+</ul>
+<h2 id="one-link">`);
+    expect(html).not.toContain('Old text');
+    expect((await processMarkdown('## Contents\n\nStays')).html).toContain('<p>Stays</p>');
+  });
+
+  it('reads the metadata after a byte order mark and with any line ending', async () => {
+    for (const source of ['\uFEFF---\ntitle: T\n---\n# A', '---\r\ntitle: T\r\n---\r\n# A', '--- \ntitle: T\n--- \n# A']) {
+      expect(await processMarkdown(source)).toEqual({ html: '<h1 id="a">A</h1>\n', frontmatter: { title: 'T' } });
+    }
+    await expect(processMarkdown('---\ntitle: [\n---\n', 'bad.md')).rejects.toThrow('bad.md:1:1: frontmatter <metadata> must be valid YAML metadata');
+  });
+
+  it('highlights code for another processor', () => {
+    expect(highlightCode('a\nb\n', 'ts {2}')).toMatch(/^<pre class="sh-lang--ts"><code class="sh-lang--ts" data-sh-language="ts"><span class="sh__line">.*\n<\/span><\/span><span class="sh__line sh__line--highlighted">/);
+    expect(highlightCode('')).toMatch(/^<pre class="sh-lang--unknown"><code /);
   });
 
   it('handles malformed directives and unknown languages', async () => {

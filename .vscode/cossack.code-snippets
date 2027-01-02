@@ -266,16 +266,25 @@
     ],
     "description": "Add a head() method for metadata"
   },
+  "Cossack Server Data": {
+    "prefix": "cdata",
+    "scope": "typescript",
+    "body": [
+      "${1:items} = server$(async () => {",
+      "  ${2:// Check access, and return the data to show}",
+      "}, { initial: ${3:[]} });"
+    ],
+    "description": "Load data for render() on the server"
+  },
   "Cossack Init Method": {
     "prefix": "cinit",
     "scope": "typescript",
     "body": [
-      "@Server()",
       "async init() {",
-      "  ${1:// Data loading on server}",
+      "  ${1:// Guard, redirect, or fill state that the user edits}",
       "}"
     ],
-    "description": "Add an async init() method"
+    "description": "Add an init() method for guards, redirects and editable state"
   },
   "Cossack OnMount Hook": {
     "prefix": "conmount",
@@ -301,16 +310,15 @@
     "prefix": "cpagedynamic",
     "scope": "typescript",
     "body": [
-      "import { Cossack, Page, Server, HeadContext, HeadValue } from '@cossackframework/core';",
+      "import { Cossack, Page, server$, HeadContext, HeadValue } from '@cossackframework/core';",
       "import { html } from '@cossackframework/renderer';",
       "",
       "@Page({ transport: '${1|http,durable-object,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
-      "  @Server()",
-      "  async init() {",
-      "    const ${3:param} = this.c.req.param('${4:paramName}');",
-      "    ${5:// Load data using param}",
-      "  }",
+      "  ${3:item} = server$(async () => {",
+      "    const ${4:paramName} = this.c.req.param('$4');",
+      "    ${5:// Check access, and return the data to show}",
+      "  }, { initial: null });",
       "",
       "  public head(context: HeadContext): HeadValue {",
       "    return { title: `${6:Title} - \\${this.c.req.param('$4')}` };",

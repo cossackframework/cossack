@@ -15,6 +15,7 @@ export interface SwitchAdapterOptions {
   dryRun?: boolean;
 }
 
+export declare function s3Dependencies(): Record<string, string>;
 export declare function createApp(projectName: string, options?: CreateAppOptions): Promise<{
   status: 'created' | 'cancelled' | 'dry-run';
   changes?: ChangeSet;

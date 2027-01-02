@@ -46,6 +46,6 @@ disconnect();
 
 ## Use browser-only modules
 
-Put the store in a file named `*.client.ts`. The server build replaces its exports with placeholders, so a shared component can import it. Read the exports only in `onMount`, `clientInit` or a client method. If you read one during server rendering, it fails. `export *` is not allowed in such a file.
+Put the store in a file named `*.client.ts`. The server build replaces its exports with placeholders, so a shared component can import it. Read the exports only in `onMount` or a client method. If you read one during server rendering, it fails. `export *` is not allowed in such a file.
 
 Do not create a store in a normal module that the server also loads. All users share it there, so one user can see the data of another.

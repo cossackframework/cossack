@@ -9,14 +9,12 @@ description: "Read route parameters, query strings and headers of the request."
 
 ```typescript
 // src/pages/hello/[name]/index.ts
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, html } from '@cossackframework/core';
 
 @Page()
 export default class Greeting extends Cossack {
-    @State() greeting = '';
-
-    async init() {
-        this.greeting = `Hello, ${this.c.req.param('name')}!`;
+    render() {
+        return html`<p>Hello, ${this.c.req.param('name')}!</p>`;
     }
 }
 ```

@@ -56,7 +56,7 @@ A mounted package can add its own part. `cossack.vite` in its `package.json` nam
 
 Files named `*.client.ts` or `*.client.mts` run only in the browser. Use them for libraries that need `window` or `document`.
 
-- You can import them in a component, but use the imported values only in `onMount()`, `clientInit()`, or a `@Client()` method. On the server, an access throws an error.
+- You can import them in a component, but use the imported values only in `onMount()` or a `@Client()` method. On the server, an access throws an error.
 - A dynamic `import()` of such a file rejects on the server and keeps the library out of the server build.
 - Use named or default exports. `export *` fails the build.
 

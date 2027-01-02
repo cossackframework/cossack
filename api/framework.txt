@@ -484,10 +484,10 @@ interface StandardMarkdownFrontmatter
   ssg?: boolean
   title?: string
 function createMarkdownProcessor<Extensions extends object>(options: Omit<MarkdownFrontmatterOptions<Extensions>, 'source' | 'filename'>): ConfiguredMarkdownProcessor<Extensions>
+function highlightCode(code: string, info?: string): string
 function isMarkdownRoutePath(value: unknown): boolean
 function isValidatedMarkdownFrontmatter(value: unknown): value is MarkdownFrontmatter<Record<string, unknown>>
 function processMarkdown(source: string, filename?: string): Promise<MarkdownResult>
-const remarkHighlightDirectives: Plugin<[ ], Root>
 function validateMarkdownFrontmatter<Extensions extends object = Record<never, never>>(value: unknown, options?: MarkdownFrontmatterOptions<Extensions>): MarkdownFrontmatter<Extensions>
 
 # @cossackframework/framework/jobs

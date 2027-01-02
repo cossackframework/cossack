@@ -21,10 +21,8 @@ export const BUILTIN_METHODS: ReadonlySet<string> = new Set([
   'onMount',
   'onCleanup',
   'escapeHtml',
-  'loadingTemplate',
   'toString',
   'valueOf',
-  'clientInit',
   'onNavigateComplete',
   'startViewTransition',
 ]);
@@ -659,7 +657,7 @@ export function generateClientOnlyServerStub(id: string, moduleName = moduleLabe
   const prelude =
     `// [cossack-security] ${commentText(moduleName)} is client-only — stubbed during SSR.\n` +
     `const __clientOnly = (name) => {\n` +
-    `  const fail = () => { throw new Error('[Cossack] Client-only export "' + name + '" from "' + ${label} + '" was accessed during SSR. Use it only in onMount(), clientInit(), or an @Client() method.'); };\n` +
+    `  const fail = () => { throw new Error('[Cossack] Client-only export "' + name + '" from "' + ${label} + '" was accessed during SSR. Use it only in onMount() or an @Client() method.'); };\n` +
     `  return new Proxy(function () {}, { get: fail, set: fail, apply: fail, construct: fail });\n` +
     `};\n`;
   const lines = exports.named.map((name, index) => stubExport(name, `__clientOnly(${JSON.stringify(name)})`, index));
@@ -1550,7 +1548,7 @@ function memberDecoratorNames(program: any): { aliases: ReadonlyMap<string, stri
 }
 
 /** Skips getters and setters. render() reads them, and the search for calls does not see that. */
-const BROWSER_LIFECYCLE: ReadonlySet<string> = new Set(['render', 'loadingTemplate', 'head', 'onMount', 'onCleanup', 'clientInit', 'onNavigateComplete']);
+const BROWSER_LIFECYCLE: ReadonlySet<string> = new Set(['render', 'head', 'onMount', 'onCleanup', 'onNavigateComplete']);
 const lineAt = (code: string, offset: number) => code.slice(0, offset).split('\n').length;
 
 function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
@@ -1934,7 +1932,7 @@ function inspectHotModule(code: string, id: string, options: ClassDiscoveryOptio
       if (!name || cls.body.body.some((member: any) => member.key?.type === 'PrivateIdentifier' || member.type === 'StaticBlock')) return null;
       const { methods, preserved } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
       for (const method of methods) {
-        if (method.member.type === 'MethodDefinition' && !method.isStatic && !method.hasServerDecorator && preserved.has(method.name) && (!BROWSER_LIFECYCLE.has(method.name) || method.name === 'render' || method.name === 'loadingTemplate')) {
+        if (method.member.type === 'MethodDefinition' && !method.isStatic && !method.hasServerDecorator && preserved.has(method.name) && (!BROWSER_LIFECYCLE.has(method.name) || method.name === 'render')) {
           removed.push([method.bodyStart, method.bodyEnd]);
         }
       }
@@ -2264,7 +2262,7 @@ export function findUncheckedServerMethods(code: string, id: string, discovery: 
   }).map(({ name, member }) => ({ className: classNameOf(program, cls) ?? 'Anonymous', method: name, offset: member.key.start })));
 }
 
-export interface ComponentMistake { code: 'COSSACK_ENV_IN_BROWSER_CODE' | 'COSSACK_BROWSER_GLOBAL_ON_SERVER' | 'COSSACK_FIELD_NOT_STATE'; message: string; offset: number }
+export interface ComponentMistake { code: 'COSSACK_ENV_IN_BROWSER_CODE' | 'COSSACK_BROWSER_GLOBAL_ON_SERVER' | 'COSSACK_FIELD_NOT_STATE' | 'COSSACK_INIT_LOADS_DATA'; message: string; offset: number }
 
 const BROWSER_GLOBALS: ReadonlySet<string> = new Set(['window', 'document', 'localStorage', 'sessionStorage']);
 const FUNCTION_NODES: ReadonlySet<string> = new Set(['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression', 'ClassExpression', 'ClassDeclaration']);
@@ -2275,6 +2273,55 @@ function visitNodes(node: any, visit: (node: any, parent?: any) => boolean | voi
     if (key === 'parent' || TYPE_ONLY_KEYS.has(key)) continue;
     for (const child of Array.isArray(value) ? value : [value]) visitNodes(child, visit, node);
   }
+}
+
+const MUTATING_CALLS: ReadonlySet<string> = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'set', 'add', 'delete', 'clear']);
+const INIT_REQUEST_FIELDS: ReadonlySet<string> = new Set(['c', 'user', 'env']);
+const INIT_DOES_MORE = /redirect|require|guard|authori[sz]e|allowed|notFound|assert|flash|cookie|session|\bheader\(|\bstatus\(|\bset\(/i;
+
+/** The state that `init()` only reads from the server: nothing else changes it, and `init()` does nothing else. */
+function dataOfInit(cls: any, code: string, methods: readonly AstMethod[]): { fields: string[]; offset: number } | null {
+  const init = methods.find(method => method.name === 'init' && !method.isStatic)?.member;
+  const head = (cls.decorators ?? []).map((decorator: any) => code.slice(decorator.start, decorator.end)).join('\n');
+  if (!init?.value?.body || /\bstateful\s*:\s*true|['"]sse['"]/.test(head) || INIT_DOES_MORE.test(code.slice(init.value.body.start, init.value.body.end))) return null;
+  const members: any[] = cls.body?.body ?? [];
+  const state = new Set(members.filter(member => member.type === 'PropertyDefinition' && member.key?.type === 'Identifier'
+    && member.decorators?.some((decorator: any) => /^@(?:\w+\.)?State\(\s*\)$/.test(code.slice(decorator.start, decorator.end)))).map(member => member.key.name as string));
+  const changed = (node: any): string | null => {
+    let target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' || (node.type === 'UnaryExpression' && node.operator === 'delete') ? node.argument
+      : node.type === 'CallExpression' && MUTATING_CALLS.has(memberPropertyName(node.callee) ?? '') ? node.callee.object : null;
+    while (target) {
+      const field = fieldOfThis(target);
+      if (field) return field;
+      target = target.type === 'MemberExpression' ? target.object : ['TSNonNullExpression', 'TSAsExpression', 'ParenthesizedExpression', 'ChainExpression'].includes(target.type) ? target.expression : null;
+    }
+    return null;
+  };
+
+  const fields = new Set<string>();
+  let more = false;
+  visitNodes(init.value.body, (node, parent) => {
+    if (node.type === 'ThrowStatement' || (node.type === 'ReturnStatement' && parent?.type !== 'BlockStatement') || node.type === 'WhileStatement') more = true;
+    if (node.type === 'AssignmentExpression' && fieldOfThis(node.left)) fields.add(fieldOfThis(node.left)!);
+    else if (node.type === 'ThisExpression') {
+      const field = fieldOfThis(parent);
+      if (!field || (!INIT_REQUEST_FIELDS.has(field) && !fields.has(field))) more = true;
+    }
+  });
+  for (const statement of init.value.body.body) if (statement.type === 'ReturnStatement') more = true;
+  if (more || !fields.size || [...fields].some(field => !state.has(field))) return null;
+
+  for (const member of members) {
+    if (member === init) continue;
+    const called = member.decorators?.some((decorator: any) => /^@(?!(?:\w+\.)?State\b)/.test(code.slice(decorator.start, decorator.end)));
+    visitNodes(member.value, node => {
+      const field = changed(node) ?? (called ? fieldOfThis(node) : node.type === 'Literal' && typeof node.value === 'string' ? node.value : null);
+      const any = node.type === 'MemberExpression' && node.computed && node.object?.type === 'ThisExpression'
+        || node.type === 'CallExpression' && memberPropertyName(node.callee) === 'assign' && node.arguments[0]?.type === 'ThisExpression';
+      if (any || (field && fields.has(field))) more = true;
+    });
+  }
+  return more ? null : { fields: [...fields], offset: init.key.start };
 }
 
 const fieldOfThis = (node: any): string | null => node?.type === 'MemberExpression' && !node.computed && node.object?.type === 'ThisExpression' && node.property?.type === 'Identifier' ? node.property.name : null;
@@ -2299,6 +2346,10 @@ export function findComponentMistakes(code: string, id: string, discovery: Class
       if (env && env !== 'NODE_ENV') mistakes.push({ code: 'COSSACK_ENV_IN_BROWSER_CODE', offset: node.start,
         message: `${className}.${name} reads process.env.${env}. The browser runs this method too: it has no process, and the value would be in the page. Read it in init() and keep only what the page may show.` });
     });
+
+    const data = dataOfInit(cls, code, methods);
+    if (data) mistakes.push({ code: 'COSSACK_INIT_LOADS_DATA', offset: data.offset,
+      message: `${className}.init() only loads ${data.fields.join(', ')}, and nothing else changes ${data.fields.length > 1 ? 'these fields' : 'this field'}. Read the data with server$: ${data.fields[0]} = server$(async () => …, { initial: … }). Visitors can call the loader without init(), so it checks the access itself.` });
 
     const fields = (cls.body?.body ?? []).filter((member: any) => member.type === 'PropertyDefinition' && !member.static && !member.declare && member.key?.type === 'Identifier' && !member.computed);
     const renders = methods.filter(method => method.name === 'render' && !method.isStatic);

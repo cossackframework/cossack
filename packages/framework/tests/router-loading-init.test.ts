@@ -21,27 +21,8 @@ class HomePage extends Cossack {
   render() { return html`<main>${this.status}</main>`; }
 }
 
-@Page({ transport: 'http' })
-class TemplatePage extends Cossack {
-  @State() status = 'initial';
-  async init() { this.status = 'loaded by init'; }
-  loadingTemplate() { return html`<p>template skeleton</p>`; }
-  render() { return this.loading.init ? this.loadingTemplate() : html`<main>${this.status}</main>`; }
-}
-
-@Page({ transport: 'http' })
-class DeferredPage extends Cossack {
-  @State() status = 'initial';
-  async init() { this.status = 'loaded by init'; }
-  async clientInit() { await this.init(); }
-  loadingTemplate() { return html`<p>template skeleton</p>`; }
-  render() { return this.loading.init ? this.loadingTemplate() : html`<main>${this.status}</main>`; }
-}
-
 registry.pages['/src/pages/app/index.ts'] = { default: HomePage };
 registry.loadings['/src/pages/app/loading.ts'] = { default: Skeleton };
-registry.pages['/src/pages/template/index.ts'] = { default: TemplatePage };
-registry.pages['/src/pages/deferred/index.ts'] = { default: DeferredPage };
 
 let createApp: typeof import('../src/router').createApp;
 beforeAll(async () => {
@@ -56,16 +37,4 @@ it('runs init() during SSR when a loading.ts file sits next to the page', async 
   const document = await response.text();
   expect(document).toContain('loaded by init');
   expect(document).not.toContain('skeleton');
-});
-
-it('runs init() during SSR when the page has loadingTemplate() but no clientInit()', async () => {
-  const document = await (await createApp().request('/template', undefined, env)).text();
-  expect(document).toContain('loaded by init');
-  expect(document).not.toContain('template skeleton');
-});
-
-it('skips init() during SSR only when loadingTemplate() and clientInit() are both defined', async () => {
-  const document = await (await createApp().request('/deferred', undefined, env)).text();
-  expect(document).toContain('template skeleton');
-  expect(document).not.toContain('loaded by init');
 });

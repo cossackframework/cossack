@@ -11,7 +11,7 @@ export const requirements = { variables: {
 } } as const;
 export default ({ env }: { env: EnvFunction }) => ({ siteKey: env('TURNSTILE_SITE_KEY'), secret: env('TURNSTILE_SECRET_KEY'), hostname: env('TURNSTILE_HOSTNAME') });
 `,
-    'src/pages/contact/index.ts': `import { Cossack, Page, Server, State, ActionValidationError, createForm } from '@cossackframework/core';
+    'src/pages/contact/index.ts': `import { Cossack, Page, Server, server$, State, ActionValidationError, createForm } from '@cossackframework/core';
 import type { InputOf } from '@cossackframework/core/input';
 import { html, component } from '@cossackframework/renderer';
 import { Turnstile } from '@cossackframework/ui';
@@ -21,10 +21,8 @@ import { contactInput } from '../../turnstile-input';
 @Page({ transport: 'http' })
 export default class ContactPage extends Cossack {
   form = createForm(this, contactInput, { id: 'contact-form', values: { message: '', token: '' }, action: this.send, onSuccess: () => { this.sent++; } });
-  @State() siteKey = '';
+  siteKey = server$(() => config('turnstile.siteKey'), { initial: '' });
   @State() sent = 0;
-
-  async init() { this.siteKey = config('turnstile.siteKey'); }
 
   @Server({ input: contactInput })
   async send({ token }: InputOf<typeof contactInput>) {

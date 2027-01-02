@@ -512,7 +512,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         const msg =
             '[Cossack] ' +
             (methodName ? `${this.constructor.name}.${methodName}` : 'A server method') +
-            ' was called during a synchronous render phase (render/head/loadingTemplate). Server methods return Promises that ' +
+            ' was called during a synchronous render phase (render/head). Server methods return Promises that ' +
             'render as "[object Promise]". Move the call into an event handler, ' +
             'or read data with server$().';
         if (!import.meta.env?.DEV) {
@@ -887,7 +887,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this.user = user;
         this.props = { page } as unknown as Props;
 
-        this._wrapLifecycleMethods();
+        this._wrapInit();
 
         if (this.isServer) {
             if (!context) {
@@ -1024,11 +1024,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         this.isMounted = true;
         this._frameworkMount();
-        if (this.isInPhase(LifecyclePhase.Destroyed)) return;
-        if (this.hasMethod('clientInit')) {
-            const method = this.getMethod('clientInit');
-            if (method) Promise.resolve((method as any)()).catch((error: Error) => console.error('clientInit error:', error));
-        }
     }
 
     private _navigationPublished = false;
@@ -1043,34 +1038,29 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this._frameworkActivateNavigation();
     }
 
-    private _wrapLifecycleMethods() {
-        const wrap = (methodName: 'init' | 'clientInit') => {
-            const proto = this._componentPrototypes().find(candidate => Object.hasOwn(candidate, methodName));
-            const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, methodName) : undefined;
-            const original = descriptor?.value;
-            if (!original || typeof original !== 'function') return;
+    private _wrapInit() {
+        const proto = this._componentPrototypes().find(candidate => Object.hasOwn(candidate, 'init'));
+        const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'init') : undefined;
+        const original = descriptor?.value;
+        if (!original || typeof original !== 'function') return;
 
-            const wrapped = async (...args: any[]) => {
-                this.loading.init = (this.loading.init || 0) + 1;
+        const wrapped = async (...args: any[]) => {
+            this.loading.init = (this.loading.init || 0) + 1;
+            if (!this.isServer) {
+                this.requestUpdate();
+            }
+            try {
+                return await (original as any).apply(this, args);
+            } finally {
+                this.loading.init--;
+                if (this.loading.init <= 0) delete this.loading.init;
                 if (!this.isServer) {
                     this.requestUpdate();
                 }
-                try {
-                    return await (original as any).apply(this, args);
-                } finally {
-                    this.loading.init--;
-                    if (this.loading.init <= 0) delete this.loading.init;
-                    if (!this.isServer) {
-                        this.requestUpdate();
-                    }
-                }
-            };
-            (wrapped as any).__cossack_wrapped = true;
-            this._setOwnMethod(methodName, descriptor!, wrapped);
+            }
         };
-
-        wrap('init');
-        wrap('clientInit');
+        (wrapped as any).__cossack_wrapped = true;
+        this._setOwnMethod('init', descriptor!, wrapped);
     }
 
     @Client()
@@ -2078,13 +2068,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         const pushedForDirectComposition = instanceStack[instanceStack.length - 1] !== this;
         if (pushedForDirectComposition) pushCurrentInstance(this);
         try {
-            let output: unknown;
-            if (this.loading.init && this.hasMethod('loadingTemplate')) {
-                const method = this.getMethod('loadingTemplate');
-                output = (method as any)();
-            } else {
-                output = this.render();
-            }
+            const output: unknown = this.render();
             let template = output == null
                 ? null
                 : isTemplateResult(output) ? output : html`${output}`;

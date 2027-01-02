@@ -222,18 +222,16 @@ Pages, layouts and API routes, as in `src/pages`. They answer only while the plu
 A page reads the plugin's data through `plugins.for(name)`:
 
 ```ts
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { pageHeader } from '@cossackframework/ui/blocks';
 
 @Page({ transport: 'http' })
 export default class SupportDesk extends Cossack {
-  @State() open = 0;
-
-  async init() {
+  open = server$(async () => {
     const tickets = this.c.get('cms').plugins.for('support-desk').resource('support-desk/tickets');
-    this.open = await tickets.count({ where: { status: 'open' } }, { principal: this.c.get('principal') });
-  }
+    return tickets.count({ where: { status: 'open' } }, { principal: this.c.get('principal') });
+  }, { initial: 0 });
 
   render() {
     return html`${pageHeader('Support', { description: 'Open tickets.' })}<p>${this.open}</p>`;

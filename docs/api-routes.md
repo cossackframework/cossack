@@ -135,6 +135,8 @@ export const POST = defineApi({
 });
 ```
 
+A form on another site cannot call a handler with a required `input.body`, because the body must be JSON. If the handler has no `input.body`, or its schema is optional, and it trusts the session cookie, check `Sec-Fetch-Site` or `Origin` in it.
+
 A long upload or export also needs a higher `timeoutMs`. To send a large file from a component, see [Stream a large file](./rpc.md#stream-a-large-file).
 
 ### Errors
