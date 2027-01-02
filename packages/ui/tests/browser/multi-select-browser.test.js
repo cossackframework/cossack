@@ -77,7 +77,7 @@ window.fresh=()=>{window.unmount();props={};draw();};
     expect(await formValues()).toEqual(['TypeScript']);
     expect(await input.evaluate(el=>el.checkValidity())).toBe(true);
     await input.focus();await browserExpect(list).toBeVisible();
-    expect(await page.locator('.cs-multiselect__field').evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none');
+    expect(await page.locator('.cs-multiselect__field').evaluate(el=>getComputedStyle(el).outlineWidth)).toBe('3px');
     await browserExpect(list.getByRole('option')).toHaveCount(2);
     await input.press('ArrowDown');await browserExpect(input).toHaveAttribute('aria-activedescendant','skills-listbox-1');
     await input.press('Enter');await browserExpect(page.getByRole('button',{name:'Remove Rust'})).toBeVisible();

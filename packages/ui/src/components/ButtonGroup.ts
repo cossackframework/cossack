@@ -14,6 +14,6 @@ export class ButtonGroup extends Cossack<ButtonGroupProps> {
     render() {
         const { orientation = 'horizontal', label, ...rest } = this.props;
         if (!['horizontal', 'vertical'].includes(orientation) || typeof label !== 'string' || !label.trim()) throw new Error('ButtonGroup requires a nonempty label and horizontal/vertical orientation.');
-        return html`<div class="cs-button-group inline-flex isolate" role="group" aria-label=${label} data-orientation=${orientation} ...=${rest}>${this.children}</div>`;
+        return html`<div class="cs-button-group" role="group" aria-label=${label} data-orientation=${orientation} ...=${rest}>${this.children}</div>`;
     }
 }

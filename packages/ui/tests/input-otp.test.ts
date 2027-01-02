@@ -7,7 +7,7 @@ it('renders one named native input and decorative slots without firing callbacks
     const output = renderToString(component(InputOTP,{id:'code',name:'code',length:4,value:'0a1239',
         required:true,disabled:true,'aria-label':'Verification code','aria-describedby':'help',onValueChange:change,onComplete:complete}));
     expect(output.match(/<input\b/g)).toHaveLength(1);
-    expect(output.match(/class="cs-input-otp__box /g)).toHaveLength(4);
+    expect(output.match(/class="cs-input-otp__box"/g)).toHaveLength(4);
     expect(output).toContain('value="0123"');
     expect(output).toContain('name="code"');
     expect(output).toContain('maxlength="4"');

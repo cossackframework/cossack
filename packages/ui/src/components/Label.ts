@@ -1,5 +1,5 @@
 import type { LabelAttributes } from "../native-attributes";
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type LabelProps = LabelAttributes & {
@@ -14,16 +14,8 @@ export class Label extends Cossack<LabelProps> {
     render() {
         const { muted = false, ...rest } = this.props;
 
-        const classes = classMap({
-            "cs-label": true,
-            "inline-block text-sm font-medium leading-none select-none": true,
-            "text-muted-foreground": muted,
-            "text-foreground": !muted,
-            "peer-disabled:cursor-not-allowed peer-disabled:opacity-70": true,
-        });
-
         return html`
-            <label class="${classes}" ...=${rest}>
+            <label class=${`cs-label${muted ? " cs-label--muted" : ""}`} ...=${rest}>
                 ${this.children}
             </label>
         `;

@@ -1,2 +1,45 @@
 @layer components {
+    .cs-textarea {
+        width: 100%;
+        min-width: 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        /* iOS zooms in on a focused field with text below 16px. */
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+    @media (width >= 48rem) {
+        .cs-textarea {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+    }
+    .cs-textarea--sm {
+        padding: 0 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-textarea--lg {
+        padding: 0 1rem;
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+    .cs-textarea::placeholder { color: var(--muted-foreground); }
+    .cs-textarea--error { border-color: var(--destructive); }
+    .cs-textarea:focus-visible {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-textarea--error:focus-visible { outline-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
+    .cs-textarea[aria-invalid="true"] {
+        border-color: var(--destructive);
+        outline-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    }
+    .cs-textarea:disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
 }

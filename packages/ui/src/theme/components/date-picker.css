@@ -1,2 +1,41 @@
 @layer components {
+    .cs-datepicker {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        width: 100%;
+    }
+    .cs-datepicker__input,
+    .cs-datepicker__trigger {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--input);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--background);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: var(--foreground);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-datepicker__input {
+        flex: 1;
+        min-width: 0;
+    }
+    .cs-datepicker__trigger { flex-shrink: 0; }
+    .cs-datepicker__input:disabled,
+    .cs-datepicker__trigger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    @media (hover: hover) {
+        .cs-datepicker__trigger:hover { background-color: var(--accent); }
+    }
+    .cs-datepicker__panel {
+        max-height: 90vh;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background-color: var(--popover);
+        box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        color: var(--popover-foreground);
+    }
 }

@@ -139,34 +139,32 @@ export class IconPicker extends Cossack<IconPickerProps> {
         const current = value ? this.entry(value) : undefined;
         const query = this.search.trim().toLowerCase().replace(/\s+/g, "-");
         const names = this.names(query);
-        const cell = "flex aspect-square w-full items-center justify-center rounded-md border-none bg-transparent text-foreground cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5";
-        const tab = "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-none bg-transparent text-muted-foreground cursor-pointer hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-muted aria-selected:text-foreground [&_svg]:size-4";
         const openCategory = catalog ? (this.category === RECENT ? RECENT : (catalog.categories.find(category => category.id === this.category) ?? catalog.categories[0])?.id ?? "") : "";
         const heading = catalog && !query ? (openCategory === RECENT ? "Recent" : catalog.categories.find(category => category.id === openCategory)?.label ?? "") : "";
         return component(Popover, {
             id: `${id}-picker`, side: "bottom", align: "start", "?disabled": Boolean(this.props.disabled),
-            class: "cs-icon-picker inline-flex h-9 min-w-9 items-center gap-2 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs hover:bg-muted",
+            class: "cs-icon-picker",
             "aria-label": `${label}: ${value || "None"}`, title: value || label,
-            trigger: html`<span class="inline-flex [&_svg]:size-4" aria-hidden="true">${current ? component(Icon, { entry: current, size: 16, variant: style }) : html`<span class="text-muted-foreground">—</span>`}</span><span class="max-w-40 truncate">${value || "None"}</span>`,
-            contentProps: { role: "dialog", "aria-label": label, class: `${catalog ? "w-96" : "w-80"} max-w-[calc(100vw-2rem)] space-y-2`, "@toggle": (event: Event) => { if ((event as ToggleEvent).newState === "open") void this.load(); } },
+            trigger: html`<span class="cs-icon-picker__icon" aria-hidden="true">${current ? component(Icon, { entry: current, size: 16, variant: style }) : html`<span class="cs-icon-picker__none">—</span>`}</span><span class="cs-icon-picker__name">${value || "None"}</span>`,
+            contentProps: { role: "dialog", "aria-label": label, class: `cs-icon-picker__panel${catalog ? " cs-icon-picker__panel--catalog" : ""}`, "@toggle": (event: Event) => { if ((event as ToggleEvent).newState === "open") void this.load(); } },
         }, html`
             <input type="search" aria-label=${`Search ${label.toLowerCase()}s`} placeholder="Search" .value=${this.search}
-                class="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                class="cs-icon-picker__search"
                 @input=${(event: Event) => this.query((event.target as HTMLInputElement).value)}>
-            ${catalog && !query ? html`<div role="tablist" aria-label="Categories" class="flex gap-0.5 overflow-x-auto pb-1">
-                ${this.recent.length ? html`<button type="button" role="tab" aria-selected=${openCategory === RECENT ? "true" : "false"} title="Recent" class=${tab} @click=${() => this.open(RECENT)}><span class="text-xs" aria-hidden="true">★</span></button>` : null}
-                ${catalog.categories.map(category => html`<button type="button" role="tab" aria-selected=${openCategory === category.id ? "true" : "false"} title=${category.label} class=${tab} @click=${() => this.open(category.id)}>${component(Icon, { entry: catalog.entry(catalog.icon?.(category) ?? category.names[0]!), size: 16, variant: style })}</button>`)}
+            ${catalog && !query ? html`<div role="tablist" aria-label="Categories" class="cs-icon-picker__tabs">
+                ${this.recent.length ? html`<button type="button" role="tab" aria-selected=${openCategory === RECENT ? "true" : "false"} title="Recent" class="cs-icon-picker__tab" @click=${() => this.open(RECENT)}><span aria-hidden="true">★</span></button>` : null}
+                ${catalog.categories.map(category => html`<button type="button" role="tab" aria-selected=${openCategory === category.id ? "true" : "false"} title=${category.label} class="cs-icon-picker__tab" @click=${() => this.open(category.id)}>${component(Icon, { entry: catalog.entry(catalog.icon?.(category) ?? category.names[0]!), size: 16, variant: style })}</button>`)}
             </div>` : null}
-            ${heading ? html`<p class="px-0.5 text-xs font-medium text-muted-foreground">${heading}</p>` : null}
-            <div class="max-h-72 overflow-y-auto">
-                ${this.failed ? html`<p role="alert" class="py-4 text-center text-sm text-destructive">The icons could not load.</p>`
-                : !ready ? html`<p class="py-4 text-center text-sm text-muted-foreground">Loading icons…</p>`
-                : html`<ul class=${catalog ? "grid grid-cols-8 gap-1" : "grid grid-cols-6 gap-1"} role="listbox" aria-label=${label}>
-                    ${allowEmpty && !query && (!catalog || openCategory !== RECENT) ? html`<li><button type="button" role="option" aria-selected=${value === "" ? "true" : "false"} title="None" class=${`${cell} ${value === "" ? "bg-muted" : ""}`} @click=${() => this.pick("")}><span class="text-xs text-muted-foreground">None</span></button></li>` : null}
-                    ${names.slice(0, this.shown).map(name => html`<li><button type="button" role="option" aria-selected=${name === value ? "true" : "false"} title=${name} class=${`${cell} ${name === value ? "bg-muted ring-1 ring-ring" : ""}`} @click=${() => this.pick(name)}>${component(Icon, { entry: this.entry(name)!, size: 20, variant: style })}</button></li>`)}
+            ${heading ? html`<p class="cs-icon-picker__heading">${heading}</p>` : null}
+            <div class="cs-icon-picker__results">
+                ${this.failed ? html`<p role="alert" class="cs-icon-picker__message">The icons could not load.</p>`
+                : !ready ? html`<p class="cs-icon-picker__message">Loading icons…</p>`
+                : html`<ul class="cs-icon-picker__grid" role="listbox" aria-label=${label}>
+                    ${allowEmpty && !query && (!catalog || openCategory !== RECENT) ? html`<li><button type="button" role="option" aria-selected=${value === "" ? "true" : "false"} title="None" class="cs-icon-picker__option" @click=${() => this.pick("")}><span class="cs-icon-picker__none">None</span></button></li>` : null}
+                    ${names.slice(0, this.shown).map(name => html`<li><button type="button" role="option" aria-selected=${name === value ? "true" : "false"} title=${name} class="cs-icon-picker__option" @click=${() => this.pick(name)}>${component(Icon, { entry: this.entry(name)!, size: 20, variant: style })}</button></li>`)}
                 </ul>
-                ${names.length > this.shown ? html`<button type="button" class="mt-2 w-full rounded-md border border-border bg-background py-1.5 text-xs text-foreground cursor-pointer hover:bg-muted" @click=${() => { this.shown += PAGE; }}>Show more (${names.length - this.shown})</button>` : null}
-                ${ready && !names.length ? html`<p class="py-4 text-center text-sm text-muted-foreground">No icons match.</p>` : null}`}
+                ${names.length > this.shown ? html`<button type="button" class="cs-icon-picker__more" @click=${() => { this.shown += PAGE; }}>Show more (${names.length - this.shown})</button>` : null}
+                ${ready && !names.length ? html`<p class="cs-icon-picker__message">No icons match.</p>` : null}`}
             </div>`);
     }
 }

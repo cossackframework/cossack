@@ -1,2 +1,66 @@
 @layer components {
+    .cs-input-otp {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .cs-input-otp__input {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        width: 100%;
+        min-width: 0;
+        height: 100%;
+        opacity: 0;
+        cursor: text;
+    }
+    .cs-input-otp__input:read-only { cursor: default; }
+    .cs-input-otp__input:disabled { cursor: not-allowed; }
+    .cs-input-otp__box {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border: 1px solid var(--input);
+        border-radius: calc(var(--radius) - 2px);
+        background-color: var(--background);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        color: var(--foreground);
+        font-size: 1.125rem;
+        font-weight: 500;
+        line-height: 1.75rem;
+        text-align: center;
+        pointer-events: none;
+    }
+    .cs-input-otp--sm > .cs-input-otp__box {
+        width: 2.25rem;
+        height: 2.25rem;
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+    .cs-input-otp--lg > .cs-input-otp__box {
+        width: 3rem;
+        height: 3rem;
+        font-size: 1.25rem;
+    }
+    .cs-input-otp__box--active {
+        border-color: var(--ring);
+        outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 0;
+    }
+    .cs-input-otp__box--selected {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+    .cs-input-otp__input[aria-invalid="true"] ~ .cs-input-otp__box { border-color: var(--destructive); }
+    .cs-input-otp__input:disabled ~ .cs-input-otp__box { opacity: 0.5; }
+    .cs-input-otp__caret {
+        width: 1px;
+        height: 1.25rem;
+        background-color: currentcolor;
+    }
 }

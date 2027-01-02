@@ -122,7 +122,6 @@ describe("NativeSelect", () => {
         expect(out).toContain("<select");
         expect(out).toContain("cs-native-select");
         expect(out).toContain(">A</option>");
-        expect(out).toContain("appearance-none");
     });
 
     it("renders a chevron svg overlay", () => {
@@ -131,18 +130,10 @@ describe("NativeSelect", () => {
         expect(out).toContain("<svg");
     });
 
-    it("uses a transparent closed surface while preserving native color-scheme", () => {
-        const out = renderComp(
-            NativeSelect,
-            {},
-            html`<option value="one">One</option>`,
-        );
-        expect(out).toContain("bg-transparent");
-        expect(out).not.toContain("bg-background");
-        expect(out).toContain("[color-scheme:light_dark]");
-        expect(out).toContain("dark:[color-scheme:dark]");
-        expect(out).toContain("[&amp;&gt;option]:bg-popover");
-        expect(out).toContain("[&amp;&gt;option]:text-popover-foreground");
+    it("names the size, the error and the inline layout", () => {
+        expect(renderComp(NativeSelect, { size: "sm" })).toContain("cs-native-select--sm");
+        expect(renderComp(NativeSelect, { variant: "error" })).not.toContain("cs-native-select--default");
+        expect(renderComp(NativeSelect, { inline: true })).toContain("cs-native-select--inline");
     });
 });
 
@@ -182,7 +173,7 @@ describe("Label", () => {
 
     it("supports muted styling", () => {
         const out = renderComp(Label, { muted: true });
-        expect(out).toContain("text-muted-foreground");
+        expect(out).toContain("cs-label--muted");
     });
 });
 
@@ -265,7 +256,7 @@ describe("Textarea", () => {
     it("applies the error variant", () => {
         const out = renderComp(Textarea, { variant: "error" });
         expect(out).toContain("cs-textarea--error");
-        expect(out).toContain("border-destructive");
+        expect(out).not.toContain("cs-textarea--default");
     });
 });
 
@@ -286,7 +277,7 @@ describe("Switch", () => {
         expect(out).not.toMatch(/<label[^>]*role="switch"/);
         expect(out).toContain('type="checkbox"');
         expect(out).toContain("cs-switch");
-        expect(out).toContain("sr-only");
+        expect(out).toContain("cs-switch__input");
     });
 
     it("reflects the checked prop natively without a redundant aria-checked", () => {
@@ -484,11 +475,10 @@ describe("RadioGroup", () => {
 });
 
 describe("Slider", () => {
-    it("renders a native range input with token accent-color", () => {
+    it("renders a native range input", () => {
         const out = renderComp(Slider, { value: 40, min: 0, max: 100, label: "Volume" });
         expect(out).toContain('type="range"');
         expect(out).toContain("cs-slider");
-        expect(out).toContain("accent-color: var(--color-primary)");
         expect(out).toContain("aria-label");
         expect(out).toContain("Volume");
     });
@@ -647,14 +637,13 @@ describe("Toggle", () => {
     it("renders a button with aria-pressed", () => {
         const out = renderComp(Toggle, { pressed: true }, "B");
         expect(out).toContain("cs-toggle");
-        expect(out).toContain("aria-pressed");
+        expect(out).toContain('aria-pressed="true"');
         expect(out).toContain("B");
-        expect(out).toContain("bg-primary");
     });
 
     it("renders unpressed state", () => {
         const out = renderComp(Toggle, { pressed: false }, "I");
-        expect(out).toContain("bg-transparent");
+        expect(out).toContain('aria-pressed="false"');
     });
 });
 
@@ -716,9 +705,9 @@ describe("Field", () => {
         expect(out).toContain("input");
     });
 
-    it("renders error in destructive color when present", () => {
+    it("renders the error when present", () => {
         const out = renderComp(Field, { label: "X", for: "x", error: "Required", control: () => "input" });
-        expect(out).toContain("text-destructive");
+        expect(out).toContain("cs-field__error");
         expect(out).toContain("Required");
     });
 });
