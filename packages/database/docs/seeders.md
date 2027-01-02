@@ -39,9 +39,9 @@ Set the list as `seeds` in `orm.config.ts`.
 ## Run seeders
 
 ```sh
-cossack-orm seed list
-cossack-orm seed run
-cossack-orm seed run --only users,posts
+cossack-orm seeder list
+cossack-orm seeder run
+cossack-orm seeder run --only users,posts
 ```
 
 In code:
