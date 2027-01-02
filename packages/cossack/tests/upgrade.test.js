@@ -301,6 +301,7 @@ describe('a project\'s own files', () => {
     await installCms(root, {});
     const page = "import { Cossack } from '@cossackframework/core';\nexport class Page extends Cossack<Env> {}\n";
     await write(root, 'src/pages/own/index.ts', page);
+    await write(root, 'src/pages/own/view.ts', "import { html } from '@cossackframework/core';\nexport const view = Card => html`<p><${Card} size=\"sm\">Body</${Card}></p>`;\n");
     await fs.rm(path.join(root, 'src/env.d.ts'));
     const file = path.join(root, 'package.json');
     const declare = async version => {
@@ -310,7 +311,9 @@ describe('a project\'s own files', () => {
       await fs.writeFile(file, JSON.stringify(pkg));
     };
     await declare('1.0.0-rc.4.1');
-    expect((await upgradeJson(root, ['--dry-run']))[1].data.plan.files.writes).not.toContainEqual({ path: 'src/pages/own/index.ts' });
+    const { writes } = (await upgradeJson(root, ['--dry-run']))[1].data.plan.files;
+    expect(writes).not.toContainEqual({ path: 'src/pages/own/index.ts' });
+    expect(writes).toContainEqual({ path: 'src/pages/own/view.ts' });
     await declare('0.9.8');
     expect((await upgradeJson(root, ['--dry-run']))[1].data.plan.files.writes).toEqual(expect.arrayContaining([{ path: 'src/pages/own/index.ts' }, { path: 'src/env.d.ts' }]));
     expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toBe(page);
@@ -321,6 +324,7 @@ describe('a project\'s own files', () => {
     expect(JSON.parse(await fs.readFile(file, 'utf8')).dependencies['@cossackframework/framework']).toBe(installedVersion);
     expect(output.data.applied.files).toEqual(expect.arrayContaining(['src/pages/own/index.ts', 'src/env.d.ts']));
     expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toContain('class Page extends Cossack {}');
+    expect(await fs.readFile(path.join(root, 'src/pages/own/view.ts'), 'utf8')).toContain("html`<p>${component(Card, { size: 'sm' }, 'Body')}</p>`");
   });
 
   it('keeps wrangler for a script of the project, but not for the script that the conversion removes', async () => {

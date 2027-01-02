@@ -61,13 +61,14 @@ The schema can come from [`input`](./validation.md#input-builders) or from anoth
 ```typescript
 import { Button, Field, Form, Input, PasswordInput } from '@cossackframework/ui';
 
-html`
-  <${Form} ...=${this.form.attributes}>
-    <${Field} label="Email" field=${this.form.field('email')}
-      control=${attributes => html`<${Input} ...=${attributes} type="email" />`} />
-    <${Button} type="submit">Save</${Button}>
-  </${Form}>
-`
+component(Form, this.form.attributes, html`
+  ${component(Field, {
+    label: 'Email',
+    field: this.form.field('email'),
+    control: attributes => component(Input, { ...attributes, type: 'email' }),
+  })}
+  ${component(Button, { type: 'submit' }, 'Save')}
+`)
 ```
 
 `Input`, `PasswordInput`, `Textarea`, `NativeSelect`, `Checkbox` and `Switch` accept these attributes. For a control without a native input, use `field.value` and `field.set(value)`.

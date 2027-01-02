@@ -1,4 +1,4 @@
-import { createTokenizer, State, step } from './template-analysis';
+import { componentTagProblem, createTokenizer, State, step } from './template-analysis';
 
 export interface TemplateLocation {
   readonly string: number;
@@ -40,10 +40,11 @@ export interface TemplateElement extends TagNode {
   readonly closed: boolean;
 }
 
+/** A component written as a tag, which is always a problem of the template. */
 export interface TemplateComponent extends TagNode {
   readonly type: 'component';
   readonly binding: number;
-  readonly closeBinding: number | null;
+  /** Null without a closing tag. */
   readonly closeStart: TemplateLocation | null;
 }
 
@@ -71,7 +72,6 @@ export type TemplateBindingRole =
   | { readonly kind: 'node'; readonly parent: TemplateElement | TemplateComponent | null }
   | { readonly kind: 'raw-text'; readonly element: TemplateElement | null }
   | { readonly kind: 'attribute'; readonly owner: TemplateElement | TemplateComponent; readonly attribute: TemplateAttribute }
-  | { readonly kind: 'tag'; readonly component: TemplateComponent; readonly closing: boolean }
   | { readonly kind: 'dropped'; readonly reason: 'comment' | 'tag' | 'end-tag' };
 
 export type TemplateProblemCode =
@@ -84,8 +84,7 @@ export type TemplateProblemCode =
   | 'COSSACK_TEMPLATE_PREFIX_WITHOUT_BINDING'
   | 'COSSACK_TEMPLATE_PARTIAL_BINDING'
   | 'COSSACK_TEMPLATE_DUPLICATE_ATTRIBUTE'
-  | 'COSSACK_TEMPLATE_UNCLOSED_COMPONENT'
-  | 'COSSACK_TEMPLATE_UNEXPECTED_COMPONENT_END'
+  | 'COSSACK_TEMPLATE_COMPONENT_TAG'
   | 'COSSACK_TEMPLATE_INLINE_SCRIPT';
 
 export interface TemplateProblem {
@@ -204,7 +203,7 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
   let endStart: TemplateLocation | null = null;
   let endText = '';
   let endFresh = false;
-  let endBinding = -1;
+  let endComponent = false;
   let endDropped: number[] = [];
   let comment: { start: TemplateLocation; bindings: number[] } | null = null;
 
@@ -237,10 +236,7 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
   };
 
   const unclosed = (node: TemplateElement | TemplateComponent) => {
-    if (node.type === 'component') {
-      problem('COSSACK_TEMPLATE_UNCLOSED_COMPONENT', 'The component tag has no closing tag. Close it with </${Component}> or end the start tag with />.',
-        node.startTag.start, node.startTag.end);
-    } else if (node.namespace !== 'html' || !OPTIONAL_END_TAG.has(node.name)) {
+    if (node.type === 'element' && (node.namespace !== 'html' || !OPTIONAL_END_TAG.has(node.name))) {
       problem('COSSACK_TEMPLATE_UNCLOSED_ELEMENT', `<${node.tag}> is not closed.`, node.startTag.start, node.startTag.end);
     }
   };
@@ -259,12 +255,12 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
     const parent = top();
     if (current.component) {
       const node: TemplateComponent & { children: TemplateNode[] } = {
-        type: 'component', binding: current.binding, closeBinding: null, closeStart: null,
+        type: 'component', binding: current.binding, closeStart: null,
         attributes: current.attributes, droppedBindings: current.droppedBindings, children: [],
         range: startTag, startTag, selfClosing: current.slash, namespace: parent.namespace,
       };
       parent.children.push(node);
-      roles[current.binding] = { kind: 'tag', component: node, closing: false };
+      problems.push({ ...componentTagProblem(), severity: 'error', range: startTag });
       for (const attribute of current.attributes) for (const index of attribute.bindings) roles[index] = { kind: 'attribute', owner: node, attribute };
       if (!current.slash) stack.push({ node, children: node.children, namespace: parent.namespace });
       return;
@@ -306,24 +302,16 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
     const dropped = endDropped;
     endDropped = [];
     for (const index of dropped) roles[index] = { kind: 'dropped', reason: 'end-tag' };
-    if (endBinding >= 0) {
-      const binding = endBinding;
-      endBinding = -1;
-      if (content.trim() !== '') {
-        problem('COSSACK_TEMPLATE_DROPPED_BINDING', 'A component closing tag takes no attributes.', start, range.end);
-      }
+    if (endComponent) {
+      endComponent = false;
       let index = stack.length - 1;
       while (index > 0 && stack[index].node!.type !== 'component') index--;
       if (index === 0) {
-        problem('COSSACK_TEMPLATE_UNEXPECTED_COMPONENT_END', 'This component closing tag has no open component tag.', start, range.end);
-        roles[binding] = { kind: 'dropped', reason: 'end-tag' };
+        problems.push({ ...componentTagProblem(), severity: 'error', range });
         return;
       }
       while (stack.length - 1 > index) pop(start, true);
-      const node = top().node as TemplateComponent & { closeBinding: number | null; closeStart: TemplateLocation | null };
-      node.closeBinding = binding;
-      node.closeStart = start;
-      roles[binding] = { kind: 'tag', component: node, closing: true };
+      (top().node as TemplateComponent & { closeStart: TemplateLocation | null }).closeStart = start;
       pop(range.end, false);
       return;
     }
@@ -457,7 +445,7 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
           t.state = State.EndTag;
           endStart = loc(i, str.length - 2);
           endText = '';
-          endBinding = binding;
+          endComponent = true;
           roles[binding] = { kind: 'dropped', reason: 'end-tag' };
         } else if (str.endsWith('<')) {
           if (textStart >= 0) text = text.slice(0, -1);
@@ -567,7 +555,8 @@ const checkScripts = (nodes: readonly TemplateNode[], problems: TemplateProblem[
 
 const checkAttributes = (nodes: readonly TemplateNode[], problems: TemplateProblem[]) => {
   for (const node of nodes) {
-    if (node.type !== 'element' && node.type !== 'component') continue;
+    if (node.type === 'component') checkAttributes(node.children, problems);
+    if (node.type !== 'element') continue;
     const seen = new Set<string>();
     for (const attribute of node.attributes) {
       const { name, bindings } = attribute;
@@ -591,11 +580,9 @@ const checkAttributes = (nodes: readonly TemplateNode[], problems: TemplateProbl
       } else if (bindings.length > 0 && !PLAIN_NAME.test(name)) {
         report('COSSACK_TEMPLATE_UNKNOWN_BINDING_PREFIX', `"${name}" has an unknown binding prefix. Use name=, .property=, ?boolean=, @event= or ...=.`);
       }
-      const key = node.type === 'element' && node.namespace === 'html' ? name.toLowerCase() : name;
+      const key = node.namespace === 'html' ? name.toLowerCase() : name;
       if (seen.has(key)) {
-        report('COSSACK_TEMPLATE_DUPLICATE_ATTRIBUTE', node.type === 'element'
-          ? `${name} is set more than once. The element keeps only the first.`
-          : `${name} is set more than once. The last value is used.`, 'warning');
+        report('COSSACK_TEMPLATE_DUPLICATE_ATTRIBUTE', `${name} is set more than once. The element keeps only the first.`, 'warning');
       }
       seen.add(key);
     }
@@ -603,9 +590,11 @@ const checkAttributes = (nodes: readonly TemplateNode[], problems: TemplateProbl
   }
 };
 
-export type TemplateContextTag =
-  | { readonly component: false; readonly tag: string; readonly name: string; readonly namespace: TemplateNamespace }
-  | { readonly component: true; readonly binding: number };
+export interface TemplateContextTag {
+  readonly tag: string;
+  readonly name: string;
+  readonly namespace: TemplateNamespace;
+}
 
 export type TemplateContext =
   | { readonly kind: 'text'; readonly namespace: TemplateNamespace }
@@ -628,17 +617,16 @@ const contextOf = (end: ParseEnd, tail: string): TemplateContext => {
   if (state === State.Data && tail.endsWith('</')) return { kind: 'end-tag', prefix: '', open: innermost() };
   if (state === State.Data && tail.endsWith('<')) return { kind: 'tag-name', prefix: '', namespace: end.namespace };
   const contextTag = (): TemplateContextTag | undefined => {
-    if (!tag) return undefined;
-    if (tag.component) return { component: true, binding: tag.binding };
+    if (!tag || tag.component) return undefined;
     const name = tag.tag.toLowerCase();
-    return { component: false, tag: tag.tag, name, namespace: elementNamespace(end.namespace, name) };
+    return { tag: tag.tag, name, namespace: elementNamespace(end.namespace, name) };
   };
   switch (state) {
     case State.Data:
     case State.RawText:
       return { kind: 'text', namespace: end.namespace };
     case State.TagName:
-      return tag && !tag.component ? { kind: 'tag-name', prefix: tag.tag, namespace: end.namespace } : { kind: 'other' };
+      return tag ? { kind: 'tag-name', prefix: tag.tag, namespace: end.namespace } : { kind: 'other' };
     case State.BeforeAttrName:
     case State.AfterAttrName:
     case State.AttrName: {

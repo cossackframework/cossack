@@ -53,7 +53,6 @@ class CossackElement<Props extends Record<string, any> = Record<string, any>> im
   shouldUpdate(_changedProperties: PropertyValues): boolean
   updated(_changedProperties: PropertyValues): void
   willUpdate(_changedProperties: PropertyValues): void
-  static components: Record<string, typeof CossackElement>
   static properties: PropertyDeclarations
   static readonly currentRenderingInstance: CossackElement | null
   static styles?: CSSResultGroup
@@ -137,8 +136,8 @@ const captureRenderDrafts: (container: Node) => { restore(current: () => boolean
 const choose: <T>(value: T, cases: Array<[ T, (v: T, i: number) => unknown ]>, defaultCase?: () => unknown) => unknown
 const classMap: (classInfo: Record<string, string | boolean | number>) => string
 const collectComponentStyles: <T>(render: () => T) => { result: T; styles: ComponentStyle[] }
+function component<T extends CossackElement>(clazz: (new () => T) & ({} extends T['props'] ? unknown : 'This component has required props.'), props?: undefined, children?: unknown): TemplateResult<1>
 function component<T extends CossackElement>(clazz: new () => T, props: T['props'], children?: unknown): TemplateResult<1>
-function component<T extends CossackElement>(clazz: new () => T, props?: T['props'], children?: unknown): TemplateResult<1>
 function createContext<T>(defaultValue?: T): Context<T>
 const css: (strings: TemplateStringsArray, ...values: unknown[]) => CSSResult
 const escapeHtml: (unsafe: unknown) => string

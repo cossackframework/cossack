@@ -4515,20 +4515,17 @@
    "Use a boolean or a number, such as !!value."
   ]
  },
- "COSSACK_TEMPLATE_COMPONENT_CALL": {
+ "COSSACK_TEMPLATE_COMPONENT_TAG": {
   "packages": [
-   "renderer"
+   "renderer",
+   "cossack"
   ],
   "messages": [
-   "Write this as a component tag: <${…} ...>...</${…}>. Keep component() for classes chosen at runtime."
-  ]
- },
- "COSSACK_TEMPLATE_COMPONENT_CLOSE_MISMATCH": {
-  "packages": [
-   "renderer"
+   "A binding cannot be a tag name. Write ${component(…, { ... }, children)} instead of <${…}>."
   ],
-  "messages": [
-   "This closing tag binds …, but its opening tag binds …. Close a component tag with the same class."
+  "help": "A template has a component, or a tag name, in the place of a tag. Render a component with component(Class, props, children). cossack upgrade rewrites the component tags of a project of 1.0.0-rc.7 or older.",
+  "docs": [
+   "template.md#using-components-in-templates"
   ]
  },
  "COSSACK_TEMPLATE_DROPPED_BINDING": {
@@ -4536,7 +4533,6 @@
    "renderer"
   ],
   "messages": [
-   "A component closing tag takes no attributes.",
    "A binding inside an HTML comment renders nothing.",
    "This binding interrupts an attribute name and renders nothing.",
    "A binding inside an end tag renders nothing.",
@@ -4583,22 +4579,6 @@
    "A <script> in a template runs only on a full page load: not after client navigation or a re-render. Run the code from a @Client() method or onMount instead."
   ]
  },
- "COSSACK_TEMPLATE_MISSING_PROP": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "<${…}> needs …."
-  ]
- },
- "COSSACK_TEMPLATE_NOT_A_COMPONENT": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "A component tag binds a component class; … is …."
-  ]
- },
  "COSSACK_TEMPLATE_PARTIAL_BINDING": {
   "packages": [
    "renderer"
@@ -4632,15 +4612,6 @@
    "… property …"
   ]
  },
- "COSSACK_TEMPLATE_PROP_TYPE": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "The … prop of …",
-   "The … prop of … takes …, not ….…"
-  ]
- },
  "COSSACK_TEMPLATE_REF_BINDING": {
   "packages": [
    "renderer"
@@ -4658,28 +4629,12 @@
    "<… /> does not close the element in HTML. Write <…></…>."
   ]
  },
- "COSSACK_TEMPLATE_UNCLOSED_COMPONENT": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "The component tag has no closing tag. Close it with </${Component}> or end the start tag with />."
-  ]
- },
  "COSSACK_TEMPLATE_UNCLOSED_ELEMENT": {
   "packages": [
    "renderer"
   ],
   "messages": [
    "<…> is not closed."
-  ]
- },
- "COSSACK_TEMPLATE_UNEXPECTED_COMPONENT_END": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "This component closing tag has no open component tag."
   ]
  },
  "COSSACK_TEMPLATE_UNEXPECTED_END_TAG": {
@@ -4721,14 +4676,6 @@
   ],
   "messages": [
    "… has no … event. Did you mean …?"
-  ]
- },
- "COSSACK_TEMPLATE_UNKNOWN_PROP": {
-  "packages": [
-   "renderer"
-  ],
-  "messages": [
-   "\"…\" is not a prop of …."
   ]
  },
  "COSSACK_TEMPLATE_UNKNOWN_PROPERTY": {
