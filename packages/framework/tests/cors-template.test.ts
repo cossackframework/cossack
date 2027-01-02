@@ -11,7 +11,7 @@ describe('starter CORS configuration', () => {
     expect(source).toContain('interface CossackConfigRegistry');
     expect(source).toContain('cors: CorsConfig');
     expect(source).toContain("env('CORS_ENABLED', 'true')");
-    expect(source).toContain("origins(env('CORS_ORIGINS'))");
+    expect(source).toContain("origins(env('CORS_ORIGINS', ''))");
   });
 
 });

@@ -321,7 +321,7 @@ async function writeNodeOptimisticSse(root) {
     export async function audit(_db?:unknown) { return {count,operations:operations.map(row=>({...row}))}; }
   `);
   const pageFile=path.join(root,'src/pages/resource-check/optimistic-sse/index.ts');
-  await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll('this.env.DB','undefined').replace('Cossack<Env>','Cossack'));
+  await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll("binding('DB')",'undefined').replace('Cossack<Env>','Cossack'));
   await fs.writeFile(path.join(root,'src/pages/api/rpc-check/optimistic-sse.ts'), `
     import type {Context} from 'hono';
     import {audit} from '../../../private-sse-optimistic';
@@ -347,7 +347,7 @@ async function writeNodeOptimisticStreams(root) {
   `);
   for(const transport of ['http','sse','websocket']) {
     const pageFile=path.join(root,'src/pages/resource-check/optimistic-streams',transport,'index.ts');
-    await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll('this.env.DB','undefined').replace('Cossack<Env>','Cossack'));
+    await fs.writeFile(pageFile,(await fs.readFile(pageFile,'utf8')).replaceAll("binding('DB')",'undefined').replace('Cossack<Env>','Cossack'));
   }
   await fs.writeFile(path.join(root,'src/private/optimistic-stream.server.ts'), `
     import {audit,commit} from '../private-optimistic-streams';

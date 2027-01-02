@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
-import { config, env, requireEnv, requireBinding, ConfigBindingError, requireConfigVariable } from '../src/config';
+import { binding, config, env, ConfigBindingError } from '../src/config';
 import { renderSsgPage } from '../src/ssg-renderer';
 const { factories, requirements, registry, middlewareEntered } = vi.hoisted(() => ({
   requirements: {} as Record<string, any>, middlewareEntered: vi.fn(), factories: {} as Record<string, unknown>, registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} },
@@ -17,14 +17,14 @@ class ConfigApi extends Cossack {
   async get() {
     entered();
     await gate;
-    return this.c.json({ name: config('app.name'), environmentName: env('APP_NAME') });
+    return this.c.json({ name: config('app.name'), environmentName: env('APP_NAME', '') });
   }
 }
 registry.pages['/src/pages/api/config.ts'] = { default: ConfigApi };
 const { createApp } = await import('../src/router');
 beforeEach(() => { for (const key of Object.keys(requirements)) delete requirements[key]; for (const key of Object.keys(factories)) delete factories[key]; entered.mockClear(); middlewareEntered.mockClear(); gate = Promise.resolve(); });
 it('prepares each real HTTP request with its own required bindings before its handler', async () => {
-  factories.app = () => ({ name: requireEnv('APP_NAME'), database: requireBinding('DB') });
+  factories.app = () => ({ name: env('APP_NAME'), database: binding('DB') });
   const app = createApp();
   let release!: () => void; gate = new Promise<void>(resolve => { release = resolve; });
   const first = app.request('/api/config', {}, { APP_NAME: 'first', DB: { id: 1 } });
@@ -33,18 +33,18 @@ it('prepares each real HTTP request with its own required bindings before its ha
   release();
   expect(await (await first).json()).toEqual({ name: 'first', environmentName: 'first' });
   expect(await (await second).json()).toEqual({ name: 'second', environmentName: 'second' });
-  expect(env('APP_NAME')).toBe('');
+  expect(env('APP_NAME', '')).toBe('');
 });
 it('handles an omitted HTTP environment with a named missing-variable error', async () => {
-  factories.app = () => ({ name: requireEnv('APP_NAME') });
+  factories.app = () => ({ name: env('APP_NAME') });
   const app = createApp(); let captured: unknown;
   app.onError((error, c) => { captured = error; return c.text('Configuration unavailable', 500); });
   expect((await app.request('/api/config')).status).toBe(500);
-  expect(captured).toMatchObject({ code: 'COSSACK_BINDING_MISSING', bindingName: 'APP_NAME' });
+  expect(captured).toMatchObject({ code: 'COSSACK_ENV_MISSING', variableName: 'APP_NAME' });
   expect(entered).not.toHaveBeenCalled(); expect(middlewareEntered).not.toHaveBeenCalled();
 });
 it('rejects a missing required factory binding before the HTTP handler', async () => {
-  factories.app = () => ({ name: requireEnv('APP_NAME'), database: requireBinding('DB') });
+  factories.app = () => ({ name: env('APP_NAME'), database: binding('DB') });
   const app = createApp(); let captured: unknown;
   app.onError((error, c) => { captured = error; return c.text('Configuration unavailable', 500); });
   const response = await app.request('/api/config', {}, { APP_NAME: 'PRIVATE_VALUE_SENTINEL' });
@@ -63,14 +63,14 @@ class ConfigSsgPage extends Cossack {
 }
 it('supplies the SSG URL to required factory accessors', async () => {
   const output = await renderSsgPage(ConfigSsgPage, '/config', undefined, {}, 'https://config.example', SsgApp,
-    undefined, undefined, undefined, { app: () => ({ url: requireEnv('APP_URL') }) });
+    undefined, undefined, undefined, { app: () => ({ url: env('APP_URL') }) });
   expect(output).toContain('https://config.example');
-  expect(env('APP_URL')).toBe('');
+  expect(env('APP_URL', '')).toBe('');
 });
 it('fails SSG required live bindings before page lifecycle starts', async () => {
   pageStarted.mockClear(); const middleware = vi.fn();
   await expect(renderSsgPage(ConfigSsgPage, '/config', undefined, {}, 'https://config.example', SsgApp,
-    undefined, undefined, undefined, { app: () => ({ database: requireBinding('DB') }) },
+    undefined, undefined, undefined, { app: () => ({ database: binding('DB') }) },
     undefined, {}, [async (_c, next) => { middleware(); await next(); }]))
     .rejects.toMatchObject({ code: 'COSSACK_BINDING_MISSING', bindingName: 'DB' });
   expect(pageStarted).not.toHaveBeenCalled(); expect(middleware).not.toHaveBeenCalled();
@@ -88,7 +88,7 @@ it('rejects declared requirements before any HTTP factory or middleware', async 
 });
 it('exposes declared coercion through actual HTTP factory preparation', async () => {
   requirements.app = { variables: { PORT: { type: 'number', coerce: true } } };
-  factories.app = () => ({ name: requireConfigVariable('PORT', 'number') });
+  factories.app = () => ({ name: Number(env('PORT')) });
   let release!: () => void; gate = new Promise<void>(resolve => { release = resolve; });
   const app = createApp();
   const responses = ['81', '82'].map(PORT => app.request('/api/config', {}, { PORT }));
@@ -107,7 +107,7 @@ it('rejects live binding metadata before SSG factories, middleware or page lifec
 });
 it('allows SSG with declared APP_URL and explicitly Cloudflare-only bindings', async () => {
   const output = await renderSsgPage(ConfigSsgPage, '/config', undefined, {}, 'https://config.example', SsgApp,
-    undefined, undefined, undefined, { app: () => ({ url: requireConfigVariable('APP_URL', 'string') }) }, undefined, {}, [],
+    undefined, undefined, undefined, { app: () => ({ url: env('APP_URL') }) }, undefined, {}, [],
     { app: { variables: { APP_URL: { type: 'string' } }, bindings: { DB: { kind: 'd1', runtimes: ['cloudflare'] } } } });
   expect(output).toContain('https://config.example');
 });
@@ -129,4 +129,15 @@ it('keeps custom adapters unknown instead of treating them as Cloudflare', async
   expect((await app.request('/api/config')).status).toBe(500);
   expect(captured).toMatchObject({ code: 'COSSACK_CONFIG_REQUIRED_MISSING', runtime: 'unknown' });
   expect(factories.app).not.toHaveBeenCalled();
+});
+it('names the missing variable in the server log and not in the answer', async () => {
+  factories.app = ({ env: read }: { env: (name: string) => string }) => ({ name: read('APP_NAME') });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.stubEnv('DEV', false);
+  try {
+    const response = await createApp().request('/api/config', {}, { APP_SECRET: 'PRIVATE_SENTINEL' });
+    expect(response.status).toBe(500); expect(await response.text()).not.toContain('APP_NAME');
+    const logged = JSON.stringify(log.mock.calls);
+    expect(logged).toContain('COSSACK_ENV_MISSING'); expect(logged).toContain('APP_NAME'); expect(logged).not.toContain('PRIVATE_SENTINEL');
+  } finally { log.mockRestore(); vi.unstubAllEnvs(); }
 });

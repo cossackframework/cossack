@@ -33,7 +33,7 @@ A functional route works at any path. A [class route](#class-based-api-routes) m
 
 These files run only on the server. From the browser, call the URL instead of importing the handler. Put code that the browser also needs in a separate module outside `src/pages`.
 
-For typed bindings, use the generated `Env` type: `const env = c.env as Env`.
+Read a binding with [`binding('DB')`](./environment.md), and a setting with [`config()`](./config.md).
 
 ## Cross-origin requests (CORS)
 
@@ -132,7 +132,7 @@ A default handler has the method `'*'`. To get the types from a handler directly
 
 ## Class-based API Routes
 
-A class without a `render()` method is also an API route. It can use [services](./services.md), `this.user` and `this.env`:
+A class without a `render()` method is also an API route. It can use [services](./services.md), `this.user` and [`binding()`](./environment.md):
 
 ```typescript
 import { Cossack, Page } from '@cossackframework/core';

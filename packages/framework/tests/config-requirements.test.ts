@@ -43,7 +43,7 @@ describe('config requirement metadata', () => {
 });
 
 describe('runtime config requirements', () => {
-    it('checks all required names before returning typed variables', () => {
+    it('checks all required names at once', () => {
         const result = check({ variables: { PORT: { type: 'number' }, FLAG: { type: 'boolean' } }, bindings: { DB: { kind: 'd1' } } });
         expect(result.diagnostics.map(item => item.name).sort()).toEqual(['DB', 'FLAG', 'PORT']);
         expect(result.diagnostics.every(item => item.runtime === 'cloudflare' && item.environment === 'staging')).toBe(true);
@@ -52,13 +52,11 @@ describe('runtime config requirements', () => {
     it('skips absent optional variables and bindings', () => {
         const result = check({ variables: { PORT: { type: 'number', required: false } }, bindings: { DB: { kind: 'd1', required: false } } });
         expect(result.diagnostics).toEqual([]);
-        expect(result.variables).toEqual({});
     });
 
-    it('keeps correctly typed values and reports declared types', () => {
+    it('accepts correctly typed values and reports declared types', () => {
         const result = check({ variables: { PORT: { type: 'number' }, FLAG: { type: 'boolean' }, TITLE: { type: 'string' } } }, { PORT: 8080, FLAG: false, TITLE: 'test' });
         expect(result.diagnostics).toEqual([]);
-        expect(result.variables).toEqual({ PORT: 8080, FLAG: false, TITLE: 'test' });
         expect(result.variableTypes).toEqual({ PORT: 'number', FLAG: 'boolean', TITLE: 'string' });
     });
 
@@ -66,20 +64,18 @@ describe('runtime config requirements', () => {
         expect(check({ variables: { PORT: { type: 'number' } } }, { PORT }).diagnostics).toHaveLength(1);
     });
 
-    it.each([' 12.5 ', '-1', '0', '1e3'])('coerces finite decimal numbers: %s', PORT => {
+    it.each([' 12.5 ', '-1', '0', '1e3'])('accepts finite decimal numbers: %s', PORT => {
         const result = check({ variables: { PORT: { type: 'number', coerce: true } } }, { PORT });
         expect(result.diagnostics).toEqual([]);
-        expect(result.variables.PORT).toBe(Number(PORT));
     });
 
     it.each(['', ' ', '0x10', 'Infinity', 'NaN', '12px', '1e999', true, null])('rejects unsafe numeric coercion: %s', PORT => {
         expect(check({ variables: { PORT: { type: 'number', coerce: true } } }, { PORT }).diagnostics).toHaveLength(1);
     });
 
-    it.each([[true, true], [false, false], ['true', true], ['false', false], ['1', true], ['0', false], [1, true], [0, false]])('coerces supported boolean %s', (FLAG, expected) => {
+    it.each([true, false, 'true', 'false', '1', '0', 1, 0])('accepts the boolean %s', FLAG => {
         const result = check({ variables: { FLAG: { type: 'boolean', coerce: true } } }, { FLAG });
         expect(result.diagnostics).toEqual([]);
-        expect(result.variables.FLAG).toBe(expected);
     });
 
     it.each(['yes', 'FALSE', '', 2, null, {}])('rejects unsafe boolean coercion: %s', FLAG => {
@@ -132,7 +128,6 @@ describe('declaration-only config checks', () => {
     it('checks selected declarations without requiring runtime binding objects', () => {
         const result = checkConfigRequirements({ app: { variables: { PORT: { type: 'number', coerce: true }, TOKEN: { type: 'string', secret: true } }, bindings: { DB: { kind: 'd1' } } } }, { PORT: '8080' }, { ...runtime, mode: 'declarations', bindingKinds: { DB: 'd1' } });
         expect(result.diagnostics).toEqual([]);
-        expect(result.variables.PORT).toBe(8080);
         expect(result.unverifiedSecrets).toEqual(['TOKEN']);
     });
 

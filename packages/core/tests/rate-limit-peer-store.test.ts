@@ -24,7 +24,7 @@ it('uses the action peer environment instead of a shared component first-peer bi
     class Limited extends Cossack {
         @State() count = 0;
         @Server() @RateLimit({ max: 1 }) limited() { return ++this.count; }
-        setFixtureEnv() { this.env = envA; }
+        setFixtureEnv() { (this as unknown as { _env: unknown })._env = envA; }
         render() { return null as any; }
     }
     const component = createInstance(Limited) as Limited;

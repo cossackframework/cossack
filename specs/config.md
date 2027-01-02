@@ -5,7 +5,9 @@ Code: `packages/framework/src/config.ts`, `config-*.ts`, and `cossackConfig()` i
 ## Decisions
 
 - Factories, not objects. Each `src/config/*.ts` default-exports a synchronous function. Worker bindings do not exist when a module loads, so config is evaluated for each request.
-- One AsyncLocalStorage (ALS) scope per request. Many requests share an isolate. The scope wraps the rest of the request, so all later middleware, handlers and components read the values of their own request. Without a scope, and in the browser, `config()` and `env()` return their defaults.
+- One AsyncLocalStorage (ALS) scope per request. Many requests share an isolate. The scope wraps the rest of the request, so all later middleware, handlers and components read the values of their own request. Without a scope, `config()` returns its default, and `env()` and `binding()` throw unless the call gives one.
+- One function for each kind of value: `config()` for application code, `env()` for config files, `binding()` for bindings. They are globals of the server, and the docs never show an import. Packages import them from `framework/config`.
+- A missing value is an error that names it, and never prints a value. A call says that the value is optional: `env(name, '')`, `binding(name, null)`. Components and services have no `env` property.
 - Framework owns it, not core.
 - Server only, by two layers. `virtual:cossack-config` is `{}` in the client, and the security plugin replaces a direct import of `src/config/*.ts` (a plugin's too) with an empty default export.
 

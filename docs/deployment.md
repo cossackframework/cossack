@@ -78,7 +78,7 @@ For local values, see [Environment Bindings](./environment.md#local-values).
 
 ### Bindings
 
-Declare bindings in `env`, and read them with [`this.env`](./environment.md):
+Declare bindings in `env`, and read them with [`binding()`](./environment.md):
 
 ```ts
 env: {

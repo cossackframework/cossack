@@ -16,7 +16,7 @@ import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
 import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
-import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
+import { applySourceMigration, planSourceMigration, LAST_RELEASE_BEFORE_SETTING_CHANGES, LAST_RELEASE_BEFORE_SOURCE_CHANGES } from '../source-migration.js';
 
 import {
   findProjectRoot,
@@ -108,8 +108,8 @@ async function upgradeCommandInner(args, ctx) {
   for (const relative of ['package.json', 'pnpm-workspace.yaml', '.cossack/scaffold.json']) expected.set(relative, await hashFile(path.join(root, relative)));
   const wrangler = await planWranglerMigration(root);
   const installedRelease = declaredRelease(projectPkg);
-  const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) <= 0
-    ? await planSourceMigration(root, wrangler?.writes) : { writes: new Map(), notes: [] };
+  const sources = installedRelease && compareVersions(installedRelease, LAST_RELEASE_BEFORE_SETTING_CHANGES) <= 0
+    ? await planSourceMigration(root, wrangler?.writes, { settingsOnly: compareVersions(installedRelease, LAST_RELEASE_BEFORE_SOURCE_CHANGES) > 0 }) : { writes: new Map(), notes: [] };
   const edited = [...new Set([...wrangler?.writes.keys() ?? [], ...sources.writes.keys()])];
   const target = await loadUpgradeScaffold(version);
   let original;

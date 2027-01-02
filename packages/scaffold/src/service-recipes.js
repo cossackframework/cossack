@@ -60,9 +60,9 @@ export const requirements = { variables: {
   MCP_TOKEN: { type: 'string', required: false, secret: true },
 } } as const;
 export default ({ env }: { env: EnvFunction }) => ({
-  apiKey: env('ANTHROPIC_API_KEY'),
+  apiKey: env('ANTHROPIC_API_KEY', ''),
   model: 'claude-opus-5-6',
-  mcpToken: env('MCP_TOKEN'),
+  mcpToken: env('MCP_TOKEN', ''),
 });
 `,
     'src/ai/tools.ts': `import { ClientVisibleError, input } from '@cossackframework/core';

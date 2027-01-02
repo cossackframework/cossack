@@ -90,7 +90,7 @@ Do not repeat the action automatically. Read the data again with `reconcile$(err
 import { Cossack, Client, ClientState, Optimistic, Server, server$ } from '@cossackframework/core';
 
 export class DurableCounter extends Cossack {
-    counter = server$(async () => this.env.COUNTER.read(), { initial: { count: 0 } });
+    counter = server$(async () => binding('COUNTER').read(), { initial: { count: 0 } });
     @ClientState() previewCount = 0;
     @ClientState() error = '';
 
@@ -98,7 +98,7 @@ export class DurableCounter extends Cossack {
     preview() { this.previewCount = this.counter.count + 1; }
 
     @Server()
-    async increment() { await this.env.COUNTER.increment(); }
+    async increment() { await binding('COUNTER').increment(); }
 
     @Client()
     async increase() {

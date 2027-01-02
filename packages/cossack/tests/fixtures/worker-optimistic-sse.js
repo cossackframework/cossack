@@ -48,18 +48,18 @@ export async function writeWorkerOptimisticSse(root) {
       @ClientState() yields:string[]=[];
       @ClientState() failures:string[]=[];
       private streamCall?:{cancel():Promise<void>};
-      async init() { this.count=(await read(this.env.DB)).count; }
+      async init() { this.count=(await read(binding('DB'))).count; }
       @Optimistic('increment') preview() { optimistic<OptimisticSse>(this).increment('count',1); }
       @Server({input:input.object({id:input.string()})})
-      async increment(value:{id:string}) { this.count=(await commit(this.env.DB,value.id)).count; return this.count; }
+      async increment(value:{id:string}) { this.count=(await commit(binding('DB'),value.id)).count; return this.count; }
       @Server({input:input.object({count:input.number()})})
-      async replace(value:{count:number}) { this.count=await replace(this.env.DB,value.count); return this.count; }
+      async replace(value:{count:number}) { this.count=await replace(binding('DB'),value.count); return this.count; }
       @Optimistic('streamIncrement') previewStream() { optimistic<OptimisticSse>(this).increment('count',1); }
       @Server({input:input.object({id:input.string(),fail:input.boolean()})})
       async *streamIncrement(value:{id:string;fail:boolean}) {
-        this.count=(await commit(this.env.DB,value.id)).count; yield {id:value.id,count:this.count};
+        this.count=(await commit(binding('DB'),value.id)).count; yield {id:value.id,count:this.count};
         if(value.fail) throw new ClientVisibleError('The SSE write committed before this stream failed.');
-        await waitForRelease(this.env.DB,value.id); return this.count;
+        await waitForRelease(binding('DB'),value.id); return this.count;
       }
       @Client() async startStream(id:string,fail:boolean) {
         const call=rpc$(this.streamIncrement({id,fail})); this.streamCall=call;

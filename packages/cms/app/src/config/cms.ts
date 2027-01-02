@@ -10,4 +10,4 @@ export const requirements = { variables: {
   ROMEDB_PENDING: { kind: 'object', required: true, runtimes: ['cloudflare'] },
 } } as const;
 
-export default ({ env }: { env: EnvFunction }) => ({ url: env('ROMEDB_URL') });
+export default ({ env }: { env: EnvFunction }) => ({ url: env('ROMEDB_URL', '') });

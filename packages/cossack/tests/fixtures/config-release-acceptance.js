@@ -21,7 +21,7 @@ export async function writeConfigReleaseAcceptance(root) {
     await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, source);
   };
   await write('src/config/release_private.ts', `
-import {requireConfigVariable, type ConfigRequirements, type EnvFunction} from '@cossackframework/framework/config';
+import type {ConfigRequirements, EnvFunction} from '@cossackframework/framework/config';
 export const requirements={variables:{
   RT24_PRIVATE_TOKEN:{type:'string',secret:true,runtimes:['node']},
   RT24_PROFILE:{type:'string',runtimes:['node']},
@@ -31,8 +31,8 @@ export const requirements={variables:{
 export default ({env}:{env:EnvFunction})=>{
   (globalThis as any).__rt24FactoryCount=((globalThis as any).__rt24FactoryCount??0)+1;
   return {token:env('RT24_PRIVATE_TOKEN'),source:'${CONFIG_RELEASE_MARKERS[2]}',
-    profile:requireConfigVariable('RT24_PROFILE','string'),limit:requireConfigVariable('RT24_LIMIT','number'),
-    flag:requireConfigVariable('RT24_FLAG','boolean')};
+    profile:env('RT24_PROFILE'),limit:Number(env('RT24_LIMIT')),
+    flag:['true','1'].includes(env('RT24_FLAG'))};
 };
 `);
   await write('src/pages/config-release/index.ts', `

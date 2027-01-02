@@ -26,6 +26,7 @@ A line contains `event`, `requestId`, `route` (the route template, not the URL),
 | --- | --- |
 | `name` | The class of the error. For a thrown value that is not an object, its type, such as `string` |
 | `code` | The `code` of the error, if it has 3 to 64 capital letters, digits and `_`, and starts with a letter |
+| `setting` | The name of the missing variable or binding, for `COSSACK_ENV_MISSING` and `COSSACK_BINDING_MISSING` |
 | `stack` | At most 10 `at` lines, without query strings. It is absent if the message changed after the stack was written |
 
 The response header `X-Cossack-Request-Id` has the same ID. Error pages can show it through [`this.boundary`](./errors-handling.md#what-the-page-is-told).

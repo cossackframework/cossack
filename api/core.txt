@@ -58,7 +58,6 @@ abstract class Cossack<Props extends Record<string, any> = Record<string, any>> 
   onNavigateComplete(pathname: string): void
   protected c: Context & CossackContext
   protected container?: Element
-  protected env: RegisteredEnv
   protected getElementInternal(): CossackElementInternal
   protected getInitialStateFromWindow(): SerializedComponentState | undefined
   protected getMethod(name: string | symbol): DynamicFunction | undefined
@@ -112,7 +111,6 @@ interface CossackRuntimeInfo extends Record<string, unknown>
   platform: string
 abstract class CossackService
   protected readonly c: Context & CossackContext
-  protected readonly env: RegisteredEnv
   protected readonly user: User | undefined
   protected redirect(url: string, status?: RedirectStatusCode): Response
 interface CossackTranslationRegistry

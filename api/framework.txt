@@ -61,31 +61,31 @@ interface ConfigRequirements
 interface ConfigStore
   config: Record<string, unknown>
   env: Record<string, unknown>
-  requirementContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>
-  variableTypes?: Record<string, VariableType>
-  variables?: Record<string, string | number | boolean>
 class ConfigValueError extends Error
   constructor(errors: Readonly<Record<string, string>>)
   readonly code: "COSSACK_CONFIG_INVALID"
   readonly errors: Readonly<Record<string, string>>
+class ConfigVariableError extends Error
+  constructor(variableName: string, message: string)
+  readonly code: "COSSACK_ENV_MISSING"
+  readonly variableName: string
 interface CossackConfigRegistry
 interface CossackGeneratedConfigRegistry
-type EnvFunction = (key: string, defaultValue?: string) => string
+type EnvFunction = (name: string, defaultValue?: string) => string
 interface VariableRequirement extends RequirementBase
   coerce?: boolean
   secret?: boolean
   type: VariableType
-function binding<T = unknown>(key: string): T | undefined
+function binding<T = never>(name: [ T ] extends [ never ] ? never : string): NoInfer<T>
+function binding<T = never>(name: [ T ] extends [ never ] ? never : string, defaultValue: null): NoInfer<T> | null
+function binding<Name extends BindingName>(name: Name, defaultValue: null): NonNullable<RegisteredEnv[Name]> | null
+function binding<Name extends BindingName>(name: Name): NonNullable<RegisteredEnv[Name]>
 function buildConfig(factories: Record<string, unknown>, envFn: EnvFunction): Record<string, unknown>
 function config<Path extends DottedPaths<ConfigTree>>(key: Path, defaultValue?: GetByPath<ConfigTree, Path>): GetByPath<ConfigTree, Path>
 function config<T = unknown>(key: UntypedConfigKey, defaultValue?: T): T
-function configVariable<T extends VariableType>(name: string, type: T): VariableValue<T> | undefined
 function defineConfig<S extends Schema>(schema: S, factory: (ctx: { env: EnvFunction }) => Record<string, unknown>): (ctx: { env: EnvFunction }) => InputOf<S>
-function env(key: string, defaultValue?: string): string
+function env(name: string, defaultValue?: string): string
 function prepareConfigStore(factories: Record<string, unknown>, envBindings?: Record<string, unknown>, options?: { requirements?: ConfigRequirementCollection; context?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> }): ConfigStore
-function requireBinding<T = unknown>(key: string): T
-function requireConfigVariable<T extends VariableType>(name: string, type: T): VariableValue<T>
-function requireEnv(key: string): string
 function runWithConfig<T>(store: ConfigStore, fn: () => T | Promise<T>): T | Promise<T>
 
 # @cossackframework/framework/cache
@@ -570,6 +570,7 @@ function createS3StorageProvider(arg0: S3StorageProviderOptions): StorageProvide
 type Action = (state: string) => Promise<Response>
 type ArrayKeys<S extends ApiSchemas> = 'query' extends keyof S ? { [K in keyof RawInputOf<NonNullable<S['query']>>]: NonNullable<RawInputOf<NonNullable<S['query']>>[K]> extends readonly unknown[] ? K : never }[keyof RawInputOf<NonNullable<S['query']>>] & string : never
 type BindingKind = 'object' | 'd1' | 'kv' | 'r2' | 'durable-object' | 'service'
+type BindingName = Extract<keyof RegisteredEnv, string>
 const CONTRACT: unique symbol
 type CancelAction = () => Promise<void>
 interface Common<S extends ApiSchemas>
@@ -619,4 +620,3 @@ interface RequirementBase
   runtimes?: readonly ConfigRuntime[]
 type UntypedConfigKey = keyof ConfigTree extends never ? string : never
 type VariableType = 'string' | 'number' | 'boolean'
-type VariableValue<T extends VariableType> = T extends 'number' ? number : T extends 'boolean' ? boolean : string

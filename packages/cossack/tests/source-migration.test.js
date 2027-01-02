@@ -8,15 +8,71 @@ let root;
 const write = async (file, text) => { await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true }); await fs.writeFile(path.join(root, file), text); };
 const read = file => fs.readFile(path.join(root, file), 'utf8');
 /** Migrates one file and returns its text and the notes. */
-async function migrate(text, file = 'src/pages/index.ts') {
+async function migrate(text, file = 'src/pages/index.ts', options) {
   await write(file, text);
-  const plan = await planSourceMigration(root);
+  const plan = await planSourceMigration(root, undefined, options);
   await applySourceMigration(root, plan);
   return { text: await read(file), notes: plan.notes, files: [...plan.writes.keys()] };
 }
 
 beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-source-')); });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
+
+describe('settings', () => {
+  const settingsOnly = (text, file) => migrate(text, file, { settingsOnly: true });
+
+  it('keeps the value of a missing variable or binding', async () => {
+    const result = await settingsOnly(`import type { EnvFunction } from '@cossackframework/framework/config';
+export default ({ env }: { env: EnvFunction }) => ({
+  key: env('APP_SECRET'), name: env('APP_NAME', 'Cossack'), list: split(env('LIST')), cache: binding<KVNamespace>('CACHE'),
+});
+`, 'src/config/app.ts');
+    expect(result).toMatchObject({ notes: [], text: `import type { EnvFunction } from '@cossackframework/framework/config';
+export default ({ env }: { env: EnvFunction }) => ({
+  key: env('APP_SECRET', ''), name: env('APP_NAME', 'Cossack'), list: split(env('LIST', '')), cache: binding<KVNamespace>('CACHE', null),
+});
+` });
+  });
+
+  it('renames the functions that throw', async () => {
+    const result = await settingsOnly(`import { env, requireBinding, requireEnv } from '@cossackframework/framework/config';
+export const open = () => connect(requireBinding<D1Database>('DB'), requireEnv('TOKEN'), env('REGION'));
+`, 'src/open.ts');
+    expect(result.text).toBe(`import { env, binding } from '@cossackframework/framework/config';
+export const open = () => connect(binding<D1Database>('DB'), env('TOKEN'), env('REGION', ''));
+`);
+  });
+
+  it('replaces this.env, and names each binding that is now required', async () => {
+    const result = await settingsOnly(`import { Cossack, type CossackProps } from '@cossackframework/core';
+export class Page extends Cossack<Props> {
+  async init() {
+    await this.env.DB.prepare('');
+    await this.env.CACHE?.get('a');
+    if (!this.env.MAIL) return;
+    open(this.env);
+  }
+}
+`);
+    expect(result.text).toBe(`import { Cossack, type CossackProps } from '@cossackframework/core';
+export class Page extends Cossack<Props> {
+  async init() {
+    await binding('DB').prepare('');
+    await binding('CACHE', null)?.get('a');
+    if (!binding('MAIL', null)) return;
+    open(this.c.env);
+  }
+}
+`);
+    expect(result.notes).toEqual([expect.stringMatching(/^src\/pages\/index\.ts:4: this\.env\.DB is now binding\('DB'\)/)]);
+  });
+
+  it('leaves functions of the project with the same name, and names configVariable()', async () => {
+    const own = `const env = (name: string) => process.env[name];\nfunction binding(name: string) {}\nenv('A'); binding('B');\n`;
+    expect(await settingsOnly(own, 'src/own.ts')).toEqual({ text: own, notes: [], files: [] });
+    expect((await settingsOnly(`const port = requireConfigVariable('PORT', 'number');\n`, 'src/port.ts')).notes).toEqual([expect.stringContaining('src/port.ts:1: requireConfigVariable() is gone.')]);
+  });
+});
 
 describe('type arguments', () => {
   it('drops the environment and the options, and registers the environment once', async () => {
@@ -55,7 +111,7 @@ export abstract class Base<E> extends Cossack<E> {}
 `);
     expect(result.text).toContain('class Page extends Cossack {');
     expect(result.text).toContain('class Base<E> extends Cossack {}');
-    expect(result.notes).toEqual([expect.stringContaining('src/pages/index.ts:3: this.env had the type Bindings'), expect.stringContaining('src/pages/index.ts:4: Base passed its type parameter E')]);
+    expect(result.notes).toEqual([expect.stringContaining('src/pages/index.ts:3: this.env.DB is now'), expect.stringContaining('src/pages/index.ts:3: The environment had the type Bindings'), expect.stringContaining('src/pages/index.ts:4: Base passed its type parameter E')]);
     expect(result.files).toEqual(['src/pages/index.ts']);
   });
 

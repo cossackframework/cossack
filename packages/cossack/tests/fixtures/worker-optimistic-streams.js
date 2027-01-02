@@ -125,8 +125,8 @@ export async function writeWorkerOptimisticStreams(root) {
       }
       @Server({timeout:31000,input:input.object({scope:input.string()})})
       async *timedStreamComponent(value:{scope:string}) {
-        this.count=(await commitBound(this.env.DB,value.scope)).count; yield {scope:value.scope,count:this.count};
-        await waitForReleaseBound(this.env.DB,value.scope); return this.count;
+        this.count=(await commitBound(binding('DB'),value.scope)).count; yield {scope:value.scope,count:this.count};
+        await waitForReleaseBound(binding('DB'),value.scope); return this.count;
       }
       @Server({input:input.object({scope:input.string(),mode:input.enum(['error','held','done'] as const)})})
       async *streamComponent(value:{scope:string;mode:'error'|'held'|'done'}) {

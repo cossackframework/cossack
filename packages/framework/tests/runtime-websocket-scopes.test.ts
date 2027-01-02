@@ -20,7 +20,7 @@ const instances: Cossack[] = [];
 @Service()
 class Scoped extends CossackService {
   id = ++sequence;
-  details() { return { team: this.c.req.param('team'), user: this.user, env: this.env }; }
+  details() { return { team: this.c.req.param('team'), user: this.user, env: this.c.env }; }
   onDispose() { disposed.push(this.id); }
 }
 @Page({ services: [Scoped], middlewares: [async (c, next) => { c.set('inheritedGuard', true); await next(); }] }) class Root extends Cossack {}

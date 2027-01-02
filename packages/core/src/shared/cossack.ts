@@ -426,7 +426,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _c!: Context;
     private _user?: User;
     private _actionIdentity?: { user: User | undefined; context?: Context };
-    private _env!: RegisteredEnv;
+    private _env?: Record<string, unknown>;
     private _runtimeInfo?: CossackRuntimeInfo;
 
     protected get c(): Context & CossackContext {
@@ -454,6 +454,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return identity ? identity.user : this._user || this.consume(UserContext);
     }
 
+    private _ambientEnv(): Record<string, unknown> | undefined { return this._env || this.consume(EnvContext); }
+
     private _detachedStreams = 0;
     private _identityWindow = 0;
 
@@ -472,9 +474,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         finally { this._identityWindow--; }
     }
     protected set user(val: User | undefined) { this._user = val; }
-
-    protected get env(): RegisteredEnv { return this._env || this.consume(EnvContext) as RegisteredEnv; }
-    protected set env(val: RegisteredEnv) { this._env = val; }
 
     protected get runtime(): CossackRuntimeInfo {
         return this._runtimeInfo || this.consume(RuntimeContext) || { platform: 'web' };
@@ -898,7 +897,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 throw new Error('[Cossack] Context must be provided during bootstrap on the server.');
             }
             this.c = createCossackContext(context, true);
-            this.env = env;
+            this._env = env;
             this.runtime = runtime ?? { platform: 'web' };
         } else {
             const clientInitialState = initialState || this.getInitialStateFromWindow();
@@ -935,12 +934,12 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         }
 
         this.provide(RootContext, this);
-        this.provide(EnvContext, this.env);
+        this.provide(EnvContext, this._ambientEnv());
         this.provide(UserContext, this._ambientUser());
         this.provide(RequestContext, this._ambientContext());
         this.provide(RuntimeContext, this.runtime);
 
-        if (!stageNavigation) this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        if (!stageNavigation) this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
 
         this.initializeState(initialState);
         this._navigationClientDraft = undefined;
@@ -1031,7 +1030,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
     public _frameworkActivateNavigation(): void {
         if (this.isServer || this.isMounted || this.isInPhase(LifecyclePhase.Destroyed)) return;
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         this.isMounted = true;
         this._frameworkMount();
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
@@ -1046,7 +1045,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     public async _frameworkPublishNavigation(): Promise<void> {
         if (this.isServer || this.isMounted || this._navigationPublished || this.isInPhase(LifecyclePhase.Destroyed)) return;
         this._navigationPublished = true;
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         await this.runTasks();
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this._frameworkConnectClientTransport();
@@ -1235,7 +1234,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this._cossack_boundary = readBoundaryInfo(state.metadata?.boundary);
         this.user = user;
         this.provide(UserContext, user);
-        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this.env });
+        this._serviceScope?.bindRequest({ context: this._ambientContext(), user: this._ambientUser(), env: this._ambientEnv() });
         this._childrenStateRegistry = state.children ?? {};
     }
     private _urlStateCache?: WeakMap<object, { url: string; values: unknown }>;
@@ -1372,7 +1371,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 const rateContext = new Proxy(context ?? {} as Context, {
                     get: (target, property) => {
                         if (property === 'get') return (key: string) => key === 'user' ? user : target.get?.(key);
-                        if (property === 'env') return context?.env ?? this.env;
+                        if (property === 'env') return context?.env ?? this._ambientEnv();
                         if (property === 'req' && !target.req) return { header: () => undefined };
                         const value = Reflect.get(target, property, target);
                         return typeof value === 'function' ? value.bind(target) : value;
