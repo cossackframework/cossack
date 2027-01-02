@@ -1,2 +1,32 @@
 @layer components {
+    .cs-table {
+        width: 100%;
+        overflow: auto;
+        border-width: 1px;
+        border-radius: var(--radius);
+        background-color: var(--card);
+        color: var(--card-foreground);
+    }
+    .cs-table__element {
+        width: 100%;
+        caption-side: bottom;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    /* Rows and cells can also be plain elements. */
+    .cs-table__element > thead,
+    .cs-table--striped .cs-table__element > tbody > tr:nth-child(even) { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+    .cs-table__element tr { border-bottom-width: 1px; }
+    .cs-table__element :is(th, td) { padding: 0.75rem 1rem; }
+    .cs-table__element th { text-align: left; }
+
+    .cs-table__head {
+        height: 2.5rem;
+        color: var(--muted-foreground);
+        font-weight: 500;
+    }
+    .cs-table__row { transition: background-color 150ms ease; }
+    @media (hover: hover) {
+        .cs-table__row:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+    }
 }

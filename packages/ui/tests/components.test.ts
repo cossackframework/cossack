@@ -155,7 +155,7 @@ describe("Card", () => {
 
     it("applies visual hover styles without implying an action", () => {
         const out = renderComp(Card, { hoverable: true });
-        expect(out).toContain("hover:shadow-md");
+        expect(out).toContain("cs-card--hoverable");
         expect(out).not.toContain("cursor-pointer");
     });
 });
@@ -165,7 +165,6 @@ describe("Badge", () => {
         const out = renderComp(Badge, { variant: "success" }, "Active");
         expect(out).toContain("<span");
         expect(out).toContain("cs-badge--success");
-        expect(out).toContain("text-success-text");
         expect(out).toContain("Active");
         expect(out).toContain("</span>");
     });
@@ -191,14 +190,13 @@ describe("Alert", () => {
         const out = renderComp(Alert, { variant: "warning" }, "Heads up");
         expect(out).toContain('role="alert"');
         expect(out).toContain("cs-alert--warning");
-        expect(out).toContain("text-warning-text");
         expect(out).toContain("Heads up");
         expect(out).toContain("</div>");
     });
 
     it("adds an accent stripe when accent=true", () => {
         const out = renderComp(Alert, { accent: true });
-        expect(out).toContain("border-l-4");
+        expect(out).toContain("cs-alert--accent");
     });
 });
 
@@ -298,13 +296,12 @@ describe("Switch", () => {
 });
 
 describe("Spinner", () => {
-    it("renders an animate-spin svg with size", () => {
-        const out = renderComp(Spinner, { size: 24, color: "text-primary" });
+    it("renders an svg with size and a color class", () => {
+        const out = renderComp(Spinner, { size: 24, color: "text-destructive" });
         expect(out).toContain("cs-spinner");
-        expect(out).toContain("animate-spin");
         expect(out).toContain("<svg");
         expect(out).toContain('width="24"');
-        expect(out).toContain("text-primary");
+        expect(out).toContain("text-destructive");
     });
 
     it("is aria-hidden when no label is supplied", () => {
@@ -350,17 +347,16 @@ describe("Separator", () => {
 });
 
 describe("Skeleton", () => {
-    it("renders an animate-pulse div with size styling", () => {
+    it("renders a div with size styling", () => {
         const out = renderComp(Skeleton, { width: "50%", height: "20px" });
         expect(out).toContain("cs-skeleton");
-        expect(out).toContain("animate-pulse");
         expect(out).toContain("width:50%");
         expect(out).toContain("height:20px");
     });
 
-    it("renders rounded-full when circle is set", () => {
+    it("renders a circle", () => {
         const out = renderComp(Skeleton, { circle: true });
-        expect(out).toContain("rounded-full");
+        expect(out).toContain("cs-skeleton--circle");
     });
 });
 

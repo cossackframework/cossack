@@ -1,2 +1,87 @@
 @layer components {
+    .cs-typography { color: var(--foreground); }
+    .cs-typography--h1,
+    .cs-typography--h2,
+    .cs-typography--h3,
+    .cs-typography--h4 {
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        scroll-margin: 5rem;
+    }
+    .cs-typography--h1 {
+        font-size: 2.25rem;
+        font-weight: 800;
+        line-height: 2.5rem;
+    }
+    .cs-typography--h2 {
+        padding-bottom: 0.5rem;
+        border-bottom-width: 1px;
+        font-size: 1.875rem;
+        line-height: 2.25rem;
+    }
+    .cs-typography--h3 {
+        font-size: 1.5rem;
+        line-height: 2rem;
+    }
+    .cs-typography--h4,
+    .cs-typography--lead {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+    }
+    @media (width >= 64rem) {
+        .cs-typography--h1 {
+            font-size: 3rem;
+            line-height: 1;
+        }
+    }
+    .cs-typography--p { line-height: 1.75rem; }
+    .cs-typography--p:not(:first-child) { margin-top: 1rem; }
+    .cs-typography--lead,
+    .cs-typography--muted,
+    .cs-typography--blockquote,
+    .cs-typography--kbd { color: var(--muted-foreground); }
+    .cs-typography--small,
+    .cs-typography--muted,
+    .cs-typography--code {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+    .cs-typography--small {
+        font-weight: 500;
+        line-height: 1;
+    }
+    .cs-typography--blockquote {
+        margin-top: 1.5rem;
+        padding-left: 1.5rem;
+        border-left-width: 2px;
+        font-style: italic;
+    }
+    .cs-typography--code {
+        position: relative;
+        padding: 0.2rem 0.3rem;
+        border-radius: 0.25rem;
+        background-color: var(--muted);
+        font-weight: 500;
+    }
+    .cs-typography--kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.125rem 0.375rem;
+        border-width: 1px;
+        border-radius: 0.25rem;
+        background-color: var(--muted);
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+    .cs-typography--ul,
+    .cs-typography--ol { margin: 1.5rem 0 1.5rem 1.5rem; }
+    .cs-typography--ul { list-style-type: disc; }
+    .cs-typography--ol { list-style-type: decimal; }
+    .cs-typography--lower-alpha { list-style-type: lower-alpha; }
+    .cs-typography--upper-alpha { list-style-type: upper-alpha; }
+    .cs-typography--lower-roman { list-style-type: lower-roman; }
+    .cs-typography--upper-roman { list-style-type: upper-roman; }
+    :is(.cs-typography--ul, .cs-typography--ol) > li { margin-top: 0.5rem; }
 }

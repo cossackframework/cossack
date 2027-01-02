@@ -95,7 +95,7 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await browserExpect(avatar).toHaveAttribute('aria-hidden','true'); await browserExpect(avatar).not.toHaveAttribute('role'); await browserExpect(avatar).not.toHaveAttribute('aria-label');
     const group=page.locator('#group'), a=group.locator('[data-value="a"]'), b=group.locator('[data-value="b"]');
     await browserExpect(b.locator('.cs-avatar__fallback')).toHaveText('B');
-    await browserExpect(group.locator('.sr-only')).toHaveText('1 more people');
+    await browserExpect(group.locator('.cs-avatar-group__overflow-label')).toHaveText('1 more people');
     await page.evaluate(()=>{window.nodeA=document.querySelector('[data-value="a"]');window.nodeB=document.querySelector('[data-value="b"]');window.update({items:[{value:'b',alt:'Bob',src:'/bad.svg'},{value:'a',alt:'Alice',src:'/good.svg'},{value:'c',alt:'Carol'}]});});
     expect(await page.evaluate(()=>window.nodeA===document.querySelector('[data-value="a"]') && window.nodeB===document.querySelector('[data-value="b"]'))).toBe(true);
     await browserExpect(b.locator('.cs-avatar__fallback')).toHaveText('B'); expect(await a.locator('img').count()).toBe(1);
@@ -104,7 +104,7 @@ hydrate(template(current()),container);window.retained=initial===container.query
       const first=await b.boundingBox(),second=await a.boundingBox(); expect(second.x-first.x).toBeCloseTo(sign*27,0);
     }
     await group.click(); expect(await page.evaluate(()=>window.targets)).toContain('DIV#group');
-    await page.evaluate(()=>window.update({max:0})); expect(await group.locator('.cs-avatar-group__item').count()).toBe(0); await browserExpect(group.locator('.sr-only')).toHaveText('3 more people');
+    await page.evaluate(()=>window.update({max:0})); expect(await group.locator('.cs-avatar-group__item').count()).toBe(0); await browserExpect(group.locator('.cs-avatar-group__overflow-label')).toHaveText('3 more people');
     await page.evaluate(()=>window.update({items:[]})); expect(await group.locator('.cs-avatar-group__overflow').count()).toBe(0);
     await page.evaluate(()=>{window.update({src:'/bad.svg?pending'});window.unmount();}); expect(await page.locator('.cs-avatar').count()).toBe(0);
     await page.evaluate(()=>window.fresh()); await browserExpect(avatar.locator('.cs-avatar__fallback')).toHaveText('AP');

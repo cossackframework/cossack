@@ -1,5 +1,5 @@
 import type { GlobalAttributes } from '../native-attributes';
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type CardProps = GlobalAttributes<HTMLDivElement> & {
@@ -9,28 +9,16 @@ export type CardProps = GlobalAttributes<HTMLDivElement> & {
     padding?: "none" | "sm" | "default" | "lg";
 }
 
-const PADDINGS: Record<NonNullable<CardProps["padding"]>, string> = {
-    none: "",
-    sm: "p-4",
-    default: "p-6",
-    lg: "p-8",
-};
-
 @Component()
 export class Card extends Cossack<CardProps> {
     render() {
         const { hoverable = false, padding = "none", ...rest } = this.props;
-        if (!Object.hasOwn(PADDINGS, padding)) throw new Error("Card padding must be none, sm, default or lg.");
+        if (!["none", "sm", "default", "lg"].includes(padding)) throw new Error("Card padding must be none, sm, default or lg.");
 
-        const classes = classMap({
-            "cs-card": true,
-            "rounded-xl border bg-card text-card-foreground shadow-xs": true,
-            "transition-[box-shadow,translate] duration-150 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0": hoverable,
-            [PADDINGS[padding]]: !!PADDINGS[padding],
-        });
+        const modifiers = `${padding === "none" ? "" : ` cs-card--padding-${padding}`}${hoverable ? " cs-card--hoverable" : ""}`;
 
         return html`
-            <div class="${classes}" ...=${rest}>
+            <div class=${`cs-card${modifiers}`} ...=${rest}>
                 ${this.children}
             </div>
         `;
@@ -45,7 +33,7 @@ export type CardFooterProps = GlobalAttributes<HTMLDivElement>;
 export class CardHeader extends Cossack<CardHeaderProps> {
     render() {
         return html`
-            <div class="cs-card-header flex flex-col gap-1.5 p-6" ...=${this.props}>
+            <div class="cs-card-header" ...=${this.props}>
                 ${this.children}
             </div>
         `;
@@ -56,7 +44,7 @@ export class CardHeader extends Cossack<CardHeaderProps> {
 export class CardBody extends Cossack<CardBodyProps> {
     render() {
         return html`
-            <div class="cs-card-body p-6 [.cs-card-header+&]:pt-0" ...=${this.props}>
+            <div class="cs-card-body" ...=${this.props}>
                 ${this.children}
             </div>
         `;
@@ -67,7 +55,7 @@ export class CardBody extends Cossack<CardBodyProps> {
 export class CardFooter extends Cossack<CardFooterProps> {
     render() {
         return html`
-            <div class="cs-card-footer flex items-center p-6 [.cs-card-header+&]:pt-0 [.cs-card-body+&]:pt-0" ...=${this.props}>
+            <div class="cs-card-footer" ...=${this.props}>
                 ${this.children}
             </div>
         `;

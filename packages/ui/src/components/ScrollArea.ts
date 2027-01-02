@@ -19,6 +19,6 @@ export class ScrollArea extends Cossack<ScrollAreaProps> {
         }
         const suppliedStyle = style instanceof IfDefinedResult ? style.value : style;
         const viewportStyle = `height:${typeof height === 'number' ? `${height}px` : height};overflow:auto;${typeof suppliedStyle === 'string' ? suppliedStyle : ''}`;
-        return html`<div class="cs-scroll-area cs-scroll-area__viewport relative focus-visible:outline-2 focus-visible:outline-ring" style=${viewportStyle} ...=${rest} role="region" aria-label=${label} tabindex=${tabindex}>${this.children}</div>`;
+        return html`<div class="cs-scroll-area cs-scroll-area__viewport" style=${viewportStyle} ...=${rest} role="region" aria-label=${label} tabindex=${tabindex}>${this.children}</div>`;
     }
 }

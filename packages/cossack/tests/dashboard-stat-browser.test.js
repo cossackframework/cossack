@@ -70,7 +70,6 @@ hydrate(template(current()),container);window.retained=originalList===container.
     await list.locator('[data-stat-id="cost"] dt').click();expect(await page.evaluate(()=>window.targets)).toEqual(['UL']);
     await browserExpect(list.locator('[data-stat-id="cost"]')).toContainText('Increase: +2 this month · Unfavorable');
     await browserExpect(list.locator('[data-stat-id="errors"]')).toContainText('Decrease: -3 this month · Favorable');
-    await browserExpect(list.locator('[data-stat-id="zero"] .cs-dashboard-stat__change')).toHaveClass(/text-muted-foreground/);
     for(const dark of [false,true]){
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
       const colors=await list.locator('.cs-dashboard-stat__change').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).color));expect(new Set(colors).size).toBe(3);
