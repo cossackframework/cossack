@@ -1,3 +1,5 @@
+import { ENDPOINT_METHODS, ENDPOINT_MISTAKES } from './endpoint-form.js';
+
 type AstNode = any;
 let parseSyncLoader: Promise<typeof import('vite').parseSync | null> | undefined;
 
@@ -221,7 +223,8 @@ export async function extractMethodClassificationsFromAst(code: string, file = '
   };
 }
 
-const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);
+const HTTP_METHODS: ReadonlySet<string> = new Set(ENDPOINT_METHODS);
+const FUNCTIONS = ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'];
 /** Functions that return an HTTP handler, by module. */
 const HANDLER_FACTORIES = new Map([
   ['@cossackframework/framework/api', 'defineApi'],
@@ -265,13 +268,23 @@ function apiSyntax(program: AstNode) {
         && callee.property?.name === namespaces.get(callee.object.name) ? callee.property.name : undefined;
     return name ? { name, node } : null;
   };
+  /** The handler itself, without the `RateLimit()` around it. */
+  const unwrapped = (value: AstNode): AstNode => {
+    for (let count = 0; count < 8; count++) {
+      const call = handlerCall(value);
+      if (call?.name !== 'RateLimit' || !call.node.arguments.length) break;
+      value = call.node.arguments.at(-1);
+    }
+    return value;
+  };
   const factory = (value: AstNode) => {
-    const call = handlerCall(value);
-    return call?.name === 'defineApi' ? call.node : null;
+    const call = handlerCall(unwrapped(value));
+    return call?.name === 'RateLimit' ? null : call;
   };
   const exports: { method: string; value: AstNode; source: AstNode }[] = [];
+  let main: { value: AstNode; source: AstNode } | undefined;
   for (const statement of program.body) {
-    if (statement.type === 'ExportDefaultDeclaration') exports.push({ method: '*', value: statement.declaration, source: statement });
+    if (statement.type === 'ExportDefaultDeclaration') main = { value: statement.declaration, source: statement };
     if (statement.type !== 'ExportNamedDeclaration' || statement.exportKind === 'type') continue;
     const declaration = statement.declaration;
     if (declaration?.type === 'FunctionDeclaration' && HTTP_METHODS.has(declaration.id?.name)) exports.push({ method: declaration.id.name, value: declaration, source: declaration });
@@ -282,14 +295,31 @@ function apiSyntax(program: AstNode) {
     for (const specifier of statement.specifiers ?? []) {
       if (specifier.exportKind === 'type') continue;
       const name = specifier.exported?.name ?? specifier.exported?.value;
-      if (name === 'default' || HTTP_METHODS.has(name)) exports.push({ method: name === 'default' ? '*' : name,
-        value: statement.source ? null : specifier.local, source: specifier });
+      const value = statement.source ? null : specifier.local;
+      if (name === 'default') main = { value, source: specifier };
+      else if (HTTP_METHODS.has(name)) exports.push({ method: name, value, source: specifier });
     }
   }
-  const defaultExport = exports.find(entry => entry.method === '*');
-  const isFunction = (value: AstNode) => ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(resolve(value)?.type) || Boolean(handlerCall(value));
-  const http = defaultExport ? isFunction(defaultExport.value) : exports.length > 0;
-  return { resolve, factory, http, exports: defaultExport ? [defaultExport] : exports };
+  const isPlain = (value: AstNode) => FUNCTIONS.includes(resolve(unwrapped(value))?.type);
+  const mainIsFunction = main !== undefined && (isPlain(main.value) || Boolean(handlerCall(main.value)));
+  return { resolve, factory, isPlain, main, mainIsFunction, http: main ? mainIsFunction : exports.length > 0, exports };
+}
+
+/** A route file that the router refuses, as far as the source shows it. */
+export function findEndpointMistake(program: AstNode): { message: string; offset: number } | null {
+  const { main, mainIsFunction, exports, isPlain, resolve } = apiSyntax(program);
+  if (main && mainIsFunction) return { message: ENDPOINT_MISTAKES.default(), offset: main.source.start };
+  if (!main) {
+    const plain = exports.find(entry => isPlain(entry.value));
+    return plain ? { message: ENDPOINT_MISTAKES.plain(plain.method), offset: plain.source.start } : null;
+  }
+  const page = resolve(main.value);
+  const core = program.body.filter((statement: AstNode) => statement.type === 'ImportDeclaration' && statement.source?.value === '@cossackframework/core')
+    .flatMap((statement: AstNode) => statement.specifiers).find((specifier: AstNode) => specifier.imported?.name === 'Cossack')?.local.name;
+  // Another base class can have the render() of the page.
+  if (!['ClassDeclaration', 'ClassExpression'].includes(page?.type) || !core || page.superClass?.name !== core) return null;
+  return page.body.body.some((member: AstNode) => !member.static && (member.key?.name ?? member.key?.value) === 'render') ? null
+    : { message: ENDPOINT_MISTAKES.noRender(page.id?.name ?? 'The class'), offset: page.start };
 }
 
 export async function isHttpHandlerModule(code: string): Promise<boolean> {
@@ -304,12 +334,12 @@ export function isHttpHandlerProgram(program: AstNode): boolean {
 
 export function httpHandlerAnswersGet(program: AstNode): boolean {
   const syntax = apiSyntax(program);
-  return syntax.http && syntax.exports.some(entry => entry.method === '*' || entry.method === 'GET');
+  return syntax.http && syntax.exports.some(entry => entry.method === 'GET');
 }
 
 export interface ApiContractFact {
   method: string;
-  declaration: 'defineApi' | 'unvalidated' | 'unknown';
+  declaration: 'defineApi' | 'defineMcp' | 'unknown';
   inputLocations: string[] | null;
   output: 'json' | 'response' | 'unknown';
   authorization: 'declared' | 'none' | 'unknown';
@@ -328,19 +358,20 @@ export async function inspectApiContractsFromAst(code: string, file = 'page.ts')
     return new Map<string, AstNode>(value.properties.map((p: AstNode) => [p.key.name ?? p.key.value, p.value]));
   };
   const methods: ApiContractFact[] = syntax.exports.map(entry => {
-    const call = syntax.factory(entry.value);
+    const made = syntax.factory(entry.value);
+    const call = made?.name === 'defineApi' ? made.node : undefined;
     const options = call?.arguments?.length === 1 && object(call.arguments[0]);
     const input = options && options.has('input') ? object(options.get('input')) : new Map();
     const resolved = Boolean(options && input && [...input.keys()].every(key => ['params', 'query', 'body'].includes(key)));
-    return { method: entry.method, declaration: call ? 'defineApi' : syntax.resolve(entry.value) ? 'unvalidated' : 'unknown',
+    return { method: entry.method, declaration: made?.name === 'defineApi' || made?.name === 'defineMcp' ? made.name : 'unknown',
       inputLocations: call && resolved ? [...input!.keys()] : null,
       output: call && options ? options.has('output') ? 'json' : 'response' : 'unknown',
       authorization: call && options ? options.has('authorize') ? 'declared' : 'none' : 'unknown',
       source: { file, line: lineNumberAt(code, entry.source.start) },
       reason: resolved ? 'Declared locations; schema behavior and callback authorization require runtime validation.'
-        : call ? 'Dynamic or spread API declaration; contract details are unknown.' : 'No defineApi declaration; runtime validation is not asserted.' };
+        : call ? 'Dynamic or spread API declaration; contract details are unknown.' : 'The source does not show a defineApi declaration.' };
   });
-  return { status: 'resolved' as const, methods, reason: 'Effective exports follow native router precedence; schema values are not evaluated.' };
+  return { status: 'resolved' as const, methods, reason: 'Schema values are not evaluated.' };
 }
 
 export async function inspectCacheConfigFromAst(code: string, variables?: Record<string, string>) {

@@ -92,7 +92,7 @@ describe('lifecycle phase', () => {
             render() { return html`<main>${component(Child, {})}</main>`; }
         }
         const page = new Page();
-        await page.bootstrap({ context: new Context(new Request('http://localhost/')) as any, skipGet: true, skipInit: true });
+        await page.bootstrap({ context: new Context(new Request('http://localhost/')) as any, skipInit: true });
         expect(page.getPhase()).toBe(LifecyclePhase.Mounted);
         expect(renderToString(page.render()!)).toContain('<span>child</span>');
         expect(children[0].getPhase()).toBe(LifecyclePhase.Mounted);

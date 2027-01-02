@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from 'hono';
+import type { EndpointHandler } from '../endpoint';
 import type {
     CreateOAuthConfig,
     OAuthErrorCallback,
@@ -17,7 +17,7 @@ import {
 } from './providers';
 
 export interface OAuthKit {
-    redirect: (provider: string) => MiddlewareHandler;
+    redirect: (provider: string) => EndpointHandler;
     callback: (
         provider: string,
         opts: {
@@ -25,7 +25,7 @@ export interface OAuthKit {
             onError?: OAuthErrorCallback;
             successRedirect?: string;
         },
-    ) => MiddlewareHandler;
+    ) => EndpointHandler;
 }
 
 function buildDefinitions(

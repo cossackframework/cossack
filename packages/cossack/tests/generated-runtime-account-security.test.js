@@ -17,16 +17,16 @@ async function accountSecurity(database) {
   const root = await project('node', ['dashboard'], { database });
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/api/password-link.ts'), `import type { Context } from 'hono';
+  await fs.writeFile(path.join(root, 'src/pages/api/password-link.ts'), `import { defineApi } from '@cossackframework/framework/api';
 import { User } from '@cossackframework/database/tables';
 import { createPasswordLink } from '@cossackframework/dashboard/app/password-link';
 
-export async function GET(c: Context) {
+export const GET = defineApi({ handler: async ({ c }) => {
   const user = await User.findOne({ where: { email: c.req.query('email') ?? '' } });
   const short = await createPasswordLink(user!.id, { expiresInMs: 1 });
   await new Promise(resolve => setTimeout(resolve, 20));
   return c.json({ link: await createPasswordLink(user!.id), short, missing: await createPasswordLink('nobody') });
-}
+} });
 `);
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
@@ -110,9 +110,9 @@ async function registration(database) {
     ? entry.replace('bindings: variables => ({', 'bindings: variables => ({ EMAIL: mailbox,')
     : entry.replace('  dev: import.meta.env?.DEV,', '  dev: import.meta.env?.DEV,\n  bindings: () => ({ EMAIL: mailbox }),')));
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/api/reset-rows.ts'), `import type { Context } from 'hono';
+  await fs.writeFile(path.join(root, 'src/pages/api/reset-rows.ts'), `import { defineApi } from '@cossackframework/framework/api';
 import { Session } from '../../models';
-export const GET = async (c: Context) => c.json((await Session.find({ where: { kind: 'password_reset' } })).map(row => ({ id: row.id, userId: row.userId })));
+export const GET = defineApi({ handler: async ({ c }) => c.json((await Session.find({ where: { kind: 'password_reset' } })).map(row => ({ id: row.id, userId: row.userId }))) });
 `);
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);
   await vite(root, []);

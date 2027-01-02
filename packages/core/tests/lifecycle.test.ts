@@ -286,15 +286,14 @@ describe('Lifecycle Hooks', () => {
             expect(init).not.toHaveBeenCalled();
         });
 
-        it.each(['get', 'init'] as const)('keeps disposal terminal while server %s is pending', async hook => {
+        it('keeps disposal terminal while server init() is pending', async () => {
             let release!: () => void;
             let started!: () => void;
             const gate = new Promise<void>(resolve => { release = resolve; });
             const entered = new Promise<void>(resolve => { started = resolve; });
             const init = vi.fn();
             class Page extends Cossack {
-                async get() { if (hook === 'get') { started(); await gate; } }
-                async init() { init(); if (hook === 'init') { started(); await gate; } }
+                async init() { init(); started(); await gate; }
             }
             const c = new Page();
             (c as any).isServer = true;
@@ -308,7 +307,7 @@ describe('Lifecycle Hooks', () => {
             release();
             await pending;
             await expectDisposed(c, hooks);
-            expect(init).toHaveBeenCalledTimes(hook === 'init' ? 1 : 0);
+            expect(init).toHaveBeenCalledTimes(1);
         });
     });
 

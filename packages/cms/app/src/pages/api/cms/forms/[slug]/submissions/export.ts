@@ -1,8 +1,8 @@
-import type { Context } from 'hono';
 import { SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms/internal';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError } from '#app/cms/content-api';
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const cms = c.get('cms');
     const principal = c.get('principal');
     try {
@@ -27,4 +27,4 @@ export const GET = async (c: Context) => {
             'content-disposition': `attachment; filename="${form.ref.slug}-submissions-${date}.csv"`,
         } });
     } catch (error) { return apiError(c, error); }
-};
+} });

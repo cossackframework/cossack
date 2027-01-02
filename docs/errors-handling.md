@@ -34,7 +34,7 @@ Without these files, or if the `error` page itself fails, the server answers wit
 
 ## Answer with a status
 
-To answer with a status from `init()`, `get()` or `render()` of a page, a layout or the App, throw an `HTTPException`:
+To answer with a status from `init()` or `render()` of a page, a layout or the App, throw an `HTTPException`:
 
 ```typescript
 import { HTTPException } from 'hono/http-exception';

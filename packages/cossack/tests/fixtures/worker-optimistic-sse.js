@@ -78,13 +78,14 @@ export async function writeWorkerOptimisticSse(root) {
     }
   `);
   await write('src/pages/api/rpc-check/optimistic-sse.ts', `
+    import { defineApi } from '@cossackframework/framework/api';
     import type { Context } from 'hono';
     import type { SseDurableObject } from '@cossackframework/framework/SseDurableObject';
     import { audit } from '../../../private-sse-optimistic';
-    export const GET=async(c:Context<{Bindings:Env}>)=>{
+    export const GET=defineApi({handler:async({c}: { c: Context<{Bindings:Env}> })=>{
       return c.json(await audit(c.env.DB));
-    };
-    export const POST=async(c:Context<{Bindings:Env}>)=>{
+    }});
+    export const POST=defineApi({handler:async({c}: { c: Context<{Bindings:Env}> })=>{
       const release=c.req.query('release');
       if(release) {
         await c.env.DB.prepare('UPDATE optimistic_sse_operations SET released=1 WHERE id=?').bind(release).run();
@@ -98,7 +99,7 @@ export async function writeWorkerOptimisticSse(root) {
       for(let i=0;i<(value.overflow?130:1);i++) cursor=(await stub.publish(JSON.stringify({...state,count:value.count}))).cursor;
       await c.env.DB.prepare('UPDATE optimistic_sse_counter SET count=? WHERE id=1').bind(value.count).run();
       return c.json({cursor,count:value.count});
-    };
+    }});
   `);
   const middlewareFile=path.join(root,'src/bootstrap/middlewares.ts');
   const middleware=await fs.readFile(middlewareFile,'utf8');

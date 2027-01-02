@@ -10,7 +10,7 @@ export function explainRoute(effective, route) {
   }
   if (!page) return null;
   const reasons = [];
-  if (page.routeStyle === 'http-handlers') reasons.push('Functional HTTP handlers use HTTP routing; component decorators, RPC method classification, and layout scopes do not apply.');
+  if (page.routeStyle === 'http-handlers') reasons.push('HTTP endpoints use HTTP routing; component decorators, RPC method classification, and layout scopes do not apply.');
   else if (page.routeStyle === 'markdown') reasons.push('Markdown page: the framework makes its component from the file and its frontmatter.');
   else reasons.push(`Default export: ${page.moduleExport.status}. ${page.moduleExport.reason}`);
   const capability = effective.runtime.transports.find(item => item.source === page.source);

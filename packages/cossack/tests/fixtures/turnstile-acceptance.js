@@ -8,7 +8,8 @@ export const TURNSTILE_ENV = { TURNSTILE_SITE_KEY: '1x00000000000000000000AA', T
 export async function writeTurnstileAcceptance(root) {
   const write = async (file, source) => { const target = path.join(root, file); await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, source); };
   await write('src/TurnstileAudit.ts', `export const audit={mutations:0,requests:0,used:new Set<string>()};`);
-  await write('src/pages/api/turnstile-audit.ts', `import {audit} from '../../TurnstileAudit';export const GET=(c:any)=>c.json({mutations:audit.mutations,requests:audit.requests});`);
+  await write('src/pages/api/turnstile-audit.ts', `import { defineApi } from '@cossackframework/framework/api';
+import {audit} from '../../TurnstileAudit';export const GET=defineApi({handler:({c}:any)=>c.json({mutations:audit.mutations,requests:audit.requests})});`);
   await write('src/pages/contact/index.ts', `import {Cossack,Page,Client,ClientState,State,Server,ActionValidationError,createForm} from '@cossackframework/core';
 import {html,component} from '@cossackframework/renderer';import {Turnstile} from '@cossackframework/ui';
 import {createTurnstileVerifier} from '@cossackframework/auth/turnstile';import {config} from '@cossackframework/framework/config';

@@ -31,7 +31,7 @@ cossack docs --package @cossackframework/core --symbols --symbol Storage --json 
 | `@Shared()` | Where it is called | Yes | Locally |
 | No decorator, used as a template event handler | Server | No | Yes, as RPC |
 | No decorator, called by a method that the browser keeps | Where it is called | Yes | Locally |
-| No decorator, otherwise (also `init()`, `get()`) | Server | No | No, the call throws |
+| No decorator, otherwise (also `init()`) | Server | No | No, the call throws |
 
 - Mark every handler `@Client()` or `@Server()`. Do not depend on the default.
 - `render`, `head`, `onMount`, `onCleanup`, `clientInit` and `loadingTemplate` need no decorator.
@@ -51,7 +51,18 @@ async loadUser(id: number) {
 async open() { await this.loadUser(42); }
 ```
 
-Do not add an API route for your own pages. For read-only data that `render()` shows, use `server$` instead. See `references/server-client-rpc.md` and `references/server-functions.md`.
+Do not add an API route for your own pages. For other programs, write one:
+
+```typescript
+// src/pages/api/users.ts → GET /api/users
+import { defineApi } from '@cossackframework/framework/api';
+
+export const GET = defineApi({ handler: async ({ c }) => c.json(await User.find()) });
+```
+
+Export `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. A plain function, a default export or a class is an error.
+
+For read-only data that `render()` shows, use `server$` instead. See `references/server-client-rpc.md` and `references/server-functions.md`.
 
 ## Use the built-in feature
 
@@ -110,7 +121,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | `index/index.ts` | `/` |
 | `blog/[slug]/index.ts` | `/blog/:slug` |
 | `(auth)/login/index.ts` | `/login` |
-| `api/hello/index.ts` | `/api/hello` (API route) |
+| `api/hello.ts` | `/api/hello` (API route) |
 
 `layout.ts` wraps all pages below its directory. The file path sets the URL, and `@Page({ route })` throws.
 

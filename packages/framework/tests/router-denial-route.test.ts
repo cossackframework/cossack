@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
+import { defineApi } from '../src/api';
 import { html } from '@cossackframework/renderer';
 
 const { registry } = vi.hoisted(() => ({
@@ -32,7 +33,7 @@ registry.pages['/src/pages/error/index.ts'] = { default: RootError };
 registry.pages['/src/pages/dashboard/error/index.ts'] = { default: DashboardError };
 registry.layouts['/src/pages/dashboard/layout.ts'] = { default: DashboardLayout };
 registry.pages['/src/pages/dashboard/settings/index.ts'] = { default: Settings };
-registry.pages['/src/pages/private/feed/index.ts'] = { GET: feed };
+registry.pages['/src/pages/private/feed/index.ts'] = { GET: defineApi({ handler: ({ c }) => feed(c) }) };
 registry.owners['/src/pages/private/feed/index.ts'] = 'feeds';
 const { createApp } = await import('../src/router');
 

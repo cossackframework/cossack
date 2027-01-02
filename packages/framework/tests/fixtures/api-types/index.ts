@@ -44,13 +44,7 @@ const native = defineApi({ handler: () => new Response() });
 const response: ApiOutput<typeof native> = new Response();
 type Named = ApiMethods<{ POST: typeof endpoint; helper: string }>;
 const named: keyof Named = 'POST';
+const services = defineApi({ timeoutMs: Infinity, maxBodyBytes: Infinity, handler: async ({ inject }) => { const date: Date = await inject(Date); return new Response(String(date)); } });
 // @ts-expect-error arbitrary exports are not HTTP methods
 const wrongMethod: keyof Named = 'helper';
-type Default = ApiMethods<{ default: typeof native; POST: typeof endpoint }>;
-const all: keyof Default = '*';
-// @ts-expect-error the router gives default precedence
-const shadowed: keyof Default = 'POST';
-type Component = ApiMethods<{ default: new () => {}; POST: typeof endpoint }>;
-// @ts-expect-error a default component does not execute named native handlers
-const ignoredNative: keyof Component = 'POST';
 const unvalidated: ApiOutput<(c: unknown) => { secret: string }> = 42;

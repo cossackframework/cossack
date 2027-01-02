@@ -1,8 +1,8 @@
-import type { Context } from 'hono';
+import { defineApi } from '@cossackframework/framework/api';
 import { apiError, writeAllowed } from '#app/cms/content-api';
 import { importEntries, importItems } from '#app/cms/content';
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, maxBodyBytes: Infinity, handler: async ({ c }) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
     let parsed: unknown;
@@ -14,4 +14,4 @@ export const POST = async (c: Context) => {
         c.header('cache-control', 'no-store');
         return c.json(report);
     } catch (error) { return apiError(c, error); }
-};
+} });

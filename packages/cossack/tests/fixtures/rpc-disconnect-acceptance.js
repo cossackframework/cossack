@@ -26,5 +26,6 @@ onDispose(){const c=getRequestContext();const key=c?.req.header('X-Disconnect-Ca
 @Server()async hold(key:string,mode='hold'){this.key=key;return action(key,mode,getRequestContext()!.req.raw.signal);}
 onCleanup(){if(typeof window==='undefined'&&this.key){const c=getRequestContext();record(this.key).pageDisposed++;record(this.key).cleanupContext.push({kind:'page',key:c?.req.header('X-Disconnect-Case'),path:c?.req.path,aborted:c?.req.raw.signal.aborted});}}
 render(){return html\`<main>Disconnect acceptance</main>\`;}}`);
-  await write('src/pages/api/disconnect-audit.ts', `import {records} from '../../disconnect-audit';export const GET=(c:any)=>c.json(records.get(c.req.query('key'))??null);`);
+  await write('src/pages/api/disconnect-audit.ts', `import { defineApi } from '@cossackframework/framework/api';
+import {records} from '../../disconnect-audit';export const GET=defineApi({handler:({c}:any)=>c.json(records.get(c.req.query('key'))??null)});`);
 }

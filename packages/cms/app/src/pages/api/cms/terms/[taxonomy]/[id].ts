@@ -1,9 +1,8 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { termDelete, termRead, termUpdate } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => termRead(c, c.req.param('taxonomy') ?? '', c.req.param('id') ?? ''));
+export const GET = cmsRead(({ c, params }) => termRead(c, params.taxonomy, params.id));
 
-export const PATCH = (c: Context) => answer(c, body => termUpdate(c, c.req.param('taxonomy') ?? '', c.req.param('id') ?? '', body), { write: true });
+export const PATCH = cmsWrite(({ c, params, body }) => termUpdate(c, params.taxonomy, params.id, body));
 
-export const DELETE = (c: Context) => answer(c, () => termDelete(c, c.req.param('taxonomy') ?? '', c.req.param('id') ?? ''), { write: true });
+export const DELETE = cmsWrite(({ c, params }) => termDelete(c, params.taxonomy, params.id));

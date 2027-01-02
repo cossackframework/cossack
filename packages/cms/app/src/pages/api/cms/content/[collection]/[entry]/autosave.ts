@@ -1,10 +1,10 @@
-import type { Context } from 'hono';
 import { isCmsError } from '@cossackframework/cms';
+import { defineApi } from '@cossackframework/framework/api';
 import { routeResource } from '#app/cms/content';
 import { writeAllowed, writeBody } from '#app/cms/content-api';
 
 /** This is not a server method, because its state update re-renders the page while someone types. */
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: Infinity, handler: async ({ c }) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
     const values = await writeBody(c);
@@ -18,4 +18,4 @@ export const POST = async (c: Context) => {
         if (isCmsError(error)) return c.json({ error: error.message, code: error.code }, error.status as 400);
         throw error;
     }
-};
+} });

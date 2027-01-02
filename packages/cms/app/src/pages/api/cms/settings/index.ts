@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { settingsApply, settingsRead } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => settingsRead(c));
+export const GET = cmsRead(({ c }) => settingsRead(c));
 
-export const PUT = (c: Context) => answer(c, body => settingsApply(c, body), { write: true });
+export const PUT = cmsWrite(({ c, body }) => settingsApply(c, body));

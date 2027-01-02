@@ -2119,6 +2119,17 @@
    "… is not an ejected file. Ejected: …."
   ]
  },
+ "COSSACK_ENDPOINT_FORM": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "An HTTP endpoint exports GET, POST, PUT, PATCH or DELETE, each made by defineApi. A plain function, a default export and a class without render() are errors.",
+  "docs": [
+   "api-routes.md",
+   "cossack-cli.md#cossack-check"
+  ]
+ },
  "COSSACK_ENV_IN_BROWSER_CODE": {
   "packages": [
    "framework"
@@ -2533,6 +2544,31 @@
   "messages": [],
   "help": "The inspection took too long. Run the same command with the CLI to see where it stops."
  },
+ "COSSACK_METHOD_NOT_ALLOWED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Method Not Allowed"
+  ],
+  "help": "The API route at this URL has no export for this HTTP method. The Allow header lists its methods.",
+  "docs": [
+   "api-routes.md"
+  ]
+ },
+ "COSSACK_METHOD_REMOVED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "….…() is not a lifecycle method any more. …"
+  ],
+  "help": "The class has a lifecycle method that no longer exists. The message names the replacement.",
+  "docs": [
+   "cossack-cli.md#cossack-check"
+  ]
+ },
  "COSSACK_NAVIGATION_DRAFT_ACCESSOR": {
   "packages": [
    "core"
@@ -2885,7 +2921,7 @@
    "framework"
   ],
   "messages": [
-   "A file that exports a function is an HTTP endpoint, so it must return a Response, not a template. For a page, export a class that extends Cossack."
+   "The function returns a template, but a page is a class. Export a class that extends Cossack, with the template in render()."
   ],
   "docs": [
    "cossack-cli.md#cossack-check"
@@ -3477,7 +3513,7 @@
    "cossack"
   ],
   "messages": [],
-  "help": "A file in src/pages needs a default export: a class with @Page(), or exported HTTP handlers such as GET."
+  "help": "A file in src/pages needs a default export: a class with @Page(), or handlers of defineApi that are exported as GET, POST, PUT, PATCH or DELETE."
  },
  "COSSACK_ROUTE_DEFAULT_EXPORT_UNKNOWN": {
   "packages": [

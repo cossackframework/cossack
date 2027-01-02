@@ -1,5 +1,4 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsWrite } from '#app/cms/content-api';
 import { mediaUpdate } from '#app/cms/manage';
 
-export const PATCH = (c: Context) => answer(c, body => mediaUpdate(c, c.req.param('id') ?? '', body), { write: true });
+export const PATCH = cmsWrite(({ c, params, body }) => mediaUpdate(c, params.id, body));

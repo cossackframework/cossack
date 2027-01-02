@@ -5,7 +5,8 @@ import { findRemovedImports } from './removed-exports.js';
 import { readFileSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, isAbsolute, join, posix, resolve as resolvePath } from 'node:path';
-import { isHttpHandlerProgram } from './page-inspection.js';
+import { removedMethodMessage } from '@cossackframework/core/removed-methods';
+import { findEndpointMistake, isHttpHandlerProgram } from './page-inspection.js';
 import { servedFile } from './package-mounts.js';
 import type { HotModule, HotModuleApi } from './vite-hot-updates.js';
 
@@ -13,7 +14,7 @@ export interface CossackSecurityPluginOptions {
   devWarning?: boolean;
 }
 
-/** init() and get() are not in this list because they run only on the server. */
+/** init() is not in this list because it runs only on the server. */
 export const BUILTIN_METHODS: ReadonlySet<string> = new Set([
   'render',
   'head',
@@ -151,6 +152,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       if (isPageModulePath(shaped)) {
         source = readFileSync(cleanId, 'utf8');
         const pageProgram = parsedModule();
+        if (pageProgram) refuseEndpointMistake(pageProgram, source, cleanId, shaped);
         if (pageProgram && isHttpHandlerProgram(pageProgram)) {
           const shape = clientOnlyExportsOf(pageProgram, cleanId, 'Server-only HTTP route');
           const label = JSON.stringify(moduleLabelFromId(cleanId));
@@ -220,6 +222,8 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       let module = new ParsedModule(code, loaded?.source === code ? loaded.program : undefined)
         .discover(discoveryOptions(id));
 
+      if (!isClientEnvironment && module.program) refuseEndpointMistake(module.program, code, id.split(/[?#]/)[0]!, applicationPath(id.split(/[?#]/)[0]!));
+      refuseRemovedMethods(module, id);
       refuseUndecoratedHandlers(module, id);
 
       const resources: ResourceSource[] = [];
@@ -2356,6 +2360,23 @@ export function findTemplateEndpoint(code: string): number | null {
     if (node.type === 'ArrowFunctionExpression' && node.expression) returned(node.body);
   });
   return offset;
+}
+
+function refuseEndpointMistake(program: any, code: string, file: string, path: string): void {
+  if (!isPageModulePath(path) || /[/\\](?:layout|loading)\.m?ts$/.test(path)) return;
+  const mistake = findEndpointMistake(program);
+  if (mistake) throw new Error(`[Cossack] COSSACK_ENDPOINT_FORM: ${file}:${lineAt(code, mistake.offset)} ${mistake.message}`);
+}
+
+function refuseRemovedMethods(module: ParsedModule, id: string): void {
+  if (!module.program) return;
+  for (const cls of frameworkClasses(module.program, module.imported)) {
+    for (const member of cls.body?.body ?? []) {
+      if (member.type !== 'MethodDefinition' || member.static || member.computed) continue;
+      const message = removedMethodMessage(classNameOf(module.program, cls) ?? 'Anonymous', memberKeyName(member.key) ?? '');
+      if (message) throw new Error(`[Cossack] ${id.split(/[?#]/)[0]}:${lineAt(module.code, member.key.start)} ${message}`);
+    }
+  }
 }
 
 function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {

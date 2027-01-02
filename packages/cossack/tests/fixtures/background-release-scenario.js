@@ -179,9 +179,10 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
     await fs.writeFile(
       path.join(root, 'src/pages/api/background.ts'),
-      `import {createNotifications} from '../../notifications';
+      `import { defineApi } from '@cossackframework/framework/api';
+import {createNotifications} from '../../notifications';
       import {createJobs} from '../../jobs';
-      export const POST=async(c:any)=>{
+      export const POST=defineApi({handler:async({c}:any)=>{
         const data=await c.req.json(); const recipient={tenantId:'scenario-tenant',userId:data.user==='optout'?'optout':'enabled'};
         // Request-owned data is reduced to explicit JSON identifiers/content.
         // This prepared statement stays in this request scope and is never queued.
@@ -190,12 +191,12 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
         const result=await createNotifications(c.env).enqueue('notice',{title:'Background notice',body:data.body},{recipient,channel:'in-app',idempotencyKey:data.key});
         await requestFacility.bind(requestId,Date.now()).run();
         return c.json({...result,requestId},202);
-      };
-      export const PUT=async(c:any)=>{
+      }});
+      export const PUT=defineApi({handler:async({c}:any)=>{
         const invalid=[{payload:{id:'invalid',request:c.req.raw},scope:{}},{payload:{id:'invalid',database:c.env.JOB_STATE},scope:{}},{payload:{id:'invalid'},scope:{request:c.req.raw}}];
         let rejected=0; for(const entry of invalid) {try {await createJobs(c.env).dispatch('deliverNotification',entry.payload as any,{scope:entry.scope as any});} catch {rejected++;}}
         return c.json({rejected});
-      };`,
+      }});`,
     );
     await fs.writeFile(
       path.join(root, 'src/jobs/migrations/0003_scenario.sql'),

@@ -75,7 +75,7 @@ A model can be tricked by text that it reads, such as a comment of a visitor. So
 import { bearerToken, defineMcp } from '@cossackframework/framework/mcp';
 import { tools } from '../../ai/tools';
 
-export default defineMcp({
+export const POST = defineMcp({
   name: 'my-shop',
   authorize: bearerToken(() => config('ai.mcpToken')),
   tools,

@@ -1,7 +1,6 @@
-import type { Context } from 'hono';
-import { answer } from '#app/cms/content-api';
+import { cmsRead, cmsWrite } from '#app/cms/content-api';
 import { siteGet, siteSetStatus } from '#app/cms/manage';
 
-export const GET = (c: Context) => answer(c, () => siteGet(c, c.req.param('id') ?? ''));
+export const GET = cmsRead(({ c, params }) => siteGet(c, params.id));
 
-export const PATCH = (c: Context) => answer(c, body => siteSetStatus(c, c.req.param('id') ?? '', body.status), { write: true });
+export const PATCH = cmsWrite(({ c, params, body }) => siteSetStatus(c, params.id, body.status));

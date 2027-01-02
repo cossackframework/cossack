@@ -10,20 +10,19 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
 const ran: string[] = [];
-const page = (name: string, init: (page: Cossack & { c: any }) => unknown, hook: 'init' | 'get' = 'init') => {
+const page = (name: string, init: (page: Cossack & { c: any }) => unknown) => {
     @Page({ transport: 'http' })
     class Target extends Cossack {
         @Server() read() { ran.push('read'); return 1; }
         render() { ran.push('render'); return html`secret`; }
     }
-    Object.defineProperty(Target.prototype, hook, { value(this: any) { ran.push(name); return init(this); }, writable: true, configurable: true });
+    Object.defineProperty(Target.prototype, 'init', { value(this: any) { ran.push(name); return init(this); }, writable: true, configurable: true });
     registry.pages[`/src/pages/${name}/index.ts`] = { default: Target };
 };
 page('plain', self => { self.redirect('/login'); });
 page('returned', self => self.redirect('/login', 303));
 page('context', self => { self.c.redirect('/login'); });
 page('response', () => new Response('gone', { status: 410 }));
-page('guard', self => { self.redirect('/login'); }, 'get');
 page('open', () => ({ ignored: true }));
 page('admin/users', () => undefined);
 class AdminLayout extends Cossack {
@@ -36,7 +35,7 @@ const { createApp } = await import('../src/router');
 const app = createApp();
 const open = (path: string) => { ran.length = 0; return app.request(path, { headers: { accept: 'text/html' } }, {} as any); };
 
-it.each([['/plain', 302], ['/returned', 303], ['/context', 302], ['/guard', 302]])('%s redirects and renders nothing', async (path, status) => {
+it.each([['/plain', 302], ['/returned', 303], ['/context', 302]])('%s redirects and renders nothing', async (path, status) => {
     const response = await open(path);
     expect({ status: response.status, location: response.headers.get('Location'), body: await response.text() }).toEqual({ status, location: '/login', body: '' });
     expect(ran).not.toContain('render');
@@ -54,10 +53,10 @@ it('renders the page when init() returns other data', async () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('secret');
 });
-it('does not run a method when get() redirects', async () => {
+it('runs a method without init(), which redirects', async () => {
     ran.length = 0;
     const response = await app.request('/crpc', { method: 'POST', headers: { origin: 'http://localhost', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ componentRouteId: ids.get('/src/pages/guard/index.ts'), action: 'read', state: {}, payload: [] }) }, {} as any);
-    expect(await response.json()).toEqual({ _cossack_redirect: '/login' });
-    expect(ran).toEqual(['guard']);
+        body: JSON.stringify({ componentRouteId: ids.get('/src/pages/plain/index.ts'), action: 'read', state: {}, payload: [] }) }, {} as any);
+    expect(response.status).toBe(200);
+    expect(ran).toEqual(['read']);
 });

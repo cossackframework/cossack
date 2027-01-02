@@ -35,7 +35,7 @@ it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real worker
     const { url } = await server.listen();
     const resolved = await verifyProductionSourceMap(root, new URL(url).origin, fixture);
     expect(resolved.file).toContain(fixture.relative);
-    expect(resolved.line).toBe(2);
+    expect(resolved.line).toBe(fixture.line);
   } finally {
     try { await server?.close(); }
     finally { await fs.rm(parent, { recursive: true, force: true }); }

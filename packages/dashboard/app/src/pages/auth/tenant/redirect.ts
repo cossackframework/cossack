@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
+import { defineApi } from '@cossackframework/framework/api';
 import { issueTenantHandoff, sharedSignInAvailable, tenantHandoffTarget, tenantSignInUrl, type PublicUser } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
@@ -36,7 +37,7 @@ async function handoff(c: Context, host: string, state: string, next: string | n
     return c.redirect(issued.url);
 }
 
-export const GET = async (c: Context) => {
+export const GET = defineApi({ timeoutMs: 60_000, handler: async ({ c }) => {
     if (!sharedSignInAvailable) return c.notFound();
     const host = c.req.query('host') ?? '';
     const state = c.req.query('state') ?? '';
@@ -61,9 +62,9 @@ export const GET = async (c: Context) => {
         return confirmation(c, target, user, { host, state, ...(next ? { next } : {}) });
     }
     return handoff(c, host, state, next, auto);
-};
+} });
 
-export const POST = async (c: Context) => {
+export const POST = defineApi({ timeoutMs: 60_000, handler: async ({ c }) => {
     if (!sharedSignInAvailable) return c.notFound();
     if (!ownForm(c)) return c.text('Forbidden', 403);
     if (!c.get('user')) return c.text('Sign in first.', 401);
@@ -72,4 +73,4 @@ export const POST = async (c: Context) => {
     catch { return c.text('The request is not complete.', 400); }
     const value = (name: string) => String(form.get(name) ?? '');
     return handoff(c, value('host'), value('state'), returnPath(value('next') || undefined), false);
-};
+} });

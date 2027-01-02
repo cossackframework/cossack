@@ -71,27 +71,26 @@ export async function writeWorkerPolicyAcceptance(root) {
     `);
   }
   await write('src/pages/api/rpc-policy/setup.ts', `
+    import { defineApi } from '@cossackframework/framework/api';
     import {sql} from '@cossackframework/database';
-    export const POST=async c=>{
+    export const POST=defineApi({handler:async({c})=>{
       if(!c.get('user'))return c.text('Test authentication required',401);
       await sql\`CREATE TABLE IF NOT EXISTS policy_posts (id INTEGER PRIMARY KEY,owner TEXT,tenant TEXT,version INTEGER)\`;
       await sql\`INSERT OR IGNORE INTO policy_posts VALUES (1,'u1','t1',0),(2,'u2','t1',0),(3,'u1','t2',0)\`;
       return c.json({ready:true});
-    };
-    export const GET=async c=>c.json((await sql\`SELECT * FROM policy_posts ORDER BY id\`).rows);
+    }});
+    export const GET=defineApi({handler:async({c})=>c.json((await sql\`SELECT * FROM policy_posts ORDER BY id\`).rows)});
   `);
   await write('src/pages/api/rpc-policy/[id]/index.ts', `
-    import {Cossack,Page} from '@cossackframework/core';
+    import { defineApi } from '@cossackframework/framework/api';
     import {policy,lookup,save} from '../../../../post-policy';
-    @Page() export default class PolicyApi extends Cossack {
-      async get(){return this.c.json(await policy.authorize(this.c,'read',await lookup({id:Number(this.c.req.param('id'))})));}
-      async post(){
-        // This API owns its body parsing. Client permission fields never grant access.
-        await this.c.req.json();
-        const id=Number(this.c.req.param('id'));await policy.authorize(this.c,'edit',await lookup({id}));
-        return this.c.json({saved:await save({id,key:'api-policy-'+id})});
-      }
-    }
+    export const GET=defineApi({handler:async({c})=>c.json(await policy.authorize(c,'read',await lookup({id:Number(c.req.param('id'))})))});
+    export const POST=defineApi({handler:async({c})=>{
+      // This API owns its body parsing. Client permission fields never grant access.
+      await c.req.json();
+      const id=Number(c.req.param('id'));await policy.authorize(c,'edit',await lookup({id}));
+      return c.json({saved:await save({id,key:'api-policy-'+id})});
+    }});
   `);
   await write('src/pages/rpc-policy/record/[id]/index.ts', `
     import {Cossack,Page,State} from '@cossackframework/core';

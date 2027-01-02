@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { Cossack, Page } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
-import { createApiHandler } from '../src/api-handler';
+import { createPageMethodHandler } from '../src/page-method';
 
 const contact = input.object({
   name: input.string({ required: true, message: 'Name is required' }),
@@ -11,18 +11,18 @@ const contact = input.object({
 });
 
 @Page({ transport: 'http' })
-class FormDataApi extends Cossack {
+class FormDataPage extends Cossack {
   async post() {
     const { data, errors, valid } = await this.c.getFormData(contact);
     return this.c.json({ data, errors, valid }, valid ? 200 : 400);
   }
 }
 
-describe('createApiHandler — getFormData(schema)', () => {
+describe('createPageMethodHandler — getFormData(schema)', () => {
   const app = new Hono();
-  app.post('/form', createApiHandler(FormDataApi, 'post'));
+  app.post('/form', createPageMethodHandler(FormDataPage, 'post'));
 
-  it('parses and validates nested form data through the API handler path', async () => {
+  it('parses and validates nested form data through post() of a page', async () => {
     const form = new FormData();
     form.append('name', 'Alice');
     form.append('email', 'alice@example.com');

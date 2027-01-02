@@ -3,32 +3,33 @@ import { afterEach, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { inspectApiContractsFromAst, isHttpHandlerModule } from '../src/page-inspection';
+import { parseSync } from 'vite';
+import { findEndpointMistake, inspectApiContractsFromAst, isHttpHandlerModule } from '../src/page-inspection';
 import { cossackSecurityPlugin } from '../src/vite-security-plugin';
 
+const IMPORT = "import { defineApi } from '@cossackframework/framework/api';";
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 it.each([
-    `import {defineApi as endpoint} from '@cossackframework/framework/api'; export default endpoint({input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler});`,
-    `import * as api from '@cossackframework/framework/api'; const definition={input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler}; const handler=api.defineApi(definition); export {handler as default};`,
-    `import {defineApi} from '@cossackframework/framework/api'; const make=defineApi; const handler=make({input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler}); const alias=handler; export default (alias satisfies unknown);`,
+    `import {defineApi as endpoint} from '@cossackframework/framework/api'; export const POST = endpoint({input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler});`,
+    `import * as api from '@cossackframework/framework/api'; const definition={input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler}; const handler=api.defineApi(definition); export {handler as POST};`,
+    `import {defineApi} from '@cossackframework/framework/api'; const make=defineApi; const handler=make({input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler}); const alias=handler; export const POST=(alias satisfies unknown);`,
+    `import {defineApi} from '@cossackframework/framework/api'; import {RateLimit} from '@cossackframework/core'; const limited=RateLimit({max:3},defineApi({input:{body:privateSchema},output:privateOutput,authorize:privateGuard,handler:privateHandler})); export {limited as POST};`,
 ])('resolves API factory aliases without evaluating contracts (%#)', async source => {
     expect(await isHttpHandlerModule(source)).toBe(true);
     const facts = await inspectApiContractsFromAst(source, '/src/pages/api/save.ts');
-    expect(facts.status).toBe('resolved'); expect(facts.methods).toEqual([expect.objectContaining({ method: '*', declaration: 'defineApi',
+    expect(facts.status).toBe('resolved'); expect(facts.methods).toEqual([expect.objectContaining({ method: 'POST', declaration: 'defineApi',
         inputLocations: ['body'], output: 'json', authorization: 'declared', source: { file: '/src/pages/api/save.ts', line: 1 } })]);
 });
 
-it('models effective default precedence and named export aliases', async () => {
+it('models named export aliases', async () => {
     const source = `import {defineApi as api} from '@cossackframework/framework/api';
         const get=api({handler: () => new Response()}); export {get as GET};
         export const POST=api({input:{params:p,query:q},output:o,handler:save});`;
     const named = await inspectApiContractsFromAst(source);
     expect(named.methods).toEqual([expect.objectContaining({ method: 'GET', declaration: 'defineApi', inputLocations: [], output: 'response', authorization: 'none' }),
         expect.objectContaining({ method: 'POST', inputLocations: ['params', 'query'], output: 'json' })]);
-    const fallback = await inspectApiContractsFromAst(source + '\nexport default (c) => c.text("all");');
-    expect(fallback.methods).toHaveLength(1); expect(fallback.methods[0]).toMatchObject({ method: '*', declaration: 'unvalidated', output: 'unknown' });
 });
 
 it.each(['privateDefinition', '{...privateDefinition}', '{input:privateInput,handler:save}', '{input:{...privateInput},handler:save}'])('reports dynamic contract details as unknown (%s)', async definition => {
@@ -57,6 +58,30 @@ it('keeps named handlers with exported helper classes and ignores type-only HTTP
     expect(await isHttpHandlerModule('export type GET = string; export interface POST {}')).toBe(false);
 });
 
+it.each([
+    ['export default c => c.text("x");', 'as default'],
+    ['async function handler(c) {} export { handler as default };', 'as default'],
+    [`${IMPORT} export default defineApi({ handler });`, 'as default'],
+    ['export async function POST(c) {}', 'POST is a plain function'],
+    ['const save = c => c.text("x"); export { save as PUT };', 'PUT is a plain function'],
+    ['import { RateLimit } from "@cossackframework/core"; export const GET = RateLimit({ max: 1 }, c => c.text("x"));', 'GET is a plain function'],
+    ['import { Cossack as Base } from "@cossackframework/core"; export default class Feed extends Base { init() {} }', 'Feed has no render()'],
+])('finds a route file that the router refuses: %s', (source, message) => {
+    expect(findEndpointMistake(parseSync('page.ts', source).program)?.message).toContain(message);
+});
+
+it.each([
+    `${IMPORT} export const GET = defineApi({ handler });`,
+    'import { cmsRead } from "@/cms"; export const GET = cmsRead(() => 1); export const POST = auth.createLoginHandler({});',
+    'export { GET } from "./other";',
+    'import { Cossack } from "@cossackframework/core"; export default class Home extends Cossack { render() {} }',
+    'import { Cossack } from "@cossackframework/core"; export default class Home extends Cossack { render = () => 1; }',
+    'import { Base } from "./base"; export default class Home extends Base { init() {} }',
+    'export const load = () => 1; export type GET = string;',
+])('leaves a route file to the router that its source does not decide: %s', source => {
+    expect(findEndpointMistake(parseSync('page.ts', source).program)).toBeNull();
+});
+
 it('keeps mutable named exports server-only without asserting their initial contract', async () => {
     const source = `import {defineApi} from '@cossackframework/framework/api';
         export let POST=defineApi({input:{body:schema},output:schema,handler:save}); POST=otherHandler;`;
@@ -72,11 +97,11 @@ it('strips API factories and all private initializers before the client dependen
     const source = `import * as api from '@cossackframework/framework/api';
         import {schema} from './private-schema'; import {connect} from 'node:net';
         const privateKey='private-api-key'; const dependency=connect(privateKey);
-        const handler=api.defineApi({input:{body:schema},output:schema,handler:()=>dependency}); export {handler as default};`;
+        const handler=api.defineApi({input:{body:schema},output:schema,handler:()=>dependency}); export {handler as GET};`;
     writeFileSync(file, source);
     const plugin = cossackSecurityPlugin();
     const stub = await (plugin.load as Function).call({ environment: { name: 'client' } }, file + '?import');
-    expect(stub).toContain('export default');
+    expect(stub).toContain('as "GET"');
     for (const privateText of ['private-api-key', 'private-schema', 'node:net', 'defineApi']) expect(stub).not.toContain(privateText);
     expect(await (plugin.load as Function).call({ environment: { name: 'ssr' } }, file)).toBeUndefined();
 });
