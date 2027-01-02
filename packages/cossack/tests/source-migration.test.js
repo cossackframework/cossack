@@ -34,6 +34,13 @@ export default ({ env }: { env: EnvFunction }) => ({
 ` });
   });
 
+  it('changes nothing else for a project of a later release', async () => {
+    await write('tsconfig.json', '{ "compilerOptions": { "emitDecoratorMetadata": true } }');
+    const result = await settingsOnly(`import { Cossack } from '@cossackframework/core';\nexport class Page extends Cossack<Env> { init() { env('A'); } }\n`);
+    expect(result.files).toEqual(['src/pages/index.ts']);
+    expect(result.text).toContain("extends Cossack<Env> { init() { env('A', ''); } }");
+  });
+
   it('renames the functions that throw', async () => {
     const result = await settingsOnly(`import { env, requireBinding, requireEnv } from '@cossackframework/framework/config';
 export const open = () => connect(requireBinding<D1Database>('DB'), requireEnv('TOKEN'), env('REGION'));

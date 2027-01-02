@@ -414,6 +414,7 @@ export async function planSourceMigration(root, planned = new Map(), { settingsO
   for (const { type, node, note } of injected) {
     if (!declared.has(type)) note(node, `No layout declares ${type}. Add it to @Page({ services: [${type}] }) of a layout, such as src/pages/layout.ts, or export functions from a module instead.`);
   }
+  if (settingsOnly) return { writes, notes };
   const config = await read('tsconfig.json').catch(() => null);
   const without = config?.replace(/,(\s*"emitDecoratorMetadata"\s*:\s*(?:true|false))(?=\s*\})|\s*"emitDecoratorMetadata"\s*:\s*(?:true|false)\s*,?/, '');
   if (config && without !== config) writes.set('tsconfig.json', without);
