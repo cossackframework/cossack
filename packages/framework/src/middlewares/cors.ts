@@ -14,7 +14,7 @@ export interface CorsConfig {
   paths?: string[];
 }
 
-export const defaultCorsConfig: CorsConfig = {
+const defaultCorsConfig: CorsConfig = {
   enabled: true,
   origins: [],
   methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -25,7 +25,7 @@ export const defaultCorsConfig: CorsConfig = {
   paths: [],
 };
 
-export function isCorsPath(path: string, extra: readonly string[] = []): boolean {
+function isCorsPath(path: string, extra: readonly string[] = []): boolean {
   if (path === '/api' || path.startsWith('/api/')) return true;
   return extra.some((entry) => {
     const prefix = entry.trim().replace(/\/+$/, '');
@@ -72,7 +72,7 @@ function exactMatcher(value: string): OriginMatcher | undefined {
   }
 }
 
-export function createOriginResolver(origins: string[]): (origin: string) => string | null {
+function createOriginResolver(origins: string[]): (origin: string) => string | null {
   if (origins.some((origin) => origin.trim() === '*')) return () => '*';
   const matchers = origins
     .map((origin) => origin.trim().replace(/\/+$/, ''))

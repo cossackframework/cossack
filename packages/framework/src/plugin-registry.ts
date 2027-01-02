@@ -22,7 +22,3 @@ export interface PluginRegistration {
 
 // Export the binding itself. An import cycle can run this file before the registry is ready.
 export { registry as plugins };
-
-export function getPlugin(name: string): PluginRegistration | undefined {
-  return registry.find(plugin => plugin.name === name);
-}

@@ -17,7 +17,7 @@ export async function langCommand(args, ctx) {
   return runWithSpec(spec, args, ctx, async () => {
     ctx.out = createCommandOutput(ctx);
   const [sub, ...rest] = args;
-  if (sub === 'publish' || sub === 'init') {
+  if (sub === 'publish') {
     return publish(rest, ctx);
   }
   if (['extract', 'check', 'types'].includes(sub)) return analyze(sub, ctx);
@@ -200,7 +200,7 @@ export function langHelp() {
 Manage localization catalogs under src/lang/.
 
 Subcommands:
-  publish (init)         Create src/lang/<locale>.json (default en) with a
+  publish                Create src/lang/<locale>.json (default en) with a
                          starter catalog, and wire root.ts and APP_LOCALE.
                          It does not scan your sources; use extract.
   add <locale>           Create src/lang/<locale>.json with empty values,

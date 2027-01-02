@@ -44,8 +44,8 @@ it.each(['node','cloudflare'])('proves native concurrent session, rotation, flas
  const {root,parent}=await project(adapter);let runtime;
  try {
   const cli=process.env.COSSACK_SESSION_CONCURRENCY_INSTALLED_ROOT?path.join(root,'node_modules/cossack/bin/cossack.js'):path.join(repository,'packages/cossack/bin/cossack.js');
-  const plan=JSON.parse((await execute(process.execPath,[cli,'migration','plan','--local','--json'],{cwd:root,timeout:30000,maxBuffer:4*1024*1024})).stdout);expect(plan).toMatchObject({ok:true,data:{complete:true}});
-  if(adapter==='node')await execute(process.execPath,[cli,'migration','up','--local','--json'],{cwd:root,timeout:30000,maxBuffer:4*1024*1024});
+  const plan=JSON.parse((await execute(process.execPath,[cli,'migration','plan','--target=local','--json'],{cwd:root,timeout:30000,maxBuffer:4*1024*1024})).stdout);expect(plan).toMatchObject({ok:true,data:{complete:true}});
+  if(adapter==='node')await execute(process.execPath,[cli,'migration','up','--target=local','--json'],{cwd:root,timeout:30000,maxBuffer:4*1024*1024});
   await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build'],{cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:'',WRANGLER_SEND_METRICS:'false'},timeout:120000,maxBuffer:4*1024*1024});
   if(adapter==='node') {
    await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],{cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:''},timeout:120000,maxBuffer:4*1024*1024});

@@ -238,14 +238,11 @@ from @cossackframework/framework: filePathToRoutePath
 
 # @cossackframework/framework/root
 
-const STATE_ELEMENT_ID: "cossack-state"
 interface TemplateHelpers
   cossackBody: () => string
   cossackNonce: string
   cossackScripts: () => string
 function clientBuild(manifest: Record<string, any> | undefined): string | undefined
-const escapeRawScript: (text: string) => string
-const escapeRawStyle: (text: string) => string
 const renderRoot: (props: RenderRootProps) => string
 const serializeInitialState: (state: unknown) => string
 
@@ -261,9 +258,6 @@ interface CorsConfig
   origins: string[]
   paths?: string[]
 function createCorsMiddleware(getConfig?: () => Partial<CorsConfig> | undefined): MiddlewareHandler
-function createOriginResolver(origins: string[]): (origin: string) => string | null
-const defaultCorsConfig: CorsConfig
-function isCorsPath(path: string, extra?: readonly string[]): boolean
 
 # @cossackframework/framework/sitemap-generator
 
@@ -439,7 +433,6 @@ interface PluginRegistration
   readonly templates: Readonly<Record<string, Record<string, unknown>>>
   readonly ui: Record<string, unknown> | null
   readonly version: string
-function getPlugin(name: string): PluginRegistration | undefined
 const plugins: readonly import('./plugin-registry').PluginRegistration[]
 
 # @cossackframework/framework/locale
@@ -448,7 +441,6 @@ interface LocaleMiddlewareOptions
   autoDetectBrowser?: boolean
   resolveLocale?: (context: Context) => string | undefined
 function createLocaleMiddleware(options?: LocaleMiddlewareOptions): MiddlewareHandler
-const localeMiddleware: MiddlewareHandler
 
 # @cossackframework/framework/markdown-processor
 
@@ -493,7 +485,6 @@ function validateMarkdownFrontmatter<Extensions extends object = Record<never, n
 # @cossackframework/framework/jobs
 
 from packages/core: JobStateDatabase
-from packages/core: createD1JobStore
 from packages/core: createSqlJobOutbox
 from packages/core: createSqlJobStore
 from packages/core: jobOutboxSchema
@@ -506,7 +497,6 @@ interface CloudflareNotificationEmailBinding
 from packages/core: NotificationPersistenceError
 from packages/core: NotificationStateDatabase
 function createCloudflareNotificationEmailProvider(binding: CloudflareNotificationEmailBinding): EmailDeliveryProvider
-from packages/core: createD1NotificationStore
 from packages/core: createSqlNotificationStore
 from packages/core: notificationStateSchema
 

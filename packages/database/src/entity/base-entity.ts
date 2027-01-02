@@ -1,9 +1,10 @@
 import { ScopeError } from "../errors.js";
+import { refuseRemovedMethods } from "./removed-methods.js";
 import type { EntityTarget } from "../metadata/types.js";
 import { currentORM } from "../scope.js";
 import type { SelectQueryBuilder } from "../query/builder.js";
 import type {
-  ColumnKey, CreateValues, DeleteOptions, EntityShape, FindQuery, FindWhere, LoadedRow, NewRow, ReadOptions, RowOf, WithRelations,
+  ColumnKey, CreateValues, DeleteOptions, EntityShape, FindQuery, FindWhere, LoadedRow, NewRow, ReadOptions, WithRelations,
 } from "../query/types.js";
 import type { QueryResult } from "../adapter/types.js";
 
@@ -46,13 +47,6 @@ export abstract class BaseEntity {
     options: FindQuery<T, Select, With>,
   ): Promise<LoadedRow<T, Select, With> | null> {
     return manager(this).findOne(options);
-  }
-
-  static findBy<T extends BaseEntity>(
-    this: EntityTarget<T>,
-    where: FindWhere<T>,
-  ): Promise<readonly RowOf<T>[]> {
-    return manager(this).findBy(where);
   }
 
   static count<T extends BaseEntity>(
@@ -115,13 +109,6 @@ export abstract class BaseEntity {
     return manager(this).deleteAll(options);
   }
 
-  static softDelete<T extends BaseEntity>(
-    this: EntityTarget<T>,
-    where: FindWhere<T> | readonly FindWhere<T>[],
-  ): Promise<QueryResult> {
-    return manager(this).softDelete(where);
-  }
-
   static restore<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T> | readonly FindWhere<T>[],
@@ -157,3 +144,5 @@ export abstract class BaseEntity {
     return orm.reload(this);
   }
 }
+
+refuseRemovedMethods(BaseEntity, (model) => model.name);

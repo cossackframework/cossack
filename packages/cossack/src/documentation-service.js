@@ -11,7 +11,7 @@ import { readPackageVersion } from './pkg.js';
 
 function commandCatalog() {
   return Object.values(commandSpecs).map(spec => ({
-    name: spec.name, aliases: spec.aliases, positionals: spec.positionals,
+    name: spec.name, positionals: spec.positionals,
     minPositionals: spec.minPositionals, forwardsArgs: spec.forwardsArgs,
     options: spec.definitions([]), subcommands: spec.subcommands ?? {},
   }));

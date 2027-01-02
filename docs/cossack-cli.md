@@ -12,7 +12,7 @@ npx cossack create my-app
 pnpm add -g cossack        # optional: install it globally
 ```
 
-`cossack --help` lists every command, and `cossack <command> --help` lists the options of one command. You can write a subcommand with a colon: `cossack image:optimize` is `cossack image optimize`. `cossack <plugin>:<command>` runs a [plugin command](#cossack-add-plugin).
+`cossack --help` lists every command, and `cossack <command> --help` lists the options of one command. `cossack <plugin>:<command>` runs a [plugin command](#cossack-add-plugin).
 
 ## Global options
 
@@ -20,12 +20,14 @@ Commands accept these options where they apply:
 
 | Option | Description |
 | --- | --- |
-| `--force`, `-f` | Overwrite existing files or skip confirmation. |
+| `--force` | Overwrite existing files or skip confirmation. |
 | `--dry-run` | Show the planned changes without writing them. |
 | `--json` | Print a machine-readable result and never prompt. |
-| `--yes`, `-y` | Apply changes without confirmation. |
+| `--yes` | Apply changes without confirmation. |
 | `--help`, `-h` | Show help. |
-| `--version`, `-V` | Print the CLI version. |
+| `--version` | Print the CLI version. |
+
+Each command and option has one name. A removed name stops with `COSSACK_NAME_REMOVED`, and the message shows what to write.
 
 ## JSON output
 
@@ -138,24 +140,24 @@ The command does not move database data. After the switch, install the dependenc
 
 ## Code generation
 
-### `cossack generate` (alias: `g`)
+### `cossack generate`
 
 ```bash
 cossack generate <type> <name> [options]
 ```
 
-| Type | Alias | Target |
-| --- | --- | --- |
-| `page` | `p` | `src/pages/<name>/index.ts` |
-| `layout` | `l` | `src/pages/<segments>/<leaf>/layout.ts` |
-| `component` | `c` | `src/components/<Name>.ts` |
-| `middleware` | `m` | `src/middlewares/<name>.ts` |
-| `service` | `s` | `src/services/<Name>Service.ts` |
-| `model` | | `src/models/<Name>.ts`, and its entry in `src/models/index.ts` |
-| `migration` | | `src/migrations/<timestamp>_<name>.ts` |
-| `seeder` | | `src/seeders/<name>.ts` |
-| `plugin` | | `src/plugins/<name>/`: a [CMS plugin](./cms/plugins.md) with records, a dashboard page, a block and a hook |
-| `theme` | | `src/plugins/<name>/`: a [CMS theme](./cms/themes.md) that extends `default-theme` |
+| Type | Target |
+| --- | --- |
+| `page` | `src/pages/<name>/index.ts` |
+| `layout` | `src/pages/<segments>/<leaf>/layout.ts` |
+| `component` | `src/components/<Name>.ts` |
+| `middleware` | `src/middlewares/<name>.ts` |
+| `service` | `src/services/<Name>Service.ts` |
+| `model` | `src/models/<Name>.ts`, and its entry in `src/models/index.ts` |
+| `migration` | `src/migrations/<timestamp>_<name>.ts` |
+| `seeder` | `src/seeders/<name>.ts` |
+| `plugin` | `src/plugins/<name>/`: a [CMS plugin](./cms/plugins.md) with records, a dashboard page, a block and a hook |
+| `theme` | `src/plugins/<name>/`: a [CMS theme](./cms/themes.md) that extends `default-theme` |
 
 Page options:
 
@@ -164,7 +166,7 @@ Page options:
 | `--head` | Add a `head()` method. The title and description default to the page name in title case. |
 | `--title <string>` | Set the `<title>` and the `<h1>`. Implies `--head`. |
 | `--description <string>` | Set the description. Implies `--head`. |
-| `--no-index`, `--ni` | Write `src/pages/<name>.ts` instead of a directory with `index.ts`. The route is the same. |
+| `--no-index` | Write `src/pages/<name>.ts` instead of a directory with `index.ts`. The route is the same. |
 
 Plugin and theme options:
 
@@ -175,16 +177,16 @@ Plugin and theme options:
 | `--standalone` | Themes: write a full theme without a parent. |
 
 ```bash
-cossack g page dashboard --title "Dashboard" --description "Overview of your account"
-cossack g page hello --no-index            # src/pages/hello.ts
-cossack g page /blog/hello-world.md        # src/pages/blog/hello-world/index.md
-cossack g layout admin/dashboard           # src/pages/admin/dashboard/layout.ts
-cossack g component UserCard
-cossack g migration create_posts
-cossack g plugin support-desk
+cossack generate page dashboard --title "Dashboard" --description "Overview of your account"
+cossack generate page hello --no-index            # src/pages/hello.ts
+cossack generate page /blog/hello-world.md        # src/pages/blog/hello-world/index.md
+cossack generate layout admin/dashboard           # src/pages/admin/dashboard/layout.ts
+cossack generate component UserCard
+cossack generate migration create_posts
+cossack generate plugin support-desk
 ```
 
-### `cossack delete` (alias: `d`)
+### `cossack delete`
 
 Delete a generated page, component, layout, middleware or service, and its directory if it becomes empty.
 
@@ -352,11 +354,11 @@ cossack lang types            # Generate .cossack/translations.d.ts
 
 ## Database lifecycle
 
-### `cossack migration` (alias: `migrate`)
+### `cossack migration`
 
 ```bash
 cossack migration up
-cossack migration status --mode staging --remote
+cossack migration status --mode staging --target remote
 cossack migration up --tenants   # Then the same on every tenant's database
 ```
 
@@ -365,7 +367,7 @@ cossack migration up --tenants   # Then the same on every tenant's database
 | `generate <name>` | Generate a migration from the changes in the models (`--output <path>`, `--allow-destructive`). |
 | `snapshot` | Record the current models as the baseline for `generate` (`--force` replaces it). |
 | `squash <name>` | Generate one migration from the current models (`--output <path>`). `--prune` replaces the existing migration files. |
-| `up` (`latest`) | Apply all pending migrations. |
+| `up` | Apply all pending migrations. |
 | `down` | Revert the most recent migration. |
 | `status` | List the migrations, and those whose checksum changed. |
 | `rehash <name...>` | Accept the current checksums without running migrations. |
@@ -379,12 +381,12 @@ cossack migration up --tenants   # Then the same on every tenant's database
 | --- | --- |
 | `--config <path>` | ORM configuration (default: `orm.config.ts`). |
 | `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
-| `--target <local\|remote>`, `--local`, `--remote` | Which database to use (default: local). |
+| `--target <local\|remote>` | Which database to use (default: local). |
 | `--dry-run` | Show the SQL or files without applying them. |
 
 See [Migrations](./migrations.md).
 
-### `cossack seeder` (alias: `seed`)
+### `cossack seeder`
 
 Run the [seeders](./seeders.md) that `orm.config.ts` registers.
 
@@ -412,16 +414,12 @@ Open [Studio](./studio.md), a database inspector in the browser. It needs `cossa
 | --- | --- |
 | `--port <number>` | Local port (default: `4983`). |
 | `--driver <name>` | `d1`, `sqlite`, `turso`, `postgres`, `mysql`, `hyperdrive-postgres` or `hyperdrive-mysql`, if detection fails. |
-| `--remote` | Open the remote D1 database. |
+| `--target <local\|remote>` | Which database to open (default: local). Remote is for D1. |
 | `--database <binding>` | The D1 binding or database name. |
 | `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--no-open` | Do not open the browser. |
 | `--timeout <ms>` | Startup limit with `--json` (default: `30000`, at most `300000`). |
 | `--dry-run` | Print the resolved options without starting Studio. |
-
-## Static site generation
-
-`cossack ssg` runs the same `vite build` as `cossack build`. Use it if a pipeline expects a separate command. See [Static Site Generation](./static-site-generation.md).
 
 ## Image optimization
 
@@ -574,13 +572,13 @@ cossack specs --schema   # the JSON Schema of the model
 | `cossack traces` | Read the latest [development trace](./development-traces.md), or the one that `--session <uuid>` names. |
 | `cossack test-results` | Read the latest [stored test run](./test-results.md), or the one that `--run <uuid>` names. |
 | `cossack info` | Print the system and package versions for a bug report. |
-| `cossack version` (`v`) | Print the CLI version. |
+| `cossack version` | Print the CLI version. |
 
 ## Upgrades
 
 ### `cossack upgrade [dir]`
 
-Update the Cossack dependencies and install them. The command keeps your own files, with two exceptions: it replaces a Wrangler configuration file with `cloudflare.config.ts`, and it changes the code of a project of 1.0.0-rc.4 or older to the new forms. See [Upgrading](./upgrading.md).
+Update the Cossack dependencies and install them. The command keeps your own files, with three exceptions: it replaces a Wrangler configuration file with `cloudflare.config.ts`, it writes the current names of `cossack` commands into the scripts of `package.json`, and it changes the code of a project of 1.0.0-rc.4 or older to the new forms. See [Upgrading](./upgrading.md).
 
 ```bash
 cossack upgrade --dry-run

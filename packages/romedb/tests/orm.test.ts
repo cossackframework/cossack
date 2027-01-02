@@ -8,7 +8,7 @@ import { createRomeDB, MemoryPendingWriteStore, objects, RecordId, type RomeDB }
 import { RecordLink, romedb, romedbClient } from '../src/orm';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '../src/testing';
 
-@Entity('orm_users')
+@Entity({ tableName: 'orm_users' })
 class User extends BaseEntity {
     @PrimaryGeneratedColumn('uuid') declare id: string;
     @Column({ type: 'varchar', unique: true }) declare email: string;
@@ -18,7 +18,7 @@ class User extends BaseEntity {
     @OneToMany(() => Session, session => session.user) declare sessions: Relation<Session[]>;
 }
 
-@Entity('orm_sessions')
+@Entity({ tableName: 'orm_sessions' })
 class Session extends BaseEntity {
     @PrimaryColumn({ type: 'varchar' }) declare id: string;
     @ManyToOne(() => User, user => user.sessions, { onDelete: 'CASCADE' }) declare user: Relation<User>;
@@ -26,7 +26,7 @@ class Session extends BaseEntity {
     @Column({ type: 'integer' }) declare hits: number;
 }
 
-@Entity('orm_counters')
+@Entity({ tableName: 'orm_counters' })
 class Counter extends BaseEntity {
     @PrimaryGeneratedColumn() declare id: number;
     @Column({ type: 'varchar' }) declare name: string;

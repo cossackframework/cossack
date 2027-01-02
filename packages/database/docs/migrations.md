@@ -93,8 +93,7 @@ pnpm exec cossack migration plan --mode staging --target remote --json
 pnpm exec cossack migration up --mode staging --target remote
 ```
 
-- `--target` is `local` (default) or `remote`. `--local` and `--remote` are aliases. A
-  mode alone stays local.
+- `--target` is `local` (default) or `remote`. A mode alone stays local.
 - `--mode` is the mode that `cloudflare.config.ts` receives. Default: `development` for a
   local target, `production` for a remote one.
 - A remote command needs an adapter factory, which gets an `ORMToolingContext` with the

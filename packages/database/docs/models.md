@@ -159,7 +159,7 @@ With a `@DeleteDateColumn()`:
   `{ force: true }` to delete the row.
 - Queries leave out deleted rows. Use `find({ withDeleted: true })` or
   `query().withDeleted()` to include them.
-- `softDelete(where)` and `restore(where)` change rows. `user.restore()` restores one.
+- `restore(where)` clears the date. `user.restore()` restores one row.
 
 ## Creating and saving entities
 

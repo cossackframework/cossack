@@ -77,7 +77,7 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
       assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
       return result.data;
     };
-    const plan = await json(['migration', 'plan', '--local']);
+    const plan = await json(['migration', 'plan', '--target=local']);
     assert.equal(plan.complete, true);
     assert.equal(plan.migrations.length, 9);
     assert.ok(plan.migrations.every(migration => migration.complete && migration.direction === 'up' && migration.statements.length > 0));
@@ -85,7 +85,7 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
     assert.ok(statements.length >= plan.migrations.length);
     assert.ok(statements.every(statement => statement.parameterCount === 0));
     assert.ok(statements.some(statement => /public_id VARCHAR\(36\)/.test(statement.text)));
-    const pending = await json(['migration', 'status', '--local']);
+    const pending = await json(['migration', 'status', '--target=local']);
     assert.equal(pending.migrations.length, 9);
     assert.ok(pending.migrations.every(migration => migration.state === 'pending'));
     const authoredTables = new Set([...statements, ...plan.migrations.flatMap(migration => migration.bookkeeping)]
@@ -100,7 +100,7 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
     }
     console.log('Installed read-only migration plan passed: nine complete migrations, no authored schema/history tables.');
 
-    await json(['migration', 'up', '--local']);
+    await json(['migration', 'up', '--target=local']);
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
     await fs.writeFile(path.join(root, 'src/pages/api/migration-acceptance.ts'), `import { defineApi } from '@cossackframework/framework/api';
 import { User, Session } from '../../models';

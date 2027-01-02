@@ -11,7 +11,7 @@ import type {
 
 export interface DraftColumn {
   readonly propertyName: string;
-  readonly options: ColumnOptions;
+  readonly options: ColumnOptions & { readonly primary?: boolean };
   readonly flags?: {
     readonly createDate?: boolean;
     readonly updateDate?: boolean;

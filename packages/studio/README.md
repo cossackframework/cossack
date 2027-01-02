@@ -14,10 +14,10 @@ pnpm studio
 ```sh
 cossack studio --no-open --port 4983
 cossack studio --driver postgres
-cossack studio --remote --database DB
+cossack studio --target remote --database DB
 ```
 
-`--remote` opens the deployed D1 database with your `cf auth login`, or with
+`--target remote` opens the deployed D1 database with your `cf auth login`, or with
 `CLOUDFLARE_API_TOKEN`.
 Edits change the deployed data immediately.
 

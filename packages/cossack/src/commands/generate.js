@@ -22,23 +22,7 @@ import {
   seederTemplate,
 } from '../templates.js';
 
-const TYPE_ALIASES = {
-  page: 'page',
-  p: 'page',
-  component: 'component',
-  c: 'component',
-  layout: 'layout',
-  l: 'layout',
-  middleware: 'middleware',
-  m: 'middleware',
-  service: 'service',
-  s: 'service',
-  model: 'model',
-  migration: 'migration',
-  seeder: 'seeder',
-  plugin: 'plugin',
-  theme: 'theme',
-};
+const TYPES = ['page', 'component', 'layout', 'middleware', 'service', 'model', 'migration', 'seeder', 'plugin', 'theme'];
 
 import { createCommandOutput, runWithSpec } from '../command-spec.js';
 import { flagString } from '../flags.js';
@@ -60,18 +44,17 @@ export async function generateCommand(args, ctx) {
 }
 
 async function generateCommandInner(args, ctx) {
-  const [typeArg, nameArg] = args;
-  const type = TYPE_ALIASES[typeArg];
+  const [type, nameArg] = args;
 
-  if (!type) {
+  if (!TYPES.includes(type)) {
     throw Object.assign(
-      new Error(`Unknown generate type: ${typeArg}. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder plugin theme`),
+      new Error(`Unknown generate type: ${type}. Valid: ${TYPES.join(', ')}.`),
       { code: 'COSSACK_GENERATE_TYPE_UNKNOWN' },
     );
   }
   if (!nameArg) {
     throw Object.assign(
-      new Error(`Missing name. Usage: cossack generate ${typeArg} <name>`),
+      new Error(`Missing name. Usage: cossack generate ${type} <name>`),
       { code: 'COSSACK_ARGUMENT_MISSING' },
     );
   }
@@ -103,7 +86,7 @@ async function generateCommandInner(args, ctx) {
 }
 
 async function generatePage(raw, root, ctx) {
-  const noIndex = ctx.flags?.['no-index'] === true || ctx.flags?.ni === true;
+  const noIndex = ctx.flags?.['no-index'] === true;
   const t = resolvePageTarget(raw, { noIndex });
   const target = path.resolve(root, `${t.full}${t.ext}`);
   const defaultTitle = toTitle(t.kebab || 'page');
@@ -259,13 +242,13 @@ function report(target, result, ctx) {
 }
 
 export function generateHelp() {
-  return commandSpecs.generate.help(`cossack generate <type> <name>   (alias: g)
+  return commandSpecs.generate.help(`cossack generate <type> <name>
 
 Generate a page, component, layout, middleware, service, model, migration, seeder,
 CMS plugin or CMS theme.
 
 Types:
-  page (p), component (c), layout (l), middleware (m), service (s),
+  page, component, layout, middleware, service,
   model, migration, seeder,
   plugin   src/plugins/<name>/ with records, a dashboard page, a block and a hook
   theme    src/plugins/<name>/ with a child theme of default-theme. --extends names
@@ -274,21 +257,21 @@ Types:
 With --package, plugin and theme write an npm package in ./<name>/ instead.
 
 Examples:
-  cossack g p my-page
-  cossack g p /dashboard/my-page
-  cossack g p my-page.md
-  cossack g p my-page --head                        # page with a head() method (SEO)
-  cossack g p my-page --title "My Custom Title" \\
-                       --description "Custom desc"  # custom head() values
-  cossack g p hello --no-index                      # -> src/pages/hello.ts (flat file, no folder)
-  cossack g c UserWidget
-  cossack g l admin/dashboard                       # -> src/pages/admin/dashboard/layout.ts
-  cossack g m request-logger
-  cossack g s counter
-  cossack g model User
-  cossack g migration create_posts
-  cossack g seeder posts
-  cossack g plugin support-desk
-  cossack g theme my-theme
-  cossack g plugin support-desk --package           # -> ./support-desk/`);
+  cossack generate page my-page
+  cossack generate page /dashboard/my-page
+  cossack generate page my-page.md
+  cossack generate page my-page --head                # page with a head() method (SEO)
+  cossack generate page my-page --title "My Custom Title" \\
+                       --description "Custom desc" # custom head() values
+  cossack generate page hello --no-index              # -> src/pages/hello.ts (flat file, no folder)
+  cossack generate component UserWidget
+  cossack generate layout admin/dashboard             # -> src/pages/admin/dashboard/layout.ts
+  cossack generate middleware request-logger
+  cossack generate service counter
+  cossack generate model User
+  cossack generate migration create_posts
+  cossack generate seeder posts
+  cossack generate plugin support-desk
+  cossack generate theme my-theme
+  cossack generate plugin support-desk --package      # -> ./support-desk/`);
 }

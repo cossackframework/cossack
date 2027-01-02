@@ -68,7 +68,7 @@ describe("ORM tooling API", () => {
 
   it("dry-runs seeders without executing their callbacks", async () => {
     const stdout: string[] = [];
-    expect(await runORMCommand(["seed", "run", "--dry-run", "--json"], {
+    expect(await runORMCommand(["seeder", "run", "--dry-run", "--json"], {
       configPath: resolve("test/fixtures/context.config.ts"), stdout: message => stdout.push(message),
     })).toBe(0);
     expect(JSON.parse(stdout[0]!)).toMatchObject({ ok: true, data: { dryRun: true, complete: false,
@@ -76,7 +76,7 @@ describe("ORM tooling API", () => {
   });
 
   it.each([
-    ["--local", "--remote"], ["--target=invalid"], ["--mode"], ["--mode=a", "--mode=b"], ["--typo"],
+    ["--target=local", "--target=remote"], ["--target=invalid"], ["--mode"], ["--mode=a", "--mode=b"], ["--typo"],
   ])("reports invalid target options before loading a configuration: %j", async (...flags) => {
     const stdout: string[] = [];
     expect(await runORMCommand(["migration", "status", ...flags, "--json"], {
@@ -86,9 +86,19 @@ describe("ORM tooling API", () => {
       diagnostics: [{ code: "COSSACK_ORM_CONFIGURATION_ERROR", severity: "error" }] });
   });
 
+  it.each([
+    [["seed", "run"], 'The command "seed" is now "seeder".'],
+    [["migration", "status", "--remote"], "--remote is now --target remote."],
+    [["schema", "check", "--local"], "--local is now --target local."],
+  ])("names the replacement in %j", async (argv, message) => {
+    const stderr: string[] = [];
+    expect(await runORMCommand(argv, { configPath: "/does/not/exist.ts", stderr: text => stderr.push(text) })).toBe(1);
+    expect(stderr.join("\n")).toContain(message);
+  });
+
   it("rejects remote targeting with a static adapter", async () => {
     const stdout: string[] = [];
-    expect(await runORMCommand(["migration", "status", "--remote", "--json"], {
+    expect(await runORMCommand(["migration", "status", "--target=remote", "--json"], {
       configPath: resolve("test/fixtures/tooling.config.ts"), stdout: message => stdout.push(message),
     })).toBe(1);
     expect(JSON.parse(stdout[0]!).diagnostics[0].message).toContain("adapter factory");
@@ -111,7 +121,7 @@ describe("ORM tooling API", () => {
     ["migration", "status", "unexpected"],
     ["migration", "generate", "one", "two"],
     ["schema", "diff", "--force"],
-    ["seed", "list", "--only=fixture"],
+    ["seeder", "list", "--only=fixture"],
     ["migration", "typo"],
   ])("rejects unused options and arguments before opening an adapter: %j", async (...argv) => {
     const stdout: string[] = [];
