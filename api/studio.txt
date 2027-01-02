@@ -136,8 +136,6 @@ interface TransportQueryResult
   totalRows?: number
   truncated: boolean
 type TransportValue = null | boolean | number | string | { $type: 'bigint' | 'date' | 'blob' | 'number' | 'unsupported'; value: string }
-function detectStudioProvider(orm: ORM, environment?: NodeJS.ProcessEnv): Promise<StudioProvider>
-function inspectStudioDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection>
 function inspectStudioProject(options: StudioInspectionOptions): Promise<DatabaseInspection>
 function normalizeStudioProvider(value: unknown): StudioProvider | undefined
 function runStudio(options?: StudioRunOptions): Promise<void>

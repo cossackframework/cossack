@@ -46,7 +46,8 @@ export function describePackage(program, entries) {
   const resolve = symbol => symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
   const modules = entries.map(({ specifier, file }) => {
     const module = checker.getSymbolAtLocation(program.getSourceFile(file));
-    const exported = module ? checker.getExportsOfModule(module).filter(symbol => !symbol.name.startsWith('_')) : [];
+    const exported = module ? checker.getExportsOfModule(module).filter(symbol => !symbol.name.startsWith('_')
+      && !resolve(symbol).getJsDocTags(checker).some(tag => tag.name === 'internal')) : [];
     return { specifier, exported: exported.sort((a, b) => a.name < b.name ? -1 : 1) };
   });
   const known = new Set(modules.flatMap(({ exported }) => exported.map(resolve)));

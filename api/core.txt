@@ -609,7 +609,6 @@ function server$<T, Args extends readonly unknown[]>(loader: (...args: Args) => 
 function server$<T, Args extends readonly unknown[] = readonly [ ]>(loader: (...args: Args) => T | Promise<T>, options?: ServerResourceOptions<T, Args>): T | undefined
 function setClientAddress(request: Request, address: string | undefined | null): void
 function setLocale(locale: string): Promise<void>
-function setPublicUserProjection(projection: PublicUserProjection | undefined): void
 function setRateLimitStore(store: RateLimitStore): void
 function setRequestLocale(locale: string): void
 function signValue<T>(payload: T, secret: string): Promise<string>
@@ -797,7 +796,6 @@ function routeParameters(pattern: string): RouteParameter[]
 
 # @cossackframework/core/devtools
 
-const DEVELOPMENT_RPC_HEADER: "X-Cossack-Development-Trace"
 interface DevelopmentComponentDetails
   lifecycle: string
   resources: { entries: DevelopmentResourceSnapshot[]; truncated: boolean }
@@ -909,32 +907,19 @@ interface DevelopmentTransportSnapshot
   state: 'connecting' | 'open' | 'reconnecting' | 'closed'
   transport: 'sse' | 'websocket'
 type DevelopmentValue = { type: 'null' | 'undefined' | 'omitted' | 'redacted' | 'unsupported' | 'accessor' | 'truncated' | 'cycle' | 'hole' } | { type: 'string'; value: string } | { type: 'number'; value: number | null } | { type: 'boolean'; value: boolean } | { type: 'array'; items: DevelopmentValue[]; truncated: boolean } | { type: 'object'; entries: { name: string; value: DevelopmentValue }[]; truncated: boolean }
-function createDevelopmentNavigationTrace(navigationId: number | null): DevelopmentNavigationTrace | undefined
-function parseDevelopmentNativeEvidence(json: unknown): DevelopmentNativeEvidence | undefined
-function parseDevelopmentRpcEvidence(json: string | null): DevelopmentRpcEvidence | undefined
-function parseDevelopmentSocketEvidence(json: unknown): DevelopmentSocketEvidence | undefined
-function parseDevelopmentStreamEvidence(json: unknown): DevelopmentStreamEvidence | undefined
-function recordDevelopmentNativeEvidence(json: unknown): void
 function startDevelopmentTrace(options?: { capacity?: number }): DevelopmentTraceSession
 
 # @cossackframework/core/transport-routes
 
-const RESERVED_TRANSPORT_PATHS: readonly ReservedTransportPath[]
 interface ReservedTransportPath
   match: 'exact' | 'namespace'
   path: string
   purpose: string
   route: string
-const TRANSPORT_ACTION: "cossack.transportAction"
-const TRANSPORT_GUARD_PATH: "cossack.transportGuardPath"
-const TRANSPORT_ROUTES: Readonly<{ readonly rpc: '/crpc'; readonly upload: '/upload'; readonly sse: '/sse/:componentRouteId'; readonly websocket: '/ws/:id' }>
-const TRANSPORT_TARGET_PATH: "cossack.transportTargetPath"
 type TransportRouteName = keyof typeof TRANSPORT_ROUTES
-function findReservedTransportPath(pattern: string): ReservedTransportPath | undefined
 function isTransportPath(pathname: string, ...names: TransportRouteName[]): boolean
 function transportAction(c: { get: (key: any) => unknown }): string | undefined
 function transportGuardPath(c: { get: (key: any) => unknown }): string | undefined
-function transportPath(name: TransportRouteName, param?: string): string
 function transportTargetPath(c: { get: (key: any) => unknown }): string | undefined
 
 # @cossackframework/core/jobs
@@ -1512,6 +1497,7 @@ type StringTaskPath<Value, Depth extends unknown[] = [ ]> = 0 extends (1 & Value
 interface SuccessResult<Output>
   readonly issues?: undefined
   readonly value: Output
+const TRANSPORT_ROUTES: Readonly<{ readonly rpc: '/crpc'; readonly upload: '/upload'; readonly sse: '/sse/:componentRouteId'; readonly websocket: '/ws/:id' }>
 type TaskDependencyPath<Host> = 0 extends (1 & Host) ? string | symbol : StringTaskPath<Host> | Extract<keyof Host, symbol>
 type TaskLeaf = Function | Date | RegExp | Map<unknown, unknown> | Set<unknown> | PromiseLike<unknown> | Blob | ArrayBuffer | AbortSignal | ReadableStream
 interface Types<Input = unknown, Output = Input>

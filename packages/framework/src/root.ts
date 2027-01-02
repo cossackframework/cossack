@@ -10,15 +10,16 @@ export interface TemplateHelpers {
     cossackNonce: string;
 }
 
+/** @internal */
 export const STATE_ELEMENT_ID = 'cossack-state';
 
-/** The name of the client entry changes with every file that it imports, also with the files that it loads later. */
+/** The name of the client entry changes with every file that it imports, also with the files that it loads later. @internal */
 export function clientBuild(manifest: Record<string, any> | undefined): string | undefined {
     const entry = manifest?.['src/client/entry-client.ts'];
     return entry?.file ? [entry.file, ...(entry.css ?? [])].join(',') : undefined;
 }
 
-/** JSON.stringify does not escape `</script>`, which ends the script element. */
+/** JSON.stringify does not escape `</script>`, which ends the script element. @internal */
 export const serializeInitialState = (state: unknown): string =>
     __stringifyWire(state)
         .replace(/[<>&\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
@@ -71,12 +72,15 @@ const renderTagChildren = (tag: HeadTag): string => {
     return escapeHtml(children);
 };
 
+/** @internal */
 export const escapeRawScript = (text: string): string =>
     text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '\\x3C!--');
 
+/** @internal */
 export const escapeRawStyle = (text: string): string =>
     text.replace(/<\/(style)/gi, '<\\/$1');
 
+/** @internal */
 export const renderRoot = (props: RenderRootProps) => {
     // The SSG build has no import.meta.env.DEV. Only a production build has a manifest.
     const entry = props.manifest?.['src/client/entry-client.ts'];

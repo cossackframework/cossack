@@ -6,6 +6,7 @@ import { presetProblems, type ThemeManifest } from './theme';
 
 const OPTION_KINDS = new Set(['string', 'text', 'enum', 'boolean', 'integer', 'number']);
 
+/** @internal */
 export function themeProblems(theme: unknown): string[] {
     if (!theme || typeof theme !== 'object' || Array.isArray(theme)) return ['theme must be an object.'];
     const value = theme as ThemeManifest;

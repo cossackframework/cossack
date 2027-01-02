@@ -26,10 +26,12 @@ export interface PendingCursor {
     readonly id: string;
 }
 
+/** @internal */
 export function pendingCursor(write: PendingWrite): PendingCursor {
     return { savedAt: write.savedAt, id: preparedRequestId(write.request) };
 }
 
+/** @internal */
 export function pagePendingWrites(writes: readonly PendingWrite[], options: PendingListOptions = {}): PendingWrite[] {
     const keyed = writes.map(write => ({ write, cursor: pendingCursor(write) }));
     keyed.sort((a, b) => compareCursors(a.cursor, b.cursor));
@@ -49,11 +51,13 @@ export class PendingWriteConflictError extends Error {
     }
 }
 
+/** @internal */
 export function encodePendingWrite(write: PendingWrite): string {
     validatePrepared(write.request);
     return JSON.stringify({ version: 1, savedAt: write.savedAt, ...(write.kind === undefined ? {} : { kind: write.kind }), request: write.request });
 }
 
+/** @internal */
 export function decodePendingWrite(stored: string): PendingWrite {
     const value = JSON.parse(stored) as { version?: unknown; savedAt?: unknown; kind?: unknown; request?: unknown };
     if (value.version !== 1 || !Number.isSafeInteger(value.savedAt) || (value.kind !== undefined && typeof value.kind !== 'string')) throw new TypeError('invalid pending write');
@@ -65,6 +69,7 @@ export function samePendingWrite(a: PendingWrite, b: PendingWrite): boolean {
     return a.request.body === b.request.body && a.request.url === b.request.url && a.request.databaseId === b.request.databaseId && a.request.version === b.request.version && queryVersion(a.request) === queryVersion(b.request);
 }
 
+/** @internal */
 export function preparedRequestId(request: PreparedWrite): string {
     return validatePrepared(request).requestId;
 }

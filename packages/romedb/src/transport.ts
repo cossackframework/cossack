@@ -1,5 +1,6 @@
 import { Float64, Record, Vector, type Value } from '@romedb/client/values';
 
+/** @internal */
 export const TRANSPORT_VERSION = 1;
 
 export type TransportValue =

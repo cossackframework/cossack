@@ -116,6 +116,7 @@ export class RequestTooLargeError extends Error {
     }
 }
 
+/** @internal */
 export function statementBytes(statements: readonly Statement[]): number {
     const encoded = statements.map(statement => ({ sql: statement.rql, ...(statement.params ? { params: Object.fromEntries(Object.entries(statement.params).map(([key, value]) => [key, encodeValue(value)])) } : {}) }));
     return new TextEncoder().encode(JSON.stringify(encoded)).length;

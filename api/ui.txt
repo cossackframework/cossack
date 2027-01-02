@@ -470,9 +470,6 @@ interface UiPalette
   readonly light: readonly string[]
 function createToastStore(arg0?: ToastStoreOptions): ToastStore
 function isCalendarDate(value: unknown): value is string
-function isIconPickerCatalog(source: IconPickerSource): source is IconPickerCatalog
-function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEntry
-function normalizeStyle(style: string): IconStyle
 const toast: ToastStore
 const toastStore: ToastStore
 

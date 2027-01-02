@@ -46,7 +46,7 @@ export class GuardResult {
   ) {}
 }
 
-/** A value that can change in place, without a render of the template around it. */
+/** A value that can change in place, without a render of the template around it. @internal */
 export class LiveSlot {
   /** @internal */
   readonly parts = new Set<{ update(value: unknown): void; readonly startNode: Node }>();
@@ -116,6 +116,7 @@ export const key = (value: unknown, template: unknown) => new KeyResult(value, t
 export const bind = (component: unknown, fieldName: string) =>
   new BindResult(component, fieldName);
 
+/** @internal */
 export function resolveField(component: unknown, path: string): unknown {
   const comp = component as any;
   if (!path.includes('.')) return comp?.[path];
@@ -128,6 +129,7 @@ export function resolveField(component: unknown, path: string): unknown {
   return current;
 }
 
+/** @internal */
 export function setField(component: unknown, path: string, value: unknown): void {
   const comp = component as any;
   if (!comp) return;

@@ -14,6 +14,7 @@ export interface CorsConfig {
   paths?: string[];
 }
 
+/** @internal */
 export const defaultCorsConfig: CorsConfig = {
   enabled: true,
   origins: [],
@@ -25,6 +26,7 @@ export const defaultCorsConfig: CorsConfig = {
   paths: [],
 };
 
+/** @internal */
 export function isCorsPath(path: string, extra: readonly string[] = []): boolean {
   if (path === '/api' || path.startsWith('/api/')) return true;
   return extra.some((entry) => {
@@ -72,6 +74,7 @@ function exactMatcher(value: string): OriginMatcher | undefined {
   }
 }
 
+/** @internal */
 export function createOriginResolver(origins: string[]): (origin: string) => string | null {
   if (origins.some((origin) => origin.trim() === '*')) return () => '*';
   const matchers = origins

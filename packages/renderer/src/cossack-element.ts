@@ -21,12 +21,14 @@ export interface ComponentRange {
   readonly end: Comment;
 }
 
-/** `Symbol.for` lets core read it without an import. */
+/** `Symbol.for` lets core read it without an import. @internal */
 export const COMPONENT_RANGE: unique symbol = Symbol.for('@cossackframework/renderer/component-range') as any;
 
+/** @internal */
 export const getComponentRange = (instance: object): ComponentRange | undefined =>
   (instance as { [COMPONENT_RANGE]?: ComponentRange })[COMPONENT_RANGE];
 
+/** @internal */
 export const setComponentRange = (instance: object, range: ComponentRange | undefined): void => {
   (instance as { [COMPONENT_RANGE]?: ComponentRange })[COMPONENT_RANGE] = range;
 };
@@ -45,9 +47,12 @@ export interface ReactiveControllerHost {
   readonly updateComplete: Promise<boolean>;
 }
 
+/** @internal */
 export const instanceStack: CossackElement[] = [];
 
+/** @internal */
 export const pushCurrentInstance = (instance: CossackElement) => instanceStack.push(instance);
+/** @internal */
 export const popCurrentInstance = () => instanceStack.pop();
 
 const OUTPUT_STRINGS = Object.assign(['', ''], { raw: ['', ''] }) as unknown as TemplateStringsArray;

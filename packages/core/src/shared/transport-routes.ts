@@ -1,5 +1,4 @@
-/** The router registers these before the application's routes. */
-
+/** The router registers these before the application's routes. @internal */
 export const TRANSPORT_ROUTES = Object.freeze({
   rpc: '/crpc',
   upload: '/upload',
@@ -33,10 +32,12 @@ function reservation(name: TransportRouteName): ReservedTransportPath {
     : { path: segments.slice(0, dynamic).join('/'), match: 'namespace', route, purpose: PURPOSES[name] };
 }
 
+/** @internal */
 export const RESERVED_TRANSPORT_PATHS: readonly ReservedTransportPath[] = Object.freeze(
   (Object.keys(TRANSPORT_ROUTES) as TransportRouteName[]).map(name => Object.freeze(reservation(name))),
 );
 
+/** @internal */
 export function findReservedTransportPath(pattern: string): ReservedTransportPath | undefined {
   const path = pattern.length > 1 ? pattern.replace(/\/+$/, '') : pattern;
   const base = path.replace(/\/:[^/]+\?$/, '') || '/';
@@ -52,6 +53,7 @@ export function isTransportPath(pathname: string, ...names: TransportRouteName[]
     reserved.match === 'exact' ? pathname === reserved.path : pathname.startsWith(`${reserved.path}/`));
 }
 
+/** @internal */
 export function transportPath(name: TransportRouteName, param?: string): string {
   const route: string = TRANSPORT_ROUTES[name];
   const index = route.indexOf('/:');
@@ -60,6 +62,7 @@ export function transportPath(name: TransportRouteName, param?: string): string 
   return `${route.slice(0, index)}/${encodeURIComponent(param)}`;
 }
 
+/** @internal */
 export const TRANSPORT_GUARD_PATH = 'cossack.transportGuardPath';
 
 /** The page or layout file whose guards run for a server call or a connection. */
@@ -68,6 +71,7 @@ export function transportGuardPath(c: { get: (key: any) => unknown }): string | 
   return typeof value === 'string' ? value : undefined;
 }
 
+/** @internal */
 export const TRANSPORT_TARGET_PATH = 'cossack.transportTargetPath';
 
 /** The file whose code runs. For a realtime component this is its registry ID, not a file. */
@@ -76,6 +80,7 @@ export function transportTargetPath(c: { get: (key: any) => unknown }): string |
   return typeof value === 'string' ? value : undefined;
 }
 
+/** @internal */
 export const TRANSPORT_ACTION = 'cossack.transportAction';
 
 /** The method that a server call names. The client sends it. */

@@ -56,6 +56,7 @@ export interface McpServerOptions<C> {
     readonly onError?: (error: unknown, tool: string) => void;
 }
 
+/** @internal */
 export const MCP_PROTOCOL_VERSIONS: readonly string[] = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 type Id = string | number | null;
@@ -75,10 +76,12 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 }
 
+/** @internal */
 export const MCP_MAX_BYTES = 1024 * 1024;
+/** @internal */
 export const MCP_MAX_BATCH = 20;
 
-/** Answers one MCP request over HTTP, without sessions or streams. `defineMcp()` uses it. */
+/** Answers one MCP request over HTTP, without sessions or streams. `defineMcp()` uses it. @internal */
 export async function handleMcp<C>(request: Request, options: McpServerOptions<C>): Promise<Response> {
     if (request.method !== 'POST') {
         return json(failure(null, INVALID_REQUEST, request.method === 'GET' ? 'This server opens no streams: send JSON-RPC requests with POST.' : 'This server keeps no sessions.'), 405, { allow: 'POST' });
@@ -166,6 +169,7 @@ async function callTool<C>(id: Id, params: { [name: string]: unknown }, options:
     }
 }
 
+/** @internal */
 export function validateInput(schema: JsonSchemaProperty, input: unknown, path = 'arguments'): string | null {
     if (schema.type === 'object' || schema.properties) {
         if (!input || typeof input !== 'object' || Array.isArray(input)) return `${path} is an object.`;

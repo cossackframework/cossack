@@ -94,6 +94,7 @@ export interface D1ToolingBinding {
   readonly databaseId?: string;
 }
 
+/** @internal */
 export async function readD1ToolingBindings(context: ConfigContext): Promise<readonly D1ToolingBinding[]> {
   return (await readCloudflareConfig(context)).databases;
 }
@@ -101,6 +102,7 @@ export async function readD1ToolingBindings(context: ConfigContext): Promise<rea
 /** Runs the project's `cf` CLI and returns the JSON that it prints. */
 export type CloudflareCommand = (args: readonly string[]) => Promise<unknown>;
 
+/** @internal */
 export async function cloudflareCommand(root: string, accountId?: string): Promise<CloudflareCommand> {
   const directory = await installedPackage(root, "cf");
   if (!directory) throw new ConfigurationError("The cf CLI is not installed in this project. Add it to devDependencies.");
@@ -124,7 +126,7 @@ const REQUEST_LIMIT = 128 * 1024 - 1;
 
 interface RemoteStatement { readonly sql: string; readonly params: readonly unknown[] }
 
-/** A D1 database in Cloudflare, with the interface of a Worker binding. */
+/** A D1 database in Cloudflare, with the interface of a Worker binding. @internal */
 export function remoteD1(databaseId: string, command: CloudflareCommand): D1DatabaseBinding {
   const send = async (body: unknown) => {
     const text = JSON.stringify(body);
@@ -144,7 +146,7 @@ export function remoteD1(databaseId: string, command: CloudflareCommand): D1Data
   return { prepare: sql => prepare(sql), batch: async items => items.length ? send({ batch: items.map(item => statements.get(item)) }) : [] };
 }
 
-/** The database ID of a binding. `cf deploy` creates a database without writing its ID to the configuration. */
+/** The database ID of a binding. `cf deploy` creates a database without writing its ID to the configuration. @internal */
 export async function remoteDatabaseId(database: D1ToolingBinding, command: CloudflareCommand): Promise<string> {
   if (database.databaseId) return database.databaseId;
   if (!database.databaseName) throw new ConfigurationError(`Set a name or an id for the D1 binding ${database.binding}.`);

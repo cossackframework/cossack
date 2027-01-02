@@ -1101,7 +1101,6 @@ function slugify(text: string, max?: number): string
 function systemPrincipal(reason: string): Principal
 const tags: TaxonomyDeclaration
 const termBeforeSave: FilterPoint<TermDraft, TermWriteInput>
-function themeProblems(theme: unknown): string[]
 function translationGroupOf(record: { readonly id: string; readonly translationGroup?: unknown }): string
 function treeHash(blocks: readonly Block[]): string
 function treeOps(field: string, before: readonly Block[], after: readonly Block[], options?: TreeOpsOptions): TreeOp[]
@@ -1111,7 +1110,6 @@ function userPrincipal(id: string, roles: readonly string[], permissions: readon
 const userRegistered: ActionPoint<UserRegisteredEvent>
 const userSignedIn: ActionPoint<UserSignedInEvent>
 function validateBlocks(value: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, options?: ValidateBlocksOptions): { blocks: Block[]; errors: { [path: string]: string } }
-function validateManifest(manifest: unknown): CmsPluginManifest
 function wideSrcset(srcset: string, aspect?: number): string
 const writing: SettingsGroup
 
@@ -1915,7 +1913,6 @@ function stripePayments(options: StripePaymentsOptions): PaymentsProvider
 from @cossackframework/cms: systemPrincipal
 from @cossackframework/cms: tags
 from @cossackframework/cms: termBeforeSave
-from @cossackframework/cms: themeProblems
 from @cossackframework/cms: translationGroupOf
 from @cossackframework/cms: treeHash
 from @cossackframework/cms: treeOps
@@ -1925,7 +1922,6 @@ from @cossackframework/cms: userPrincipal
 from @cossackframework/cms: userRegistered
 from @cossackframework/cms: userSignedIn
 from @cossackframework/cms: validateBlocks
-from @cossackframework/cms: validateManifest
 function verifyWebhookSignature(secret: string, timestamp: string, body: string, signature: string): Promise<boolean>
 from @cossackframework/cms: wideSrcset
 from @cossackframework/cms: writing
@@ -1946,6 +1942,19 @@ function cloudflarePluginRunner(options?: { binding?: string; compatibilityDate?
 function createPagesEntrypoint<Env = unknown>(serve: (request: Request, env: Env, ctx: any, props: CmsPagesProps) => Response | Promise<Response>): typeof CmsPages
 function createPluginBridge<Env = unknown>(open: (env: Env, site: string) => CmsHost | null | Promise<CmsHost | null>): typeof PluginBridge
 function workersCachePurger(options?: { now?: () => number }): CachePurger | null
+
+# @cossackframework/cms/storage
+
+interface CmsStorage<Env = never>
+  databaseConnection(env: Env): DatabaseConnection
+  imageTransformer(env: Env): ImageTransformer | undefined
+  mediaStorage(env: Env): StorageProvider | undefined
+  pendingWrites(env: Env, database?: string): PendingWriteStore
+  readonly cancelsRequestIo?: boolean
+  readonly webhookFetch?: typeof fetch
+  siteDatabase(env: Env, database: string): DatabaseConnection | null
+  siteDirectory(env: Env): DatabaseDirectory | null
+type DatabaseConnection = Pick<RomeDBOptions, 'url' | 'token' | 'connect'>
 
 # @cossackframework/cms/storage/cloudflare
 
@@ -1999,6 +2008,16 @@ function siteDatabase(env: CmsBindings, id: string): Promise<RomeDB>
 function siteUrl(env: CmsBindings, site: Pick<NetworkSite, 'host'>): string | undefined
 function updateSettings(env: CmsBindings): { check: boolean; url: string; channel: string }
 function updateSettingsOf(network: CmsNetwork): { check: boolean; url: string; channel: string } | undefined
+
+# @cossackframework/cms/app/cms/entry
+
+const cmsAppOptions: { isPluginActive(plugin: string, c: Context): Promise<boolean> }
+function cmsScheduled(env: unknown, ctx: { waitUntil(work: Promise<unknown>): void }): void
+function startCmsMaintenance(env: unknown): void
+
+# @cossackframework/cms/app/cms/middlewares
+
+const cmsMiddlewares: MiddlewareHandler[]
 
 # @cossackframework/cms/app/cms/guards
 
@@ -2400,15 +2419,6 @@ class CmsSettings
   snapshot(context: Context): Promise<SettingsDocument>
   update(groupId: string, input: { readonly [field: string]: unknown }, context: Context): Promise<SiteSettings>
   validateDocument(input: unknown, context: Context): SettingsDocument
-interface CmsStorage<Env = never>
-  databaseConnection(env: Env): DatabaseConnection
-  imageTransformer(env: Env): ImageTransformer | undefined
-  mediaStorage(env: Env): StorageProvider | undefined
-  pendingWrites(env: Env, database?: string): PendingWriteStore
-  readonly cancelsRequestIo?: boolean
-  readonly webhookFetch?: typeof fetch
-  siteDatabase(env: Env, database: string): DatabaseConnection | null
-  siteDirectory(env: Env): DatabaseDirectory | null
 class CmsTaxonomies
   ancestors(term: TermShape): Promise<TermShape[]>
   assertTerms(taxonomy: string, ids: readonly string[], field: string): Promise<void>
@@ -2546,7 +2556,6 @@ interface CrawlerVisits
 const DASHBOARD_ACCENTS: readonly ["neutral", "blue", "green", "red"]
 const DASHBOARD_PALETTES: readonly ["neutral", "zinc", "gray", "slate", "stone"]
 const DATE_FORMATS: Readonly<{ long: "October 16, 2026"; medium: "Oct 16, 2026"; iso: "2026-10-16"; us: "10/16/2026"; eu: "16/10/2026" }>
-type DatabaseConnection = Pick<RomeDBOptions, 'url' | 'token' | 'connect'>
 interface DispatchReport
   readonly deadLettered: readonly string[]
   readonly delivered: readonly string[]

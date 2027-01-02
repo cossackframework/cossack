@@ -12,6 +12,7 @@ export interface ProviderCapabilityReport {
   readonly parameterLimit: number;
   readonly batchLimit: number;
 }
+/** @internal */
 export function inspectProviderCapabilities(driver: Driver, provider: unknown = driver.dialect): ProviderCapabilityReport {
   const capabilities = driver.capabilities;
   const interactive = capabilities.transactions && typeof driver.transaction === 'function';

@@ -7,7 +7,7 @@ export type PublicUserProjection = (user: User) => Record<string, unknown>;
 
 let publicUserProjection: PublicUserProjection | undefined;
 
-/** Choose the user fields that the browser gets. Default: only `id`. */
+/** Choose the user fields that the browser gets. Default: only `id`. @internal */
 export function setPublicUserProjection(projection: PublicUserProjection | undefined): void {
     publicUserProjection = projection;
 }

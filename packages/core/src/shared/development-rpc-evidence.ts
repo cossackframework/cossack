@@ -1,3 +1,4 @@
+/** @internal */
 export const DEVELOPMENT_RPC_HEADER = 'X-Cossack-Development-Trace';
 export interface DevelopmentRpcEvidence {
     schemaVersion: 1;
@@ -13,6 +14,7 @@ export interface DevelopmentRpcEvidence {
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const time = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+/** @internal */
 export function parseDevelopmentRpcEvidence(json: string | null): DevelopmentRpcEvidence | undefined {
     if (!json || json.length > 1024) return;
     try {
@@ -36,6 +38,7 @@ export interface DevelopmentStreamEvidence {
     outcome: 'succeeded' | 'failed';
     cleanup: 'completed' | 'failed';
 }
+/** @internal */
 export function parseDevelopmentStreamEvidence(json: unknown): DevelopmentStreamEvidence | undefined {
     if (typeof json !== 'string' || json.length > 1024) return;
     try {
@@ -52,6 +55,7 @@ export function parseDevelopmentStreamEvidence(json: unknown): DevelopmentStream
 export interface DevelopmentSocketEvidence extends Omit<DevelopmentRpcEvidence, 'status'> {
     frame: 'yield' | 'done' | 'error';
 }
+/** @internal */
 export function parseDevelopmentSocketEvidence(json: unknown): DevelopmentSocketEvidence | undefined {
     if (typeof json !== 'string' || json.length > 1024) return;
     try {
@@ -68,6 +72,7 @@ export function parseDevelopmentSocketEvidence(json: unknown): DevelopmentSocket
 export interface DevelopmentNativeEvidence extends Omit<DevelopmentStreamEvidence, 'outcome'> {
     outcome: 'succeeded' | 'failed' | 'cancelled';
 }
+/** @internal */
 export function parseDevelopmentNativeEvidence(json: unknown): DevelopmentNativeEvidence | undefined {
     if (typeof json !== 'string' || json.length > 1024) return;
     try {
