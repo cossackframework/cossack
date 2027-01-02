@@ -2157,9 +2157,9 @@
    "framework"
   ],
   "messages": [
-   "an import has another name or path now. …"
+   "the code uses a name that has another name or path now. …"
   ],
-  "help": "The code imports a name that has another name or path now. The message shows the file, the line and what to write. cossack upgrade changes the imports that only have another path.",
+  "help": "The code imports a name that has another name or path now, or reads this.env. The message shows the file, the line and what to write. cossack upgrade changes the imports that only have another path.",
   "docs": [
    "cossack-cli.md#cossack-check"
   ]
