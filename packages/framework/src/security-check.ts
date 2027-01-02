@@ -93,11 +93,11 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
           message: `${handler.className}.${handler.method} is an event handler without a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.` });
       }
       for (const { className, method, offset } of findUncheckedServerMethods(source, file, { file, root })) {
-        diagnostics.push({ code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'warning', file: name, line: lineOf(offset),
-          message: `${className}.${method} takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input }).` });
+        diagnostics.push({ code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'error', file: name, line: lineOf(offset),
+          message: `${className}.${method} takes arguments without a schema, so it receives whatever a visitor sends. Write @Server({ input: input.object({ ... }) }), or type each argument as unknown and check it in the method.` });
       }
-      for (const { code, message, offset } of findComponentMistakes(source, file, { file, root })) {
-        diagnostics.push({ code, severity: 'warning', file: name, line: lineOf(offset), message });
+      for (const { code, severity = 'warning', message, offset } of findComponentMistakes(source, file, { file, root })) {
+        diagnostics.push({ code, severity, file: name, line: lineOf(offset), message });
       }
       if (handlers.length || outdated.has(file)) continue;
       const result = await plugin.transform.call(context, source, file) as { code: string } | undefined;

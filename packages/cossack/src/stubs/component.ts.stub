@@ -1,15 +1,16 @@
 import { html } from '@cossackframework/renderer';
+import type { GlobalAttributes } from '@cossackframework/renderer/attributes';
 import { Cossack, Component } from '@cossackframework/core';
 
-interface {{propsName}} {
-  [key: string]: any;
-}
+interface {{propsName}} extends GlobalAttributes<HTMLDivElement> {}
 
 @Component()
 export class {{className}} extends Cossack<{{propsName}}> {
   render() {
+    const { ...rest } = this.props;
+
     return html`
-      <div>
+      <div ...=${rest}>
         ${this.children}
       </div>
     `;

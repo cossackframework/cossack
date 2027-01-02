@@ -23,6 +23,8 @@ const SSE_STORE_MAX = 500;
 export const SSE_STORE_IDLE_TTL_MS = 60_000;
 const sseStateStore = new Map<string, SseStoreEntry>();
 const localSseWaiters = new Map<string, Set<() => void>>();
+/** The events that each open connection still has to send. */
+const localSseQueues = new Map<string, Set<SseFrame[]>>();
 
 function notifyLocalSse(storeKey: string): void {
     const waiters = localSseWaiters.get(storeKey);
@@ -151,7 +153,7 @@ export function sseBindingMissingResponse(): Response {
 
 class CoordinatorSseRuntime implements CossackServerRuntime {
     private pendingBroadcasts: Promise<unknown>[] = [];
-    constructor(private readonly stub: SseCoordinatorStub) {}
+    constructor(private readonly stub: Pick<SseCoordinatorStub, 'broadcast'>) {}
 
     private enqueue(event: string, data: string): void {
         const pending = this.stub.broadcast(event, data);
@@ -179,6 +181,19 @@ class CoordinatorSseRuntime implements CossackServerRuntime {
 
     async persistState(): Promise<void> {
     }
+}
+
+class LocalSseRuntime extends CoordinatorSseRuntime {
+    constructor(storeKey: string) {
+        super({ async broadcast(event: string, data: string) {
+            for (const queue of localSseQueues.get(storeKey) ?? []) queue.push({ event, data });
+            notifyLocalSse(storeKey);
+        } });
+    }
+}
+
+export function attachLocalSseRuntime(instance: any, storeKey: string): LocalSseRuntime {
+    return instance._runtime = new LocalSseRuntime(storeKey);
 }
 
 export function attachCoordinatorRuntime(instance: any, stub: SseCoordinatorStub): CoordinatorSseRuntime {
@@ -295,11 +310,14 @@ export function handleSseEndpoint(ctx: RouterContext) {
             { event: 'connected', data: '{}' },
         ];
         let lastVersion = entry.stateVersion;
+        const queue: SseFrame[] = [];
+        localSseQueues.set(storeKey, (localSseQueues.get(storeKey) ?? new Set()).add(queue));
         const read = (): SseFrame[] => {
+            const events = queue.splice(0);
             const current = sseStateStore.get(storeKey);
-            if (!current || current.stateVersion === lastVersion) return [];
+            if (!current || current.stateVersion === lastVersion) return events;
             lastVersion = current.stateVersion;
-            return [{ event: 'state-update', cursor: lastVersion, data: __stringifyWire({ ...current.state,
+            return [...events, { event: 'state-update', cursor: lastVersion, data: __stringifyWire({ ...current.state,
                 ...(current.requestId === undefined ? {} : { _cossack_request_id: current.requestId }) }) }];
         };
         const poll: SsePoll = async (waitMs, pollSignal) => {
@@ -309,6 +327,8 @@ export function handleSseEndpoint(ctx: RouterContext) {
             return read();
         };
         const cleanup = () => {
+            const queues = localSseQueues.get(storeKey);
+            if (queues?.delete(queue) && !queues.size) localSseQueues.delete(storeKey);
             const e = sseStateStore.get(storeKey);
             if (e) {
                 e.connectionCount = Math.max(0, e.connectionCount - 1);

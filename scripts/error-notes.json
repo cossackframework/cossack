@@ -6,7 +6,7 @@
   "COSSACK_BINDING_MISSING": "The code reads a binding that the runtime does not have. Add it to cloudflare.config.ts, or set it in the environment of a Node.js server.",
   "COSSACK_BINDING_PLACEHOLDER": "A binding of cloudflare.config.ts has no resource yet. cossack deploy creates D1 databases, KV namespaces, R2 buckets and queues, or run cossack resources plan to see what each binding needs.",
   "COSSACK_BROWSER_CODE_UNSAFE": "The browser build cannot remove server code from this file, so it stops. Move the server part to a file in src/server/, or use it only in a method with @Server().",
-  "COSSACK_SERVER_INPUT_MISSING": "TypeScript types do not exist at runtime, so a visitor can send any value to a server method. Describe the arguments with a schema: @Server({ input: input.object({ ... }) }), or input.args(...) for several arguments. This is a warning, and does not stop the build.",
+  "COSSACK_SERVER_INPUT_MISSING": "TypeScript types do not exist at runtime, so a visitor can send any value to a server method. Describe the arguments with a schema: @Server({ input: input.object({ ... }) }), or input.args(...) for several arguments. Write @Server({ rpc: false }) when only server code calls the method. If the method checks the values itself, give each argument the type unknown.",
   "COSSACK_SERVER_RESOURCE_INVALID": "server$ is written in a form that the compiler cannot move to the server. Use it as a class field with { initial }, or directly in render(), with an inline function.",
   "COSSACK_BUILD_BUDGET_FAILED": "The build is larger or slower than a limit in cossack.buildBudgets of package.json. Make the build smaller, or raise the limit.",
   "COSSACK_CACHE_CONFIG_UNKNOWN": "The cache configuration depends on values that are known only at runtime, so the check cannot read it. This is not an error.",
@@ -80,5 +80,10 @@
   "COSSACK_MCP_RESULT_TOO_LARGE": "The answer is larger than an MCP client can use. Ask for less, for example one export with symbol.",
   "COSSACK_DOCS_FAILED": "The documentation of an installed package could not be read. Install the dependencies again.",
   "COSSACK_TRACE_FAILED": "The stored development trace could not be read. Record a new one.",
-  "COSSACK_BUILD_FAILED": "The Vite build failed. The message has its output, with the file and line."
+  "COSSACK_BUILD_FAILED": "The Vite build failed. The message has its output, with the file and line.",
+  "COSSACK_BROADCAST_UNAVAILABLE": "broadcastEvent() sends an event over the connection of the page. Set the transport on the page: @Page({ transport: 'websocket' }) or @Page({ transport: 'sse' }). Without one, return the data from the server method, or load it again in the browser.",
+  "COSSACK_OPTIMISTIC_ACTION_UNKNOWN": "@Optimistic('save') previews the server method save() of the same class. Write the name of a method with @Server(). After you rename the method, rename it here too.",
+  "COSSACK_STATE_MUTATED_IN_PLACE": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item].",
+  "COSSACK_TASK_FIELD_UNKNOWN": "track takes names of reactive fields, such as 'query'. A path such as 'form.email' matches nothing, so track 'form'. Correct the name, or add @State() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
+  "COSSACK_TEMPLATE_FUNCTION_TEXT": "A template shows the result of a function, not the function. Call it: ${this.label()}. For an event, write @click=${...} on the element. For a child component, write component(Card, { ... })."
 }

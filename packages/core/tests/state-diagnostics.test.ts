@@ -3,6 +3,8 @@ import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
 import { ClientState, State } from '../src/shared/decorators';
+import { bootstrapService, getServiceState, subscribeToService } from '../src/shared/service-bootstrap';
+import { rawStateValue } from '../src/shared/state-mutation';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
@@ -32,8 +34,9 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         for (let i = 0; i < 5; i++) panel.config = { ...panel.config, theme: `theme ${i}` };
         expect(panel.config.theme).toBe('theme 4');
         expect(panel.config.nested).toBe(nested);
-        const raw = (panel as any)._shallowMutationRaw.get(nested);
-        expect((panel as any)._shallowMutationRaw.has(raw)).toBe(false);
+        const raw = rawStateValue(nested);
+        expect(raw).not.toBe(nested);
+        expect(rawStateValue(raw)).toBe(raw);
         expect(raw).toEqual({ depth: 1 });
     });
 
@@ -43,9 +46,8 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         panel.connectedCallback();
         (panel as any).config.theme = 'dark';
         const first = warn.mock.calls[0]?.[0] as string;
-        expect(first).toContain("plain @State 'config'");
-        expect(first).toContain('Panel');
-        expect(first).toContain('Assign a new value to this.config.');
+        expect(first).toBe('[Cossack] COSSACK_STATE_MUTATED_IN_PLACE: a mutation of Panel.config.theme starts no render, because @State() sees only a new value of config. ' +
+            'Assign a new value, for example this.config = { ...this.config, name: value }.');
         (panel as any).config.nested.depth = 2;
         expect(warn).toHaveBeenCalledTimes(1);
         warn.mockClear();
@@ -63,8 +65,7 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         const update = vi.spyOn(page, 'requestUpdate').mockImplementation(() => Promise.resolve(true));
         page.draft.rows[0].label = 'new';
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(
-            "plain @ClientState 'draft' of Local at draft.rows.0.label"));
-        expect(warn.mock.calls[0][0]).toContain('Assign a new value to this.draft.');
+            'COSSACK_STATE_MUTATED_IN_PLACE: a mutation of Local.draft.rows.0.label starts no render, because @ClientState() sees only a new value of draft.'));
         expect(update).not.toHaveBeenCalled();
         page.draft = { rows: [{ label: 'replacement' }] };
         expect(update).toHaveBeenCalledOnce();
@@ -91,4 +92,46 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         expect(warn).toHaveBeenCalledOnce();
     });
 
+    it('warns about a nested change in a service, and keeps its plain values', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        class CartService { @State() lines = [{ quantity: 1 }]; @State() tags = new Set(['a']); }
+        const cart = new CartService();
+        const first = cart.lines[0];
+        bootstrapService(cart);
+        const changed = vi.fn();
+        subscribeToService(cart, changed);
+        cart.lines.push({ quantity: 2 });
+        cart.lines[0].quantity = 3;
+        expect(warn).toHaveBeenCalledExactlyOnceWith('[Cossack] COSSACK_STATE_MUTATED_IN_PLACE: a mutation of CartService.lines.1 starts no render, because @State() sees only a new value of lines. ' +
+            'Assign a new value, for example this.lines = [...this.lines, item].');
+        cart.tags.add('b');
+        cart.lines = cart.lines;
+        expect(changed).not.toHaveBeenCalled();
+        expect((getServiceState(cart).lines as unknown[])[0]).toBe(first);
+        cart.lines = [...cart.lines];
+        expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it('takes the plain value when a component and a service share it', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        class Settings { @State() config: object = {}; }
+        const settings = new Settings();
+        bootstrapService(settings);
+        const panel = new Panel();
+        panel.connectedCallback();
+        settings.config = panel.config;
+        expect(getServiceState(settings).config).toBe(panel.getPublicState().config);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('watches nothing in production', () => {
+        vi.stubEnv('DEV', false);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        class CartService { @State() lines = [1]; }
+        const cart = new CartService(), { lines } = cart;
+        bootstrapService(cart);
+        expect(cart.lines).toBe(lines);
+        cart.lines.push(2);
+        expect(warn).not.toHaveBeenCalled();
+    });
 });

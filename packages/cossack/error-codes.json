@@ -1017,6 +1017,18 @@
    "cloudflare-resources.md"
   ]
  },
+ "COSSACK_BROADCAST_UNAVAILABLE": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "[Cossack] broadcastEvent('…') in … reaches no browser, because …"
+  ],
+  "help": "broadcastEvent() sends an event over the connection of the page. Set the transport on the page: @Page({ transport: 'websocket' }) or @Page({ transport: 'sse' }). Without one, return the data from the server method, or load it again in the browser.",
+  "docs": [
+   "websockets.md#reload-data-with-events"
+  ]
+ },
  "COSSACK_BROWSER_CODE_UNSAFE": {
   "packages": [
    "framework"
@@ -2808,6 +2820,20 @@
    "oauth.md#provider-specific-options"
   ]
  },
+ "COSSACK_OPTIMISTIC_ACTION_UNKNOWN": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] @Optimistic('…') on ….…() names no @Server() method, so it never runs. …",
+   "@Optimistic('…') on ….…() names no @Server() method, so it never runs.…"
+  ],
+  "help": "@Optimistic('save') previews the server method save() of the same class. Write the name of a method with @Server(). After you rename the method, rename it here too.",
+  "docs": [
+   "optimistic.md"
+  ]
+ },
  "COSSACK_OPTION_CONFLICT": {
   "packages": [
    "cossack"
@@ -4099,9 +4125,9 @@
    "framework"
   ],
   "messages": [
-   "….… takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input })."
+   "….… takes arguments without a schema, so it receives whatever a visitor sends. Write @Server({ input: input.object({ ... }) }), or type each argument as unknown and check it in the method."
   ],
-  "help": "TypeScript types do not exist at runtime, so a visitor can send any value to a server method. Describe the arguments with a schema: @Server({ input: input.object({ ... }) }), or input.args(...) for several arguments. This is a warning, and does not stop the build.",
+  "help": "TypeScript types do not exist at runtime, so a visitor can send any value to a server method. Describe the arguments with a schema: @Server({ input: input.object({ ... }) }), or input.args(...) for several arguments. Write @Server({ rpc: false }) when only server code calls the method. If the method checks the values itself, give each argument the type unknown.",
   "docs": [
    "safe-server-methods.md#find-methods-without-a-schema",
    "upgrading.md#tests-checks-and-agents"
@@ -4244,6 +4270,21 @@
   ],
   "docs": [
    "states.md#lock-values-that-the-browser-must-not-change"
+  ]
+ },
+ "COSSACK_STATE_MUTATED_IN_PLACE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "a … of ….… starts no render,",
+   "….…() changes … in place, so …. Assign a new value, for example this.… = …."
+  ],
+  "help": "@State() and @ClientState() compare the old and the new value, so a change inside the same array or object starts no render. Assign a new value: this.items = [...this.items, item].",
+  "docs": [
+   "cossack-cli.md#cossack-check",
+   "states.md#change-an-object-or-array"
   ]
  },
  "COSSACK_STORAGE_ABORTED": {
@@ -4539,6 +4580,21 @@
   "messages": [],
   "help": "A background task threw an error. The log entry has the error."
  },
+ "COSSACK_TASK_FIELD_UNKNOWN": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] The task ….…() tracks '…', which is not a state field, so no change of it starts the task. …",
+   "[Cossack] ….… tracks '…'. track takes field names: use '…'.",
+   "The task ….…() tracks '…', which is not a state field, so no change of it starts the task.…"
+  ],
+  "help": "track takes names of reactive fields, such as 'query'. A path such as 'form.email' matches nothing, so track 'form'. Correct the name, or add @State() or @ClientState() to the field. A getter is not a field: track the fields that it reads.",
+  "docs": [
+   "tasks.md#tracking-dependencies-the-track-option"
+  ]
+ },
  "COSSACK_TEMPLATE_ATTRIBUTE_TYPE": {
   "packages": [
    "renderer"
@@ -4604,6 +4660,19 @@
   ],
   "messages": [
    "The … handler of …"
+  ]
+ },
+ "COSSACK_TEMPLATE_FUNCTION_TEXT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "a template shows …, which is a …, not text.",
+   "… is a class, not text. Write component(…, {}) for a component."
+  ],
+  "help": "A template shows the result of a function, not the function. Call it: ${this.label()}. For an event, write @click=${...} on the element. For a child component, write component(Card, { ... }).",
+  "docs": [
+   "template.md#template-syntax"
   ]
  },
  "COSSACK_TEMPLATE_IMAGE_ALT": {
