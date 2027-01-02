@@ -68,7 +68,7 @@ export const GET = defineApi({ handler: async ({ c }) => {
       return handleOAuthUser('fixture', user, tokens, context);
     },
   });
-  const response = await handler(c, async () => {});
+  const response = await handler(c);
   if (!(response instanceof Response)) throw new Error('The fixture requires an OAuth response');
   return response;
 } });

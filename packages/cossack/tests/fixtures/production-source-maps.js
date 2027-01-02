@@ -21,7 +21,7 @@ export const GET = defineApi({ handler: ({ c }: any) => {
 `;
   await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true });
   await fs.writeFile(path.join(root, relative), source);
-  return { token, relative, source, line: 2, column: source.split('\n')[1].indexOf('Error(') };
+  return { token, relative, source, line: 3, column: source.split('\n')[2].indexOf('Error(') };
 }
 
 async function walk(root) {

@@ -184,6 +184,8 @@ function cancelBody(value: unknown) {
     if (value instanceof Response && value.body && !value.body.locked) void value.body.cancel().catch(() => {});
 }
 function preserveResponse(c: Context, response: Response) {
+    // A copy loses the socket of a WebSocket upgrade.
+    if (response.status === 101) return response;
     const headers = new Headers(response.headers);
     const cookies = [...new Set([...c.res.headers.getSetCookie(), ...headers.getSetCookie()])];
     // Hono merges the cookies of the context again, so set the list once.

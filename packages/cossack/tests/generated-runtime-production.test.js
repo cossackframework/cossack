@@ -357,7 +357,7 @@ async function writeNodeOptimisticStreams(root) {
 }
 async function writeNodeLivePage(root) {
   await fs.mkdir(path.join(root, 'src/pages/live'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; }`);
+  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page, State, html } from '@cossackframework/core'; @Page({ transport: 'websocket', stateful: false }) export default class Live extends Cossack { @State() count = 7; render() { return html\`<p>\${this.count}</p>\`; } }`);
 }
 async function checkApiContractRoutes(root) {
   const cli = await cossack(root, ['routes', '--json', '--full']);

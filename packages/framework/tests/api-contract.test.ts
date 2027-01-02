@@ -170,6 +170,12 @@ describe('declared native API contracts', () => {
         const streamed = await app(endpoint).fetch(request(undefined)); expect(streamed.status).toBe(202); expect(await streamed.text()).toBe('one');
     });
 
+    it('returns a WebSocket upgrade as it is', async () => {
+        class Upgrade extends Response { override get status() { return 101; } }
+        const upgrade = new Upgrade(null);
+        const app = new Hono(); app.get('/socket', defineApi({ handler: () => upgrade }));
+        expect(await app.request('/socket')).toBe(upgrade);
+    });
     it('preserves controlled handler errors and correlates Hono HTTP responses', async () => {
         const visible = defineApi({ handler: () => { throw new ClientVisibleError('Choose another name.'); } });
         expect((await failure(await app(visible).fetch(request(undefined)), 400, 'COSSACK_API_REJECTED')).error).toBe('Choose another name.');
