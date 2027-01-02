@@ -270,24 +270,24 @@ async function writeOptimisticRollback(root) {
     const directory = path.join(root, 'src/pages/optimistic', transport);
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, 'index.ts'), `
-      import { Cossack, Page, State, Store, ClientState, ClientStore, Server, Client, Optimistic, optimistic, input } from '@cossackframework/core';
+      import { Cossack, Page, State, ClientState, Server, Client, Optimistic, optimistic, input } from '@cossackframework/core';
       import { html } from '@cossackframework/renderer';
       @Page({ transport: '${transport}' }) export default class OptimisticPage extends Cossack {
         @State() count = 0;
-        @Store() cart = { rows: [1] };
+        @State() cart = { rows: [1] };
         @ClientState() local = 0;
         @ClientState() accepted = 0;
-        @ClientStore() items: string[] = [];
+        @ClientState() items: string[] = [];
         @Optimistic('append') previewAppend(value: { value: number; label: string }) {
           const edits = optimistic<OptimisticPage>(this); edits.increment('accepted', 1); edits.append('items', value.label);
         }
         @Server({ input: input.object({ value: input.number({ min: 0 }), label: input.string(), delay: input.number({ min: 0 }) }) })
         async append(value: { value: number; label: string; delay: number }) { await new Promise(resolve => setTimeout(resolve, value.delay)); return value.label; }
-        @Optimistic('edit') preview(value: { value: number }) { this.count = value.value; this.cart.rows.push(value.value); this.local = value.value; }
+        @Optimistic('edit') preview(value: { value: number }) { this.count = value.value; this.cart = { rows: [...this.cart.rows, value.value] }; this.local = value.value; }
         @Server({ input: input.object({ value: input.number({ min: 0 }), delay: input.number({ min: 0 }) }) })
         async edit(value: { value: number; delay: number }) {
           await new Promise(resolve => setTimeout(resolve, value.delay));
-          this.count = value.value * 10; this.cart.rows.push(this.count); return this.count;
+          this.count = value.value * 10; this.cart = { rows: [...this.cart.rows, this.count] }; return this.count;
         }
         @Client() onMount() { (window as any).__optimistic = this; }
         @Client() editLocal(value: number) { this.count = value; }

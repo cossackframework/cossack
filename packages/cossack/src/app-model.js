@@ -6,7 +6,7 @@ import { buildEffectiveRouteModel } from './scan-routes.js';
 import { readProjectConfig, isCheckedFile } from './template-check.js';
 import { readPackageVersion } from './pkg.js';
 
-const STATE = new Set(['State', 'ClientState', 'Store', 'ClientStore']);
+const STATE = new Set(['State', 'ClientState']);
 const SERVER = new Set(['Server', 'ServerTask']);
 const TASK = new Set(['Task']);
 const CLIENT = new Set(['Client', 'ClientTask', 'VisibleTask', 'OnEvent', 'On', 'OnDocument', 'OnWindow', 'PreventNavigation']);

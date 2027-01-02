@@ -1,4 +1,4 @@
-import { Client, Cossack, Page, Server, State, Store } from '@cossackframework/core';
+import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
 import { html, bind, component } from '@cossackframework/renderer';
 import { Button, Form, Input } from '@cossackframework/ui';
 
@@ -7,7 +7,7 @@ export default class BasicState extends Cossack {
   @State()
   name: string = 'Guest';
 
-  @Store()
+  @State()
   address: {
     street: string;
     city: string;

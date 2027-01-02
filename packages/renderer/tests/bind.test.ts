@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { html, renderToString, render, bind, live } from '../src/index';
 
 describe('bind() via spread (component() props)', () => {
@@ -104,6 +104,24 @@ describe('bind() client writeback via spread', () => {
     input.value = 'New';
     input.dispatchEvent(new Event('input'));
     expect(component.address.street).toBe('New');
+  });
+
+  it('assigns new values along a nested path and keeps the siblings', () => {
+    const host = document.createElement('div');
+    const before = { lines: [{ name: 'a', tags: ['x'] }, { name: 'b', tags: [] as string[] }], note: 'n' };
+    let cart = before;
+    const assigned = vi.fn();
+    const component = { get cart() { return cart; }, set cart(value) { assigned(); cart = value; } };
+    render(html`<input .value=${bind(component, 'cart.lines.0.name')} />`, host);
+    const input = host.querySelector('input') as HTMLInputElement;
+
+    input.value = 'c';
+    input.dispatchEvent(new Event('input'));
+    expect(assigned).toHaveBeenCalledOnce();
+    expect(before.lines[0].name).toBe('a');
+    expect(cart).toEqual({ lines: [{ name: 'c', tags: ['x'] }, { name: 'b', tags: [] }], note: 'n' });
+    expect(Array.isArray(cart.lines)).toBe(true);
+    expect(cart.lines[1]).toBe(before.lines[1]);
   });
 
   it('writing back creates the root container when a dot-path root is missing (regression)', () => {

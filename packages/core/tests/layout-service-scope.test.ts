@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import { Cossack } from '../src/shared/cossack';
 import { CossackService } from '../src/shared/cossack-service';
 import { createInstance } from '../src/shared/container';
-import { Inject, Page, Server, Service, State, Store } from '../src/shared/decorators';
+import { Inject, Page, Server, Service, State } from '../src/shared/decorators';
 import { isRpcCallableAction } from '../src/shared/method-proxy';
 import {
   ServiceScope,
@@ -128,7 +128,7 @@ describe('layout-scoped services', () => {
     @Service()
     class CounterService {
       @State() count = 0;
-      @Store() form = { name: '' };
+      @State() form = { name: '' };
       secret = 'server-only';
     }
     const scope = new ServiceScope(undefined, [CounterService]);
@@ -139,7 +139,7 @@ describe('layout-scoped services', () => {
     scope.subscribe(CounterService, { requestUpdate: updateB, loading: {} });
 
     service.count = 2;
-    service.form.name = 'Ada';
+    service.form = { name: 'Ada' };
     expect(updateA).toHaveBeenCalledTimes(2);
     expect(updateB).toHaveBeenCalledTimes(2);
     expect(scope.serializeOwnedState()).toEqual({
