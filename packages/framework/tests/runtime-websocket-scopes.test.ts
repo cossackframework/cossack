@@ -91,7 +91,7 @@ it.each(['bootstrap', 'constructor'])('cleans the whole scope tree if page %s fa
 it('gives init() the settings of the request when the adapter creates the component after the response', async () => {
   class Configured extends Team {
     seen: unknown[] = [];
-    async init() { this.seen = [config('app.marker'), env('MARKER'), binding<{ id: number }>('DB').id]; }
+    async init() { this.seen = [config('app.marker' as never), env('MARKER'), binding<{ id: number }>('DB').id]; }
   }
   registry.pages['/src/pages/team/[team]/index.ts'] = { default: Configured };
   let create!: RuntimeWebSocketUpgrade['createComponent'];

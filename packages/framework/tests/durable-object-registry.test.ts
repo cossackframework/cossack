@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { expect, it, vi } from 'vitest';
 import { Cossack, Page } from '@cossackframework/core';
+import { html } from '@cossackframework/renderer';
 const { source } = vi.hoisted(() => ({ source: { pages: {} as Record<string, unknown>, layouts: {} as Record<string, unknown>, loadings: {} } }));
 vi.mock('virtual:cossack-pages', () => ({ default: source }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: { app: ({ env }: any) => ({ name: env('APP_NAME') }) } }));
@@ -28,7 +29,7 @@ it('gives a component that it restores without a request the settings of the app
     const seen: unknown[] = [];
     @Page({ transport: 'websocket', stateful: true })
     class Room extends Cossack {
-        render() { seen.push(config('app.name'), binding<{ id: number }>('DB').id); return ''; }
+        render() { seen.push(config('app.name'), binding<{ id: number }>('DB').id); return html``; }
     }
     source.pages['/src/pages/room/index.ts'] = { default: Room };
     vi.stubGlobal('WebSocketRequestResponsePair', class {});
