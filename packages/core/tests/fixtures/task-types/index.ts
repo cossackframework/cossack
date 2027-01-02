@@ -1,5 +1,5 @@
 import { Cossack, Task, ClientTask, ServerTask, type TaskContext } from '@cossackframework/core';
-import { type TaskDependencyPath } from '@cossackframework/core/internal';
+import { type TaskDependency } from '@cossackframework/core/internal';
 class Parent extends Cossack { inherited = 1; }
 class Search extends Parent {
     query = '';
@@ -9,7 +9,7 @@ class Search extends Parent {
     form: { user: { name: string } | null; rows: { id: number }[] } = { user: null, rows: [] };
     readonly fixed = 1;
     get calculated() { return 1; }
-    @Task<Search>({ track: ['query', 'form.user.name', 'form.rows.0.id', 'form.rows.length', 'inherited', 'nullable', 'absent'] as const })
+    @Task<Search>({ track: ['query', 'form', 'inherited', 'nullable', 'absent'] as const })
     async search(_signal: AbortSignal, task: TaskContext<Search>) {
         task.commit({ result: ['valid'], query: 'next', inherited: 2, nullable: null, absent: undefined });
         // @ts-expect-error wrong result type
@@ -29,20 +29,16 @@ class Search extends Parent {
         // @ts-expect-error immutable context
         task.signal = new AbortController().signal;
     }
-    @ClientTask<Search>({ track: ['form.rows.0.id'] }) client() {}
+    @ClientTask<Search>({ track: ['form'] }) client() {}
     @ServerTask<Search>({ track: ['inherited'] }) server() {}
 }
 Task<Search>({ track: ['query'] });
 // @ts-expect-error unknown dependency
 Task<Search>({ track: ['typo'] });
-// @ts-expect-error unknown nested field
-ClientTask<Search>({ track: ['form.user.missing'] });
-// @ts-expect-error unknown array item field
-ServerTask<Search>({ track: ['form.rows.0.missing'] });
+// @ts-expect-error a path is not a field
+ClientTask<Search>({ track: ['form.user'] });
 // @ts-expect-error function dependency
 Task<Search>({ track: ['search'] });
-// @ts-expect-error primitive methods are not tracked paths
-Task<Search>({ track: ['query.toString'] });
-const privateShape: readonly TaskDependencyPath<{ hidden: { query: string } }>[] = ['hidden.query'];
-Task<{ hidden: { query: string } }>({ track: privateShape });
-Task({ track: ['anything.nested'] });
+const privateShape: readonly TaskDependency<{ hidden: string }>[] = ['hidden'];
+Task<{ hidden: string }>({ track: privateShape });
+Task({ track: ['anything'] });

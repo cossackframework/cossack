@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { expect, it } from 'vitest';
 import { Hono, type Context } from 'hono';
 import { component, html } from '@cossackframework/renderer';
-import { ClientState, Component, Cossack, State, Store, Task } from '../src';
+import { ClientState, Component, Cossack, State, Task } from '../src';
 import { __ServerRenderPass } from '../src/internal';
 
 const context = async () => {
@@ -39,12 +39,12 @@ it('keeps the state of a child as plain fields in a page render, and still sends
     @Component()
     class Counter extends Cossack {
         @State() count = 1;
-        @Store() list = { items: ['a'] };
+        @State() list = { items: ['a'] };
         @ClientState() open = false;
         render() {
             child = this;
             this.count = 5;
-            this.list.items.push('b');
+            this.list = { items: [...this.list.items, 'b'] };
             return html`<b>${this.count}${this.list.items.join()}${String(this.open)}</b>`;
         }
     }
