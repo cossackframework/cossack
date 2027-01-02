@@ -159,10 +159,10 @@ To use another RomeDB database, wrap it with `rqlDatabase`:
 
 ```ts
 import { createRomeDB, rqlDatabase } from '@cossackframework/romedb';
-import { createD1JobStore, jobStateSchema } from '@cossackframework/framework/jobs';
+import { createSqlJobStore, jobStateSchema } from '@cossackframework/framework/jobs';
 
 const ledger = rqlDatabase(createRomeDB({ url, token, pending }), { kind: 'jobs', schema: jobStateSchema });
-const store = createD1JobStore(ledger);
+const store = createSqlJobStore(ledger);
 ```
 
 ## Other queues and tests

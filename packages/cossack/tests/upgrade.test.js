@@ -327,6 +327,28 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'src/pages/own/view.ts'), 'utf8')).toContain("html`<p>${component(Card, { size: 'sm' }, 'Body')}</p>`");
   });
 
+  it('writes the current command names into the scripts, and names the workflows that need them', async () => {
+    const root = await cmsProject();
+    const file = path.join(root, 'package.json');
+    const project = JSON.parse(await fs.readFile(file, 'utf8'));
+    project.scripts = { ...project.scripts, 'migrate:remote': 'cossack migrate latest --remote', seed: 'cossack seed run', own: 'node own.mjs --remote' };
+    await fs.writeFile(file, JSON.stringify(project, null, 2));
+    await write(root, '.github/workflows/deploy.yml', 'run: |\n  pnpm exec cossack migration up --remote\n  pnpm exec cossack deploy\n');
+    await installCms(root, {});
+    const renamed = { 'migrate:remote': 'cossack migration up --target remote', seed: 'cossack seeder run' };
+
+    const [, planned] = await upgradeJson(root, ['--dry-run']);
+    expect(Object.fromEntries(planned.data.plan.scripts.map(({ name, to }) => [name, to]))).toEqual(renamed);
+    expect(planned.data.plan.nextActions).toContain('.github/workflows/deploy.yml runs cossack commands with removed names. Each command prints the name to write.');
+    expect(JSON.parse(await fs.readFile(file, 'utf8'))).toEqual(project);
+
+    const [code, output] = await upgradeJson(root, []);
+    expect(code).toBe(0);
+    expect(output.data.applied.scripts).toEqual(['migrate:remote', 'seed']);
+    expect(JSON.parse(await fs.readFile(file, 'utf8')).scripts).toEqual({ ...project.scripts, ...renamed });
+    expect((await upgradeJson(root, []))[1].data.plan.scripts).toEqual([]);
+  });
+
   it('adds the AWS SDK packages to a project that uses S3 storage', async () => {
     installs.recorded = [];
     const sdk = scaffold.s3Dependencies();

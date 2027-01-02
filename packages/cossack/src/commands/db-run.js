@@ -42,7 +42,6 @@ export async function loadORMTooling(root) {
 function flagArgv(flags = {}) {
   const argv = [];
   for (const [name, value] of Object.entries(flags)) {
-    if (name === 'f' && flags.force !== undefined) continue;
     if (value === undefined) continue;
     const values = Array.isArray(value) ? value : [value];
     for (const item of values) argv.push(item === true ? `--${name}` : `--${name}=${item}`);
@@ -51,7 +50,7 @@ function flagArgv(flags = {}) {
 }
 
 export async function runORMToolingCommand(argv, ctx) {
-  const command = argv[0] === 'seed' ? 'seeder' : argv[0] ?? 'orm';
+  const command = argv[0] ?? 'orm';
   try {
     const root = await findProjectRoot(ctx.cwd);
     const { runORMCommand } = await loadORMTooling(root);

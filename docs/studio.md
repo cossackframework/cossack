@@ -25,10 +25,10 @@ It supports Cloudflare D1, SQLite, Turso, PostgreSQL, and MySQL. You can:
 ```sh
 cossack studio --no-open --port 4983
 cossack studio --driver postgres
-cossack studio --remote --database DB
+cossack studio --target remote --database DB
 ```
 
-`--remote` opens the deployed D1 database with your `cf auth login`, or with `CLOUDFLARE_API_TOKEN`. Changes there affect deployed data at once. See [`cossack studio`](/docs/cossack-cli.md#cossack-studio) for every option.
+`--target remote` opens the deployed D1 database with your `cf auth login`, or with `CLOUDFLARE_API_TOKEN`. Changes there affect deployed data at once. See [`cossack studio`](/docs/cossack-cli.md#cossack-studio) for every option.
 
 Studio reads `.env` and `.dev.vars`, but variables from the shell win. If it cannot detect the driver, set `--driver`, `COSSACK_STUDIO_DRIVER`, or `DB_CONNECTION`.
 

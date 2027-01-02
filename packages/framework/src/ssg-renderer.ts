@@ -156,7 +156,7 @@ export async function renderSsgPage(
       if (!AppComponent) {
         console.warn(
           '[cossack/ssg] No AppComponent was passed to renderSsgPage(); falling back to a minimal server-safe App. ' +
-            'Pass your App (e.g. via `cossack ssg` or renderSsgPage(..., App)) so your head()/title are applied.',
+            'Pass your App (e.g. via `cossack build` or renderSsgPage(..., App)) so your head()/title are applied.',
         );
       }
       const appInstance = createInstance(AppComponent ?? SsgFallbackApp, { serviceScope: requestServiceScope }) as Cossack;

@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@cossackframework/scaffold';
 import { compareVersions, handoffArguments } from '../src/upgrade-handoff.js';
+import { currentNames } from '../src/removed-names.js';
 import { loadUpgradeScaffold } from '../src/upgrade-scaffold.js';
 
 const exec = promisify(execFile);
@@ -329,6 +330,7 @@ describe('the hand-over to another release', () => {
     const { parseFlags } = await import('../src/flags.js');
     const { commandSpecs } = await import('../src/command-specs.js');
     const [, ...args] = handoffArguments('/app', '1.2.3', { conflicts: 'markers', dryRun: true, force: true, yes: true, json: true });
+    expect(currentNames(['upgrade', ...args]).notes).toEqual([]);
     expect(parseFlags(args, commandSpecs.upgrade)).toEqual({ args: ['/app'],
       flags: { tag: '1.2.3', conflicts: 'markers', 'dry-run': true, force: true, yes: true, json: true } });
   });

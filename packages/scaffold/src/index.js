@@ -613,7 +613,6 @@ function packageJson(recipe, projectName) {
     : {
         dev: 'vite dev',
         build: 'vite build',
-        'build:ssg': 'vite build',
         deploy: 'cossack deploy',
       };
   scripts.test = 'vitest run';
@@ -689,7 +688,7 @@ export function getRomeDB(env: ORMEnvironment = process.env): RomeDB {
   });
 }
 
-/** For commands (\`cossack migration\`, \`cossack seed\`). With a database file, stop the server first. */
+/** For commands (\`cossack migration\`, \`cossack seeder\`). With a database file, stop the server first. */
 export function createToolingAdapter() {
   // A command passes its own context here, not the environment.
   return romedb(getRomeDB());

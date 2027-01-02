@@ -47,7 +47,7 @@ export async function studioCommand(args, ctx) {
     }
     const entry = path.join(path.dirname(packageJson), 'dist', 'index.js');
     const options = {
-      projectRoot: root, remote: ctx.flags.remote === true,
+      projectRoot: root, remote: flagString(ctx.flags.target) === 'remote',
       database: flagString(ctx.flags.database), provider: flagString(ctx.flags.driver),
       mode: flagString(ctx.flags.mode), port, open: ctx.flags['no-open'] !== true,
     };

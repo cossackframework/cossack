@@ -134,15 +134,18 @@ export async function runORMCommandInProcess(
       if (json) report(true, { help: help() }); else out(help());
       return 0;
     }
-    if (!["migration", "schema", "seed"].includes(args.command)) {
+    const seed = args.command === "seed" ? 'The command "seed" is now "seeder".' : undefined;
+    const option = ["local", "remote"].find((name) => args!.flags.has(name));
+    if (seed || option) throw new ConfigurationError(seed ?? `--${option} is now --target ${option}.`);
+    if (!["migration", "schema", "seeder"].includes(args.command)) {
       throw new ConfigurationError(`Unknown command "${args.command} ${args.action ?? ""}". Run cossack-orm --help.`);
     }
-    const common = ["config", "mode", "target", "remote", "local", "json", "dry-run", "help"];
+    const common = ["config", "mode", "target", "json", "dry-run", "help"];
     const actions: Record<string, Record<string, readonly string[]>> = {
       migration: { generate: ["output", "allow-destructive"], snapshot: ["force"],
         squash: ["output", "prune"], up: ["tenants"], down: [], status: ["tenants"], rehash: ["tenants"], check: ["tenants"], baseline: [], plan: ["direction"] },
       schema: { inspect: [], pull: ["output", "force"], diff: ["allow-destructive"], check: ["allow-destructive"] },
-      seed: { list: [], run: ["only"] },
+      seeder: { list: [], run: ["only"] },
     };
     const specific = actions[args.command]?.[args.action ?? ""];
     if (!specific) throw new ConfigurationError(`Unknown ${args.command} action "${args.action ?? ""}".`);
@@ -163,18 +166,15 @@ export async function runORMCommandInProcess(
     if (targetFlag !== undefined && targetFlag !== "local" && targetFlag !== "remote") {
       throw new ConfigurationError("--target must be local or remote.");
     }
-    if (enabled(args, "local") && enabled(args, "remote")) throw new ConfigurationError("Choose either --local or --remote.");
-    const alias = enabled(args, "remote") ? "remote" : enabled(args, "local") ? "local" : undefined;
-    if (alias && targetFlag && alias !== targetFlag) throw new ConfigurationError("Database target options conflict.");
     const cwd = resolve(options.cwd ?? process.cwd());
     const configPath = resolve(cwd, options.configPath ?? String(args.flags.get("config") ?? "orm.config.ts"));
     const mode = options.mode ?? args.flags.get("mode");
-    context = { cwd, configPath, target: options.target ?? alias ?? targetFlag ?? "local",
+    context = { cwd, configPath, target: options.target ?? targetFlag ?? "local",
       ...(typeof mode === "string" && mode ? { mode } : {}),
       readOnly: enabled(args, "dry-run") || ["plan", "status", "check", "diff", "list", "inspect"].includes(args.action ?? "") };
     phase = "configuration";
     const config = await loadORMConfig(configPath);
-    if (args.command === "seed" && args.action === "list") {
+    if (args.command === "seeder" && args.action === "list") {
       const seeders = SeederRunner.inspect(config.seeds ?? []);
       if (!seeders.length) print("No seeders configured.");
       else for (const seeder of seeders) print(`${seeder.name} (transaction: ${seeder.transaction})`);
@@ -221,7 +221,7 @@ async function seedCommand(
   out: (message: string) => void,
 ): Promise<Record<string, unknown>> {
   const runner = new SeederRunner(orm, config.seeds ?? []);
-  if (args.action !== "run") throw new Error(`Unknown seed action "${args.action ?? ""}".`);
+  if (args.action !== "run") throw new Error(`Unknown seeder action "${args.action ?? ""}".`);
   const onlyFlag = args.flags.get("only");
   if (onlyFlag === true) throw new Error("--only requires a comma-separated seeder name.");
   const only = typeof onlyFlag === "string"
@@ -636,14 +636,13 @@ function help(): string {
   schema pull [--output path] [--force]
   schema diff | check [--allow-destructive]
   schema inspect
-  seed list
-  seed run [--only name[,name]]
+  seeder list
+  seeder run [--only name[,name]]
 
 Options:
   --config orm.config.ts   Configuration file (default: orm.config.ts)
   --mode <name>            Vite mode, which cloudflare.config.ts receives
   --target local|remote    Explicit database target (default: local)
-  --local | --remote       Target aliases
   --dry-run                Preview without applying database/file changes
   --tenants                Then the same on every tenant's database (orm.config.ts: tenants)
   --json                   Emit one versioned structured result`;

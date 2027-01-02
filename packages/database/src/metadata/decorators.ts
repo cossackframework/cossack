@@ -1,4 +1,5 @@
-import { draftFor } from "./store.js";
+import { draftFor, type DraftColumn } from "./store.js";
+import { MetadataError } from "../errors.js";
 import {
   getStage3Draft,
   isStage3Context,
@@ -17,7 +18,10 @@ import type {
   RelationOptions,
 } from "./types.js";
 
-export function Entity(options: EntityOptions | string = {}): ClassDecorator {
+export function Entity(options: EntityOptions = {}): ClassDecorator {
+  if (typeof options === "string") {
+    throw new MetadataError(`@Entity("${options as string}") is now @Entity({ tableName: "${options as string}" }).`);
+  }
   return ((target: Function, context?: Stage3DecoratorContext) => {
     const draft = draftFor(target);
     if (context && isStage3Context(context)) {
@@ -39,11 +43,11 @@ export function Entity(options: EntityOptions | string = {}): ClassDecorator {
         }
       }
     }
-    draft.options = typeof options === "string" ? { tableName: options } : options;
+    draft.options = options;
   }) as ClassDecorator;
 }
 
-function columnDecorator(options: ColumnOptions, flags?: import("./store.js").DraftColumn["flags"]): PropertyDecorator {
+function columnDecorator(options: DraftColumn["options"], flags?: DraftColumn["flags"]): PropertyDecorator {
   return ((target: object | undefined, propertyKey: string | symbol | Stage3DecoratorContext) => {
     if (isStage3Context(propertyKey) && propertyKey.kind !== "class") {
       const propertyName = String(propertyKey.name);
@@ -79,7 +83,11 @@ function typed(column: TypedColumn): ColumnOptions {
 }
 
 export function Column(column: TypedColumn): PropertyDecorator {
-  return columnDecorator(typed(column));
+  const options = typed(column);
+  if ("primary" in options) {
+    throw new MetadataError(`@Column({ primary }) is removed. For a primary key, write @PrimaryColumn({ type: "${options.type}" }).`);
+  }
+  return columnDecorator(options);
 }
 
 export function PrimaryColumn(column: TypedColumn): PropertyDecorator {
