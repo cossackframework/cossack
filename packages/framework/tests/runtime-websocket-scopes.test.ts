@@ -13,7 +13,7 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: (
   c.set('cossack.captureRealtimeIdentity', async () => ({ version: 1, provider: 'fixture.session', data: { reference: 'opaque' } }));
   await next();
 }] }));
-vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
+vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: { app: ({ env }: any) => ({ marker: env('MARKER') }) } }));
 const disposed: number[] = [];
 let sequence = 0;
 const instances: Cossack[] = [];
@@ -35,11 +35,11 @@ registry.layouts['/src/pages/team/layout.ts'] = { default: Inner };
 registry.pages['/src/pages/team/[team]/index.ts'] = { default: Team };
 const { createApp } = await import('../src/router');
 afterEach(async () => { await Promise.all(instances.splice(0).map(instance => instance.destroyAsync())); disposed.length = 0; sequence = 0; session.userId = 'owner'; });
-async function upgrade(consume: (upgrade: RuntimeWebSocketUpgrade) => Promise<Response>) {
+async function upgrade(consume: (upgrade: RuntimeWebSocketUpgrade) => Promise<Response>, bindings = {}) {
   return createApp({ runtimeAdapter: { name: 'test', handleWebSocketUpgrade: (_context, request) => consume(request) } }).request(
     `/ws/${encodeURIComponent(`page:${JSON.stringify(['/src/pages/team/[team]/index.ts', { scope: 'team:alpha' }])}`)}?` +
       new URLSearchParams({ routePath: '/team/[team]', pathname: '/team/alpha', params: JSON.stringify({ team: 'alpha' }) }),
-    { headers: { origin: 'http://localhost' } }, { APP_URL: 'http://localhost', MARKER: 'request-env' } as any);
+    { headers: { origin: 'http://localhost' } }, { APP_URL: 'http://localhost', MARKER: 'request-env', ...bindings } as any);
 }
 it('constructs nested scopes and preserves page params, auth, and bindings through runtime bootstrap', async () => {
   const response = await upgrade(async request => {
@@ -86,5 +86,19 @@ it.each(['bootstrap', 'constructor'])('cleans the whole scope tree if page %s fa
       return new Response('cleaned');
     });
     expect(response.status).toBe(200);
+  } finally { registry.pages['/src/pages/team/[team]/index.ts'] = { default: Team }; }
+});
+it('gives init() the settings of the request when the adapter creates the component after the response', async () => {
+  class Configured extends Team {
+    seen: unknown[] = [];
+    async init() { this.seen = [config('app.marker'), env('MARKER'), binding<{ id: number }>('DB').id]; }
+  }
+  registry.pages['/src/pages/team/[team]/index.ts'] = { default: Configured };
+  let create!: RuntimeWebSocketUpgrade['createComponent'];
+  try {
+    await upgrade(async request => { create = request.createComponent; return new Response('ok'); }, { DB: { id: 7 } });
+    const instance = await create() as Configured;
+    instances.push(instance);
+    expect(instance.seen).toEqual(['request-env', 'request-env', 7]);
   } finally { registry.pages['/src/pages/team/[team]/index.ts'] = { default: Team }; }
 });

@@ -5,6 +5,7 @@ class AppDurableObject extends CossackDurableObject
   getComponentRegistry(componentPath?: string): Promise<Map<string, new () => Cossack>>
   protected authorizeWebSocketPeer(_client: WebSocket, peer: SocketPeerAttachment, operation: (context: Context) => Promise<void>): Promise<boolean>
   protected createComponent(Component: new () => Cossack, request: DurableObjectComponentRequest): Promise<Cossack>
+  protected withSettings<T>(operation: () => Promise<T>): Promise<T>
 class CacheDurableObject
   constructor(state: DurableObjectState, env: unknown)
   env: unknown
