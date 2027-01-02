@@ -138,7 +138,7 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   const requestedConfig = [];
   let verification = { success: false }; let verificationCalls = 0;
   const decorator = () => () => {};
-  const core = { Cossack: class {}, Page: decorator, Client: decorator, ClientState: decorator, State: decorator, Server: decorator,
+  const core = { Cossack: class {}, server$: loader => loader(), Page: decorator, Client: decorator, ClientState: decorator, State: decorator, Server: decorator,
     ActionValidationError: class extends Error {}, createForm: () => ({ attributes: {}, field: () => ({}), setValue() {} }) };
   const pageModule = await moduleFrom(await read(root, 'src/pages/contact/index.ts'), {
     '@cossackframework/core': core, '@cossackframework/renderer': { html: () => '', component: () => '' }, '@cossackframework/ui': { Turnstile: class {} },
@@ -149,7 +149,7 @@ it('renders private Turnstile config, public hydration, and protected mutation w
     '../../turnstile-input': { contactInput: {} },
   }, { config(name) { requestedConfig.push(name); return { 'turnstile.siteKey': 'public-key', 'turnstile.secret': 'PRIVATE_SECRET', 'turnstile.hostname': 'forms.test' }[name]; } });
   const page = new pageModule.default();
-  await page.init(); expect(page.siteKey).toBe('public-key');
+  expect(page.siteKey).toBe('public-key');
   requestedConfig.length = 0; page.render(); expect(requestedConfig).toEqual([]);
   await expect(page.send({ message: 'valid message', token: 'provided-token', success: true })).rejects.toBeInstanceOf(core.ActionValidationError);
   verification = { success: true };

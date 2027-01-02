@@ -54,7 +54,7 @@ export default class WrongProp extends Cossack {
     expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:6:/),
     expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:13:/),
     expect.stringMatching(/^browser-code error COSSACK_HANDLER_UNDECORATED src\/pages\/broken\/index\.ts:/),
-    expect.stringMatching(/^types error TS2353 src\/pages\/wrong-prop\/index\.ts:8:/),
+    expect.stringMatching(/^types error TS2769 src\/pages\/wrong-prop\/index\.ts:8:/),
     'browser-code error COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:10',
   ]));
   expect((await check(root, ['routes'])).data.scope).toBe('routes');

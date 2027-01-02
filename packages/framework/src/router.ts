@@ -683,11 +683,6 @@ export function createApp(options: CreateAppOptions = {}) {
 
         const pageInstance = createInstance(PageComponent, { serviceScope: activeServiceScope });
         requestComponents.push(pageInstance);
-        // clientInit() must call init() here. Nothing else runs it after hydration.
-        const hasLoadingTemplate = typeof (pageInstance as any).loadingTemplate === 'function';
-        const hasClientInit = typeof (pageInstance as any).clientInit === 'function';
-        const shouldSkipInit = hasLoadingTemplate && hasClientInit;
-
         await pageInstance.bootstrap({
           context: c,
           user,
@@ -695,13 +690,9 @@ export function createApp(options: CreateAppOptions = {}) {
           runtime: runtimeInfo,
           page: c.req.path,
           initialState: doInitialState,
-          skipInit: shouldSkipInit || doInitialState !== undefined,
+          skipInit: doInitialState !== undefined,
         });
         stopForResponse(c, pageInstance);
-
-        if (shouldSkipInit) {
-          (pageInstance as any).loading.init = 1;
-        }
 
         let registerLocalSseState = false;
         if (pageOptions?.transport === 'sse') {

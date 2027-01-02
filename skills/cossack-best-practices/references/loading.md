@@ -5,7 +5,7 @@ Do not write your own `isLoading` fields.
 | When | Use |
 |---|---|
 | The user navigates to a page | `loading.ts` in the route directory |
-| The first load must not wait for `init()` | `loadingTemplate()` with `clientInit()` |
+| The page must not wait for slow data | `server$` with `defer: true` |
 | A `@Server()` method runs | `this.loading.<method>` |
 
 ## Navigation
@@ -20,20 +20,20 @@ export default class DashboardSkeleton extends Cossack {
 }
 ```
 
-## First load
+## Slow data
 
-With both methods below, the server skips `init()` and sends the loading template. The browser then runs `clientInit()`. Without `clientInit()`, the server waits for `init()`.
+The server sends the page with `initial`, and the browser loads the data after the first render.
 
 ```typescript
 @Page()
 export default class DataPage extends Cossack {
-    @State() data: string[] = [];
+    items = server$(async () => loadItems(), { initial: [], defer: true });
 
-    async init() { this.data = await loadItems(); }
-    async clientInit() { await this.init(); }
-
-    loadingTemplate() { return html`<div class="skeleton">Loading…</div>`; }
-    render() { return html`<ul>${this.data.map(i => html`<li>${i}</li>`)}</ul>`; }
+    render() {
+        const items = this.resourceStatus$('items');
+        if (items.state === 'pending') return html`<div class="skeleton">Loading…</div>`;
+        return html`<ul>${items.value?.map(item => html`<li>${item}</li>`)}</ul>`;
+    }
 }
 ```
 

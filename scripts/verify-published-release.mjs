@@ -143,17 +143,23 @@ assert.equal(defineWorkflow({name:'acceptance',version:1,events:{},schema:{async
 assert.ok(resolveRecipe({adapter:'node',preset:'minimal',features:['resource','mutation','scoped-service']}).resolvedFeatures.includes('mutation'));
 console.log('Installed public storage/providers/workflow/recipe acceptance passed.');
 `);
+  const command = async args => {
+    const result = await execFileAsync('pnpm', args, { cwd: projectDir, maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+  };
   try {
+    const s3 = '@cossackframework/framework/storage/s3';
+    const missing = await execFileAsync('node', ['--input-type=module', '-e', `import(${JSON.stringify(s3)}).then(() => console.log('loaded'), error => console.log(error.message));`], { cwd: projectDir, timeout: 30_000 });
+    assert.match(missing.stdout, /Install it with: pnpm add @aws-sdk\/client-s3 @aws-sdk\/s3-request-presigner/);
+    const { peerDependencies, peerDependenciesMeta } = JSON.parse(await fs.readFile(path.join(projectDir, 'node_modules/@cossackframework/framework/package.json'), 'utf8'));
+    await command(['add', ...Object.keys(peerDependenciesMeta).map(name => `${name}@${peerDependencies[name]}`)]);
     for (const args of [
       ['exec', 'tsc', '-p', path.join(fixtureDir, 'bundler-tsconfig.json')],
       ['exec', 'tsc', '-p', path.join(fixtureDir, 'NodeNext-tsconfig.json')],
       ['exec', 'node', path.join(fixtureDir, 'imports.mjs')],
       ['exec', 'node', fixture],
-    ]) {
-      const result = await execFileAsync('pnpm', args, { cwd: projectDir, maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
-      if (result.stdout) process.stdout.write(result.stdout);
-      if (result.stderr) process.stderr.write(result.stderr);
-    }
+    ]) await command(args);
     console.log(`Installed declaration imports passed: ${plan.declarations.length} bundler / ${nodeDeclarations.length} NodeNext public entries across ${plan.roots.length} packages; ${plan.exports.length} concrete export mappings have present conditional targets.`);
   } catch (error) {
     if (error.stdout) process.stderr.write(error.stdout);

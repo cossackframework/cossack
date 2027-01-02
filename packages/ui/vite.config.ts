@@ -13,7 +13,6 @@ export default defineConfig({
     rolldownOptions: {
       external: [
         /^@cossackframework\/(?:core|renderer|solar-icons)(?:\/|$)/,
-        'codemirror',
         /^@codemirror\//,
         /^@lezer\//,
       ],

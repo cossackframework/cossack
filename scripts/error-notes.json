@@ -83,6 +83,7 @@
   "COSSACK_WORKFLOW_PROVIDER_REQUIRED": "Workflows work on Cloudflare Workers only.",
   "COSSACK_EXPORT_REMOVED": "The code imports a name that the package does not have any more. The message shows the file, the line and what to write now.",
   "COSSACK_ENDPOINT_FORM": "An HTTP endpoint exports GET, POST, PUT, PATCH or DELETE, each made by defineApi. A plain function, a default export and a class without render() are errors.",
+  "COSSACK_INIT_LOADS_DATA": "init() only fills state that nothing else changes. Read the data with server$. The loader checks access itself, because a visitor can call it without init().",
   "COSSACK_METHOD_REMOVED": "The class has a lifecycle method that no longer exists. The message names the replacement.",
   "COSSACK_METHOD_NOT_ALLOWED": "The API route at this URL has no export for this HTTP method. The Allow header lists its methods."
 }

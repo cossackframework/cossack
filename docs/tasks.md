@@ -129,14 +129,10 @@ export default class MyComponent extends Cossack {
 | `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, the page, and then the mounted components. |
 | `onCleanup()` | Before the component is destroyed. It can return a promise. |
 
-Over HTTP, each server method call creates the page again and gives it the public state from the browser. A private field that `init()` sets is then empty, so load the value in the method:
+Over HTTP, each server method call creates the page again and gives it the public state from the browser. So a check in `init()` does not protect a server method, and a private field that `init()` sets is empty there. Check and load in the method:
 
 ```typescript
-@State() title = '';
-
 private project() { return findProject(this.c.req.param('id'), this.user!.id); }
-
-async init() { this.title = (await this.project()).title; }
 
 @Server({ input: input.string({ maxLength: 200 }) })
 async rename(title: string) { await (await this.project()).rename(title); }

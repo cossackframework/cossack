@@ -1,15 +1,10 @@
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { readVersion } from '../../../stores/cache-regression';
 
 @Page({ transport: 'http' })
 export class CacheRegressionDetail extends Cossack {
-    @State()
-    version = 0;
-
-    async init() {
-        this.version = readVersion();
-    }
+    version = server$(() => readVersion(), { initial: 0 });
 
     render() {
         return html`

@@ -327,6 +327,47 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'src/pages/own/view.ts'), 'utf8')).toContain("html`<p>${component(Card, { size: 'sm' }, 'Body')}</p>`");
   });
 
+  it('adds the AWS SDK packages to a project that uses S3 storage', async () => {
+    installs.recorded = [];
+    const sdk = scaffold.s3Dependencies();
+    const names = Object.keys(sdk);
+    const project = async (name, options) => {
+      const { projectDir } = await createApp(name, { cwd: temporaryParent, adapter: 'node', preset: 'minimal', interactive: false, ...options });
+      const file = path.join(projectDir, 'package.json');
+      return { projectDir, file, read: async () => JSON.parse(await fs.readFile(file, 'utf8')) };
+    };
+    const cms = await project('cms-app', { features: ['cms'] });
+    const before = await cms.read();
+    expect(before.dependencies).toMatchObject(sdk);
+    delete before.dependencies['@aws-sdk/s3-request-presigner'];
+    before.dependencies['@cossackframework/framework'] = '1.0.0-rc.6';
+    await fs.writeFile(cms.file, JSON.stringify(before));
+    releases.older = { version: '1.0.0-rc.6', close: async () => {}, api: { ...scaffold, renderRecipe: async (...args) => {
+      const rendered = await scaffold.renderRecipe(...args);
+      const pkg = JSON.parse(rendered.get('package.json').content.toString());
+      delete pkg.dependencies['@aws-sdk/s3-request-presigner'];
+      return rendered.set('package.json', { ...rendered.get('package.json'), content: Buffer.from(JSON.stringify(pkg)) });
+    } } };
+    await upgradeJson(cms.projectDir, []);
+    expect((await cms.read()).dependencies).toMatchObject(sdk);
+
+    const own = await project('own-storage');
+    expect((await upgradeJson(own.projectDir, ['--dry-run']))[1].data.plan.dependencies.additions).toEqual([]);
+    await write(own.projectDir, 'src/files.ts', "import { createS3StorageProvider } from '@cossackframework/framework/storage/s3';\n");
+    await upgradeJson(own.projectDir, []);
+    expect((await own.read()).dependencies).toMatchObject(sdk);
+    expect((await upgradeJson(own.projectDir, ['--dry-run']))[1].data.plan.dependencies.additions).toEqual([]);
+
+    const pkg = await own.read();
+    delete pkg.cossack;
+    pkg.dependencies = { '@cossackframework/framework': 'workspace:*', [names[0]]: '^3.0.0' };
+    pkg.devDependencies = {};
+    await fs.writeFile(own.file, JSON.stringify(pkg));
+    installs.answer = () => ({ stdout: JSON.stringify(installedVersion) });
+    await upgradeJson(own.projectDir, []);
+    expect((await own.read()).dependencies).toMatchObject({ [names[0]]: '^3.0.0', [names[1]]: sdk[names[1]] });
+  });
+
   it('keeps wrangler for a script of the project, but not for the script that the conversion removes', async () => {
     const root = await cmsProject();
     await fs.rm(path.join(root, 'cloudflare.config.ts'));

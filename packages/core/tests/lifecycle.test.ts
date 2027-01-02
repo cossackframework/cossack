@@ -184,7 +184,6 @@ describe('Lifecycle Hooks', () => {
                 @Task()
                 task() { mounted('task'); }
                 onMount() { mounted('mount'); }
-                async clientInit() { mounted('init'); }
             }
             const c = new Page();
             const binding = vi.fn();
@@ -197,7 +196,7 @@ describe('Lifecycle Hooks', () => {
             await Promise.all([c._frameworkPublishNavigation(), c._frameworkPublishNavigation()]);
             expect(binding).toHaveBeenCalled();
             expect(socket).toHaveBeenCalledTimes(1);
-            expect(mounted.mock.calls.flat()).toEqual(['task', 'mount', 'init']);
+            expect(mounted.mock.calls.flat()).toEqual(['task', 'mount']);
             c.destroy();
         });
 
@@ -270,20 +269,6 @@ describe('Lifecycle Hooks', () => {
             await c.bootstrap();
             await expectDisposed(c, hooks);
             expect(hooks.mount).not.toHaveBeenCalled();
-        });
-
-        it('does not run clientInit after onMount destroys its component', async () => {
-            const init = vi.fn();
-            class Page extends Cossack {
-                onMount() { this.destroy(); }
-                async clientInit() { init(); }
-            }
-            const c = new Page();
-            const hooks = observe(c);
-            await c.bootstrap();
-            await expectDisposed(c, hooks, 1);
-            expect(hooks.mount).toHaveBeenCalledTimes(1);
-            expect(init).not.toHaveBeenCalled();
         });
 
         it('keeps disposal terminal while server init() is pending', async () => {
