@@ -45,7 +45,7 @@ this.profile = { ...this.profile, name: 'Grace' };  // renders
 this.rows = [...this.rows, row];                    // renders
 ```
 
-In development, Cossack warns about nested changes of shallow state.
+In development, Cossack warns about such a change with `COSSACK_STATE_MUTATED_IN_PLACE`. [`cossack check`](./cossack-cli.md#cossack-check) also finds the simple cases, such as `this.rows.push(row)` in a `@Client()` method that does not assign `this.rows`.
 
 A computed getter runs on each read, so do not change state in it.
 

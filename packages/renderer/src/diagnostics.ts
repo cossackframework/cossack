@@ -200,7 +200,7 @@ export const checkTemplates = (ts: TypeScript, program: TS.Program, sourceFile: 
   for (const template of findTemplates(ts, sourceFile, checker, options)) {
     const at = (range: { start: TemplateLocation; end: TemplateLocation }) => [template.position(range.start), template.position(range.end)] as const;
     for (const problem of template.parsed.problems) report(problem.code, problem.severity, problem.message, ...at(problem.range));
-    checkExpressions(ts, template, reportNode);
+    checkExpressions(ts, template, checker, reportNode);
     const types = checker && template.declarationFile ? templateTypes(ts, checker, template.declarationFile) : null;
     if (checker && types) new TypeRules(ts, checker, types, template, report, reportNode).nodes(template.parsed.nodes);
   }
@@ -286,11 +286,38 @@ const untaggedMarkup = (ts: TypeScript, expression: TS.Expression, reportNode: R
 
 const expressionKey = (expression: TS.Expression) => expression.getText().replace(/\s+/g, '');
 
-const checkExpressions = (ts: TypeScript, template: TemplateSource, reportNode: ReportNode) => {
+/** `items.map(this.row)` and a render function that a component calls are not text. */
+const isArgument = (ts: TypeScript, node: TS.Node): boolean => {
+  while (ts.isParenthesizedExpression(node.parent) || ts.isAsExpression(node.parent) || ts.isSatisfiesExpression(node.parent) || ts.isNonNullExpression(node.parent)) node = node.parent;
+  return ts.isCallExpression(node.parent) && node.parent.expression !== node;
+};
+
+const functionText = (ts: TypeScript, checker: TS.TypeChecker, expression: TS.Expression, reportNode: ReportNode) => {
+  const signature = (type: TS.Type, kind: TS.SignatureKind): boolean => type.isUnion()
+    ? type.types.some((part) => signature(part, kind)) : checker.getSignaturesOfType(type, kind).length > 0;
+  for (const node of renderedExpressions(ts, expression)) {
+    if (ts.isConditionalExpression(node) || ts.isBinaryExpression(node) || ts.isArrayLiteralExpression(node) || isArgument(ts, node)) continue;
+    const type = checker.getTypeAtLocation(node);
+    const item = !ts.isCallExpression(node) && checker.isArrayType(type) ? checker.getTypeArguments(type as TS.TypeReference)[0] : undefined;
+    const isClass = signature(type, ts.SignatureKind.Construct);
+    if (!isClass && !signature(type, ts.SignatureKind.Call) && !(item && signature(item, ts.SignatureKind.Call))) continue;
+    const inline = ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+    const text = node.getText();
+    reportNode('COSSACK_TEMPLATE_FUNCTION_TEXT', 'error', isClass ? `${text} is a class, not text. Write component(${text}, {}) for a component.`
+      : inline ? 'This is a function, not text. Write its result in the template.'
+        : item ? `${text} is a list of functions, not text. Call them.` : `${text} is a function, not text. Call it: ${text}().`, node);
+  }
+};
+
+const checkExpressions = (ts: TypeScript, template: TemplateSource, checker: TS.TypeChecker | undefined, reportNode: ReportNode) => {
   template.parsed.bindings.forEach((role, index) => {
     const expression = template.expressions[index];
     if (!expression) return;
-    if (role.kind === 'node') untaggedMarkup(ts, expression, reportNode);
+    if (role.kind === 'node') {
+      untaggedMarkup(ts, expression, reportNode);
+      // A component can take a function as its content, and call it.
+      if (checker && role.parent?.type !== 'component') functionText(ts, checker, expression, reportNode);
+    }
     else if (role.kind === 'tag' && role.closing) {
       const open = template.expressions[role.component.binding];
       if (open && expressionKey(open) !== expressionKey(expression)) {

@@ -41,7 +41,7 @@ export default class Broken extends Cossack {
     expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:6:/),
     expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:13:/),
     expect.stringMatching(/^browser-code error COSSACK_HANDLER_UNDECORATED src\/pages\/broken\/index\.ts:/),
-    'browser-code warning COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:10',
+    'browser-code error COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:10',
   ]));
   expect((await check(root, ['routes'])).data.scope).toBe('routes');
 }, 180_000);

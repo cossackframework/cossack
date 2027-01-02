@@ -67,7 +67,7 @@ export default class CheckoutForm extends Cossack {
 - Without `track`, the task runs after every state change.
 - Do not store the same object at two paths of one store. A change is reported under the path that was read first, so a task that tracks the other path does not run.
 
-Pass the component type to check the names, for example `@Task<SearchPage>({ track: ['query'] as const })`. A path can have up to six parts. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
+A name that is not a reactive field of the component throws `COSSACK_TASK_FIELD_UNKNOWN`. Pass the component type to see the mistake in the editor, for example `@Task<SearchPage>({ track: ['query'] as const })`. A path can have up to six parts. For private fields, pass their shape instead: `@Task<{ query: string }>(...)`.
 
 ### Async tasks
 
@@ -128,9 +128,26 @@ export default class MyComponent extends Cossack {
 
 | Hook | Runs |
 | --- | --- |
+| `get()` | On the server when the page renders, and again before each server method that a browser calls over HTTP. |
+| `init()` | On the server when the page renders, after `get()`. It does not run for a server method call. |
 | `onMount()` | Once, after the first render in the browser. |
 | `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, the page, and then the mounted components. |
 | `onCleanup()` | Before the component is destroyed. It can return a promise. |
+
+Over HTTP, each server method call creates the page again and gives it the public state from the browser. So load the data to show in `init()`. Use `get()` for what every call needs, such as a private field that server methods read, and keep it fast:
+
+```typescript
+@State() title = '';
+private project!: Project;
+
+async get() { this.project = await findProject(this.c.req.param('id'), this.user!.id); }
+async init() { this.title = this.project.title; }
+
+@Server({ input: input.string({ maxLength: 200 }) })
+async rename(title: string) { await this.project.rename(title); }
+```
+
+On a WebSocket page, `get()` runs when the server creates the live component, and not for each call.
 
 A page is created again on each navigation, so its `onMount()` runs again. The App, the layouts and the components in them stay, so use `onNavigateComplete()` there, for example to mark the active link of a menu. A component that mounts after the navigation, such as in a list that loads later, gets only `onMount()`.
 
@@ -176,7 +193,7 @@ async runSearch(query: string) {
     this.results = await this.searchServer(query);
 }
 
-@Server()
+@Server({ input: input.string({ maxLength: 200 }) })
 async searchServer(query: string) {
     return await db.search(query);
 }

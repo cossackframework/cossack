@@ -23,6 +23,7 @@ describe('task allocation across renders', () => {
         class Search extends Cossack {
             @State() query = '';
             @State() other = 0;
+            @State() form = {};
             @Task({ track: ['query'] }) search() { runs('search'); }
             @Task({ track: ['form.filters.status'] }) filter() { runs('filter'); }
         }

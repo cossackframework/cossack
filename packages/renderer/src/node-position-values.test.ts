@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { html, render, renderToString, hydrate } from './cossack-html';
 import { live, ifDefined, bind } from './directives';
 
@@ -43,10 +43,26 @@ describe('non-renderable values in node position', () => {
     expect(ssrText(bind(owner, 'name'))).toBe('Ada');
   });
 
-  it('renders functions as empty on both client and SSR', () => {
-    const fn = () => 'secret source';
-    expect(clientText(fn)).toBe('');
-    expect(ssrText(fn)).toBe('');
+  it('refuses a function in development on both client and SSR', () => {
+    const label = () => 'secret source';
+    class Row { render() {} }
+    for (const show of [clientText, ssrText]) {
+      expect(() => show(label)).toThrow(expect.objectContaining({ code: 'COSSACK_TEMPLATE_FUNCTION_TEXT',
+        message: '[cossack/renderer] COSSACK_TEMPLATE_FUNCTION_TEXT: a template shows label, which is a function, not text. Write ${label()}, with the parentheses.' }));
+      expect(() => show(Row)).toThrow('a template shows Row, which is a component class, not text. Write ${component(Row, {})}.');
+      expect(() => show([label])).toThrow('COSSACK_TEMPLATE_FUNCTION_TEXT');
+    }
+  });
+
+  it('renders a function as empty in production, and logs the error once', () => {
+    vi.stubEnv('DEV', false);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const label = () => 'secret source';
+      expect(clientText(label)).toBe('');
+      expect(ssrText(label)).toBe('');
+      expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('COSSACK_TEMPLATE_FUNCTION_TEXT: a template shows label'));
+    } finally { vi.unstubAllEnvs(); log.mockRestore(); }
   });
 
   it('updates object text in place across renders', () => {

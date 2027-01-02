@@ -34,6 +34,8 @@ html`<p title=${this.hint ?? nothing}>${this.error ? html`<b>${this.error}</b>` 
 html`<svg viewBox="0 0 10 10">${svg`<circle cx="5" cy="5" r="4" />`}</svg>`;
 ```
 
+A value can be text, a number, a template, a list, or nothing. A function is not text: call it, `${this.label()}`. In development it throws `COSSACK_TEMPLATE_FUNCTION_TEXT`. In production it renders nothing, and the log has the error.
+
 Text is escaped. To render an HTML string, use `unsafeHTML`. Do not pass it content from users that is not sanitized:
 
 ```typescript

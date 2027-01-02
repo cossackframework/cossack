@@ -173,6 +173,7 @@ import {
   sseBindingMissingResponse,
   hydrateSseScopeState,
   attachCoordinatorRuntime,
+  attachLocalSseRuntime,
 } from './transports/sse.js';
 import { handleWebSocketProxy } from './transports/websocket.js';
 import { getRequestUpload } from './transports/upload-stream.js';
@@ -1314,8 +1315,10 @@ Route: ${escapeHtml(context.route)}</pre>`
         });
         componentInstance = createInstance(ComponentClass, { serviceScope: activeScope });
         componentInstance.__cossack_rpcOwner = componentPath;
-        const coordinatorRuntime = sseStub ? attachCoordinatorRuntime(componentInstance, sseStub) : undefined;
+        const sseRuntime = sseStub ? attachCoordinatorRuntime(componentInstance, sseStub)
+          : targetPageOptions?.transport === 'sse' ? attachLocalSseRuntime(componentInstance, `${componentRouteId}:${effectiveScopeKey}`) : undefined;
         await componentInstance.bootstrap({ context: componentContext, user, env: c.env, runtime: runtimeInfo, skipInit: true });
+        if (!sseRuntime) componentInstance.__cossack_httpCall = true;
         if (componentInstance.__cossack_response) {
           const answered = componentInstance.__cossack_response;
           return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? (keepPreparedHeaders(c), answered);
@@ -1424,8 +1427,8 @@ Route: ${escapeHtml(context.route)}</pre>`
             scopeTarget: targetInstance === componentInstance,
             getStateCursor: !sseStub && targetPageOptions?.transport === 'sse' && targetInstance === componentInstance
               ? () => localSseCursor : undefined,
-            onState: coordinatorRuntime
-              ? () => coordinatorRuntime.flush()
+            onState: sseStub
+              ? () => sseRuntime!.flush()
               : targetPageOptions?.transport === 'sse'
                 ? () => { localSseCursor = syncSseState(`${componentRouteId}:${effectiveScopeKey}`, pageState(), requestId); } : undefined,
             cleanup,
@@ -1437,7 +1440,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         }
 
         const publishScopeState = async () => {
-          await coordinatorRuntime?.flush();
+          await sseRuntime?.flush();
           if (sseStub) {
             const snapshot = await sseStub.publish(__stringifyWire(pageState()), requestId);
             if (targetInstance === componentInstance) c.header('X-Cossack-SSE-Cursor', String(snapshot.cursor));

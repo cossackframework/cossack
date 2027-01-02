@@ -208,7 +208,8 @@ error gives exit code 1. A warning does not.
   types          The TypeScript compiler.
   templates      html and svg templates: markup, bindings, attributes, event names, component props.
   browser-code   Code that the browser build refuses, event handlers without @Client() or @Server(),
-                 and server methods that take arguments without a schema.
+                 server methods that take arguments without a schema, and names in
+                 @Optimistic() and track that do not exist.
   routes         Page options, default exports, transports and reserved paths.
   providers      Cache stores and rate limiters.
   localization   Missing and unused translations, when src/lang exists.

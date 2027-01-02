@@ -44,9 +44,8 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         panel.connectedCallback();
         (panel as any).config.theme = 'dark';
         const first = warn.mock.calls[0]?.[0] as string;
-        expect(first).toContain("plain @State 'config'");
-        expect(first).toContain('Panel');
-        expect(first).toContain('@Store()');
+        expect(first).toBe('[Cossack] COSSACK_STATE_MUTATED_IN_PLACE: a mutation of Panel.config.theme starts no render, because @State() sees only a new value of config. ' +
+            'Replace the value, for example this.config = { ...this.config, name: value }, or declare the field with @Store().');
         (panel as any).config.nested.depth = 2;
         expect(warn).toHaveBeenCalledTimes(1);
         warn.mockClear();
@@ -72,7 +71,7 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         const update = vi.spyOn(page, 'requestUpdate').mockImplementation(() => Promise.resolve(true));
         page.draft.rows[0].label = 'new';
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(
-            "plain @ClientState 'draft' of Local at draft.rows.0.label"));
+            'COSSACK_STATE_MUTATED_IN_PLACE: a mutation of Local.draft.rows.0.label starts no render, because @ClientState() sees only a new value of draft.'));
         expect(warn.mock.calls[0][0]).toContain('@ClientStore()');
         expect(update).not.toHaveBeenCalled();
         page.draft = { rows: [{ label: 'replacement' }] };

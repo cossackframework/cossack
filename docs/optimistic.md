@@ -37,6 +37,8 @@ class Counter extends Cossack {
 }
 ```
 
+The name must be a `@Server()` method of the class, otherwise the component throws `COSSACK_OPTIMISTIC_ACTION_UNKNOWN`.
+
 The preview can change `@State`, `@Store`, `@ClientState` and `@ClientStore` fields. It must be synchronous. Do not fetch, navigate or call server methods in it. The server never sees the preview, so it must still validate and save the change.
 
 ## Several calls at the same time

@@ -27,12 +27,12 @@ ${members}
 `;
 const missing = async () => (await findBrowserCodeProblems(root)).diagnostics.filter(item => item.code === 'COSSACK_SERVER_INPUT_MISSING');
 
-it('warns about a server method that takes arguments without a schema', async () => {
+it('refuses a server method that takes arguments without a schema', async () => {
   file('src/pages/index.ts', page(`  @Server() async remove(id: string) {}`));
   const { diagnostics } = await findBrowserCodeProblems(root);
   expect(diagnostics).toEqual([{
-    code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'warning', file: 'src/pages/index.ts', line: 9,
-    message: 'Todo.remove takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input }).',
+    code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'error', file: 'src/pages/index.ts', line: 9,
+    message: 'Todo.remove takes arguments without a schema, so it receives whatever a visitor sends. Write @Server({ input: input.object({ ... }) }), or type each argument as unknown and check it in the method.',
   }]);
 });
 
@@ -46,7 +46,8 @@ it.each([
   ['rest arguments', `@Server() async save(...ids: string[]) {}`],
   ['a generator', `@Server() async *save(id: string) { yield id; }`],
   ['a function field', `@Server() save = async (id: string) => {};`],
-])('warns for %s', async (_name, member) => {
+  ['one argument that is not unknown', `@Server() async save(id: unknown, name: string) {}`],
+])('reports %s', async (_name, member) => {
   file('src/pages/index.ts', page(`  ${member}`));
   expect((await missing()).map(item => item.message.split(' ')[0])).toEqual(['Todo.save']);
 });
@@ -60,7 +61,8 @@ it.each([
   ['a wrapped function', `@Server() save = withLog(async (id: string) => {});`],
   ['a browser method', `@Client() save(id: string) {}`],
   ['a helper', `@Server() async save() { this.write('1'); }\n  private async write(id: string) {}`],
-])('does not warn for %s', async (_name, member, imports = '') => {
+  ['unknown arguments, which the method must check', `@Server() async save(id: unknown, name?: unknown, size: unknown = 1, ...rest: unknown[]) {}`],
+])('accepts %s', async (_name, member, imports = '') => {
   file('src/pages/index.ts', page(`  ${member}`, imports));
   expect(await missing()).toEqual([]);
 });
@@ -121,4 +123,76 @@ it.each(['head', 'onMount', 'clientInit'])('refuses @Server() on %s()', async na
   file('src/pages/index.ts', page(`  @Server() ${name}() {}`));
   const { diagnostics } = await findBrowserCodeProblems(root);
   expect(diagnostics.at(-1)).toMatchObject({ severity: 'error', message: `${name}() runs in the browser, so it cannot have @Server(). Remove the decorator. Line 9.` });
+});
+
+const named = (members: string) => page(members).replace('Cossack, Page,', 'ClientState, ClientTask, Cossack, CossackService, OnEvent, Optimistic, Page, Shared, State, Store, Task, Task as Watch,');
+const found = async () => (await findBrowserCodeProblems(root)).diagnostics.map(({ code, severity, line, message }) => ({ code, severity, line, message }));
+
+it('refuses a name in @Optimistic() and in track that matches nothing', async () => {
+  file('src/pages/index.ts', named(`  @State() query = ''; @Store() form = { email: '' }; plain = 1;
+  @Server() async save() {}
+  @Optimistic('sav') preview() {}
+  @Optimistic('save') works() {}
+  @Task({ track: ['qeury', 'form.email', 'query'] as const }) load() {}
+  @Watch({ track: ['plain'] }) watch() {}`));
+  expect(await found()).toEqual([
+    { code: 'COSSACK_OPTIMISTIC_ACTION_UNKNOWN', severity: 'error', line: 11, message: "@Optimistic('sav') on Todo.preview() names no @Server() method, so it never runs. Write one of these names: save." },
+    { code: 'COSSACK_TASK_FIELD_UNKNOWN', severity: 'error', line: 13, message: "The task Todo.load() tracks 'qeury', which is not a state field, so no change of it starts the task. Write one of these fields, or add @State() to the field: query, form." },
+    { code: 'COSSACK_TASK_FIELD_UNKNOWN', severity: 'error', line: 14, message: "The task Todo.watch() tracks 'plain', which is not a state field, so no change of it starts the task. Write one of these fields, or add @State() to the field: query, form." },
+  ]);
+});
+
+it('leaves the names of a class with a base class to the runtime', async () => {
+  file('src/components/Base.ts', named('  @State() id = 0; @Server() async save() {}').replace('default class Todo', 'class Base'));
+  file('src/pages/index.ts', named(`  @Optimistic('save') preview() {}\n  @Task({ track: ['id'] }) load() {}`).replace('extends Cossack', 'extends Base').replace("import * as core", "import { Base } from '../components/Base';\nimport * as core"));
+  expect(await found()).toEqual([]);
+});
+
+const inPlace = async (members: string, options = '') => {
+  file('src/pages/index.ts', named(members).replace('@Page()', `@Page(${options})`));
+  return (await found()).map(({ code, severity, line, message }) => { expect([code, severity]).toEqual(['COSSACK_STATE_MUTATED_IN_PLACE', 'warning']); return `${line} ${message}`; });
+};
+
+it.each([
+  ['push()', '@State() items: string[] = [];', `@Client() add() { this.items.push('a'); }`, 'changes items in place, so the page does not render the change. Replace the value, for example this.items = [...this.items, item], or declare the field with @Store().'],
+  ['a list that only the type names', '@ClientState() items!: Array<string>;', `onMount() { this.items.sort(); }`, 'this.items = [...this.items, item]'],
+  ['a field of an object', `@ClientState() form = { name: '', tags: [''] };`, `@Client() add() { this.form.name = 'a'; }`, 'this.form = { ...this.form, name: value }, or declare'],
+  ['a list in an object', `@State() form = { tags: [''] };`, `@OnEvent('x') add() { this.form.tags.push('a'); }`, 'this.form = { ...this.form, name: value }'],
+  ['an index', '@State() items = [1];', `@Client() add() { this.items[0]++; }`, 'this.items = ['],
+  ['delete', '@State() form: Record<string, string> = {};', `@Client() add() { delete this.form.name; }`, 'this.form = {'],
+  ['a Set', '@ClientState() tags = new Set<string>();', `@Client() add() { this.tags.add('a'); }`, 'this.tags = new Set(this.tags).add(item).'],
+  ['a Map', '@State() tags: Map<string, string> = new Map();', `@Client() add() { this.tags.delete('a'); }`, 'this.tags = new Map(this.tags).set(key, value).'],
+  ['the same value assigned again', '@State() items = [1];', `@Client() add() { this.items.push(1); this.items = this.items; }`, 'this.items = ['],
+  ['a change in a timer', '@State() items = [1];', `onMount() { setInterval(() => { this.items.push(1); }, 1); }`, 'this.items = ['],
+])('warns about %s', async (_name, field, method, message) => {
+  const result = await inPlace(`  ${field}\n  ${method}`);
+  expect(result).toEqual([expect.stringMatching(/^10 Todo\.(?:add|onMount)\(\) changes /)]);
+  expect(result[0]).toContain(message);
+});
+
+it('warns about a change in a handler of the template', async () => {
+  file('src/pages/index.ts', named('  @State() items = [1];').replace("return '';", 'return core.html`<b @click=${() => this.items.push(1)}>${this.items.map(item => item)}</b>`;'));
+  expect((await found()).map(({ code, line }) => [code, line])).toEqual([['COSSACK_STATE_MUTATED_IN_PLACE', 10]]);
+});
+
+it('warns about a server method only on a page with live connections', async () => {
+  const members = '  @State() items = [1];\n  async init() { this.items.push(1); }\n  @Server() async add() { this.items.push(1); }';
+  expect(await inPlace(members)).toEqual([]);
+  expect(await inPlace(members, "{ transport: 'sse' }")).toEqual([]);
+  expect(await inPlace(members, "{ transport: 'websocket' }")).toEqual([expect.stringMatching(/^11 Todo\.add\(\) changes items in place, so the other browsers do not get the change\./)]);
+});
+
+it.each([
+  ['a new value', '@State() items = [1];', `@Client() add() { this.items.push(1); this.items = [...this.items]; }`],
+  ['a helper that assigns the field', '@State() items = [1];', `@Client() add() { this.items.push(1); this.refresh(); }\n  private refresh() { this.items = [...this.items]; }`],
+  ['a helper without a decorator', '@State() items = [1];', `@Client() add() { this.change(); this.items = [...this.items]; }\n  private change() { this.items.push(1); }`],
+  ['requestUpdate()', '@State() items = [1];', `@Client() add() { this.items.push(1); this.requestUpdate(); }`],
+  ['a store', '@Store() items = [1];', `@Client() add() { this.items.push(1); }`],
+  ['a plain field', 'items = [1];', `@Client() add() { this.items.push(1); }`],
+  ['a method that changes nothing', '@State() items = [1];', `@Client() add() { this.items.map(String).push('a'); this.items.slice().sort(); [...this.items].reverse(); }`],
+  ['an object with its own methods', '@State() stack = create();', `@Client() add() { this.stack.push(1); }`],
+  ['a preview, which compares the values', '@State() items = [1];', `@Server() async save() {}\n  @Optimistic('save') add() { this.items.push(1); }`],
+  ['a task, which runs before the page renders', '@State() items = [1];', `@Task() add() { this.items.push(1); }`],
+])('says nothing about in-place changes with %s', async (_name, field, method) => {
+  expect(await inPlace(`  ${field}\n  ${method}`)).toEqual([]);
 });

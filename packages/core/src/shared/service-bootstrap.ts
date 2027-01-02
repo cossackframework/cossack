@@ -1,4 +1,5 @@
 import { assertNoLockedState } from './locked-state';
+import { assertDeclaredNames } from './declared-names';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import './metadata';
@@ -18,6 +19,7 @@ export function bootstrapService(
     instance: any,
 ): void {
     if (serviceRuntimes.has(instance)) return;
+    assertDeclaredNames(instance.constructor);
     const { state: stateProperties, store: storeProperties } = collectReactiveMetadata(instance.constructor);
     const stateKeys = [...new Set([...Object.keys(stateProperties), ...Object.keys(storeProperties)])];
 
