@@ -66,4 +66,5 @@
         color: color-mix(in oklab, currentcolor 50%, transparent);
     }
     textarea { resize: vertical; }
+    [hidden]:where(:not([hidden="until-found"])) { display: none !important; }
 }
