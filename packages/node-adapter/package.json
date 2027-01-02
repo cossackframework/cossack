@@ -60,7 +60,7 @@
     "@cossackframework/core": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "nodemailer": "^10.4.0",
-    "ws": ">=8.23.0"
+    "ws": ">=8.23.4"
   },
   "devDependencies": {
     "@types/nodemailer": "^8.0.1",
