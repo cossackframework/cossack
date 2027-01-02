@@ -1,24 +1,38 @@
 ---
 title: "Styling"
-description: "Use Tailwind CSS and custom CSS in Cossack applications."
+description: "Style an application with Tailwind CSS or plain CSS."
 ---
 
 # Styling
 
-Cossack uses Tailwind CSS 4 by default. The entry point is `src/style.css`, which `src/client/entry-client.ts` imports. No PostCSS or Tailwind configuration file is needed.
+The entry point is `src/style.css`, which `src/client/entry-client.ts` imports.
 
-Projects with the `ui` feature start with this file:
+Projects with the `ui` feature use Tailwind CSS 4 and start with this file. No PostCSS or Tailwind configuration file is needed:
 
 ```css
 @import "tailwindcss";
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
-@source "../node_modules/@cossackframework/ui/dist";
 ```
 
-The minimal preset writes an empty file. Add `@import "tailwindcss";` to use Tailwind.
+The UI components have their own plain CSS, in the `components` layer. A class that you pass to a component always wins over it, also in the hover state.
 
-To use a color theme, add `@import "@cossackframework/ui/theme/themes/<name>.css";` after `theme.css`, or run `cossack create --theme <name>`. The names are `neutral`, `zinc`, `stone`, `gray`, `slate`, `blue`, `green`, and `red`.
+## Without Tailwind
+
+Other projects start with an empty file and without Tailwind. Write [custom CSS](#custom-css), or add Tailwind with `pnpm add -D tailwindcss @tailwindcss/vite` and `@import "tailwindcss";`. The `cossack/vite` preset finds the package.
+
+The UI components do not need Tailwind. To remove it from a project, uninstall the two packages and use this file:
+
+```css
+@import "@cossackframework/ui/theme/base.css";
+@import "@cossackframework/ui/theme/tokens.css";
+```
+
+The pages of the dashboard and the CMS need Tailwind.
+
+## Color themes
+
+To use a color theme, add `@import "@cossackframework/ui/theme/themes/<name>.css";` after the other imports, or run `cossack create --theme <name>`. The names are `neutral`, `zinc`, `stone`, `gray`, `slate`, `blue`, `green`, and `red`.
 
 ## Tailwind classes
 

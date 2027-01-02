@@ -188,7 +188,8 @@ async function upgradeCommandInner(args, ctx) {
     for (const item of dependencies.removals) ctx.out.line(`  remove ${item.name}: ${item.from} (${item.section})`);
     for (const item of dependencies.conflicts) ctx.out.line(`  preserve ${item.name}: ${item.reason}`);
     for (const item of dependencies.preserved) {
-      if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
+      if (item.reason === 'used-by-style') ctx.out.line(`  preserve ${item.name}: src/style.css uses it.`);
+      else if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
       else if (item.reason === 'user-owned' && COSSACK_PACKAGE.test(item.name) && !dependencies.conflicts.some(conflict => conflict.name === item.name)) {
         ctx.out.line(`  preserve ${item.name}: it was not updated to ${target.version}. Check its version.`);
       }

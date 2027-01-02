@@ -31,7 +31,6 @@ it('preserves Sidebar navigation, disclosures, collapsed modes and native links'
 @import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);
 @import ${JSON.stringify(path.join(packageRoot('ui'),'src/theme/base.css'))};
 @import ${JSON.stringify(path.join(packageRoot('ui'),'src/theme/theme.css'))};
-@source ${JSON.stringify(path.join(packageRoot('ui'),'src'))};
 @source ${JSON.stringify(path.join(root,'main.js'))};
 `);
     await fs.writeFile(path.join(root,'main.js'),`

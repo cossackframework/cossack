@@ -109,3 +109,23 @@ describe('a package that the release no longer needs', () => {
     expect((await run('wrangler2 deploy')).next.devDependencies).toHaveProperty('wrangler');
   });
 });
+
+describe('Tailwind, which the template no longer has', () => {
+  const before = { ...prior, devDependencies: { ...prior.devDependencies, tailwindcss: '^4.3.3', '@tailwindcss/vite': '^4.3.3' } };
+  const run = async style => {
+    await fs.mkdir(path.join(root, 'src'), { recursive: true });
+    await fs.writeFile(path.join(root, 'src/style.css'), style);
+    return plan(before, { before });
+  };
+
+  it.each(['@import "tailwindcss";\n', "@import 'tailwindcss/index.css' source(none);"])('stays when the stylesheet has %s', async style => {
+    const { next, preserved } = await run(style);
+    expect(next.devDependencies).toMatchObject({ tailwindcss: '^4.3.3', '@tailwindcss/vite': '^4.3.3' });
+    expect(preserved).toContainEqual({ name: 'tailwindcss', reason: 'used-by-style', sections: ['devDependencies'] });
+  });
+
+  it('goes when the stylesheet does not import it', async () => {
+    const { next } = await run('/* Application styles */\n');
+    expect(Object.keys(next.devDependencies)).toEqual(['@cloudflare/vite-plugin', 'cf']);
+  });
+});

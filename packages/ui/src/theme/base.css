@@ -4,7 +4,7 @@
  *   @import "@cossackframework/ui/theme/base.css";
  *   @import "@cossackframework/ui/theme/theme.css";
  *
- * With Tailwind, `@import "tailwindcss";` comes first.
+ * With Tailwind, `@import "tailwindcss";` comes first. Without it, import tokens.css in place of theme.css.
  */
 
 /* The order that Tailwind declares, for applications without Tailwind. */

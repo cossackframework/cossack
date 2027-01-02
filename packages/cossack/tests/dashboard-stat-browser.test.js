@@ -35,7 +35,7 @@ it.each(['package','ejected'])('renders the %s metric list with native values, e
       try{await fs.writeFile(path.join(root,'DashboardStat.ts'),UI_COMPONENTS['dashboard-stat'].template());}finally{spy.mockRestore();}
     }
     await fs.writeFile(path.join(root,'index.html'),`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app">${minifyHtml(renderToString(template(),{hydrate:true}))}</main><script type="module" src="/main.js"></script></body></html>`);
-    await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};\n@source ${JSON.stringify(path.join(repository,'packages/ui/src'))};`);
+    await fs.writeFile(path.join(root,'style.css'),`@import ${JSON.stringify(require.resolve('tailwindcss/index.css'))} source(none);\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/base.css'))};\n@import ${JSON.stringify(path.join(repository,'packages/ui/src/theme/theme.css'))};`);
     await fs.writeFile(path.join(root,'main.js'),`
 import './style.css';import {html,component,hydrate,render,ifDefined} from '@cossackframework/renderer';
 import {DashboardStat} from '${kind==='package'?'@cossackframework/ui/blocks':'./DashboardStat.ts'}';

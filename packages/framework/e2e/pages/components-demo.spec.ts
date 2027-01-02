@@ -131,7 +131,7 @@ test.describe('Components demo: static rendering', () => {
       expect(bg).not.toBe('transparent');
     });
 
-    test('every variant utility is generated (regression guard for @source)', async () => {
+    test('every variant has its color', async () => {
       const checks = await page.evaluate(() => {
         const bg = (el: Element | null) =>
           el ? getComputedStyle(el).backgroundColor : 'missing';

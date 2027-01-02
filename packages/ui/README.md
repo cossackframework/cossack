@@ -1,7 +1,7 @@
 # @cossackframework/ui
 
 UI components for the Cossack Framework, built on native HTML elements and
-Tailwind v4 classes. CSS variables set the colors.
+plain CSS. They work with and without Tailwind. CSS variables set the colors.
 
 ## Install
 
@@ -17,10 +17,9 @@ To wire it by hand, run `pnpm add @cossackframework/ui` and add this to
 ```css
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
-
-/* Without this line, Tailwind does not see the classes of the components. */
-@source "../node_modules/@cossackframework/ui/dist";
 ```
+
+Without Tailwind, import `tokens.css` in place of `theme.css`.
 
 ## Usage
 
@@ -111,9 +110,9 @@ To turn off the panel animation of Tabs, set `--cs-tabs-panel-animation: none`.
 
 ## Theming
 
-`theme.css` defines the shadcn color variables (`--primary`, `--background`,
-`--border`, …) for `:root` and `.dark`, and maps them to Tailwind classes such as
-`bg-primary`. It adds `success` and `warning` colors.
+`tokens.css` defines the shadcn color variables (`--primary`, `--background`,
+`--border`, …) for `:root` and `.dark`. `theme.css` includes it and maps the
+variables to Tailwind classes such as `bg-primary`. It adds `success` and `warning` colors.
 
 - Dark mode: add `class="dark"` to `<html>`.
 - Radius: set `--radius` (default `0.625rem`) to change all corners.
@@ -208,7 +207,7 @@ html`<${DataTable<Row>} id="orders" ... />`;
 - `event.currentTarget` is the control. Read it before an `await`.
 - Set `type` on a Button in a form.
 - Input's `size` is `default`, `sm` or `lg`.
-- A class that you pass to Button, Input or Modal wins over the style of the component, also on hover. Add a `hover:` class when you change the background.
+- A class that you pass to a component wins over the style of the component, also on hover. Add a `hover:` class when you change the background.
 - Give each control a `Label` with `for`, or an `aria-label`.
 - Input supports `.value`, `.checked`, `bind()` and `live()`.
 - Form's `submit` callback prevents navigation and turns off native validation. Set

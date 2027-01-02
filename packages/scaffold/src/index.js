@@ -1907,11 +1907,6 @@ async function mergePackage(
   if (recorded && !recorded.dependencyBaseline) {
     ownedDependencies = JSON.parse(packageJson(await inferRecipe(projectDir, recorded), path.basename(projectDir)));
   }
-  const styles = await fs.readFile(path.join(projectDir, 'src/style.css'), 'utf8').catch(() => '');
-  if (styles.includes('tailwindcss')) for (const name of TAILWIND_PACKAGES) {
-    const version = current.devDependencies?.[name];
-    if (version) desired.devDependencies[name] ??= version;
-  }
   const dependencies = planDependencyChanges(current, desired, ownedDependencies, { force: forceManaged });
   const previouslyManagedBuilds = new Set([
     ...PNPM_MANAGED_BUILDS,
