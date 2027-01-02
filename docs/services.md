@@ -18,14 +18,13 @@ import {
     Service,
     Shared,
     State,
-    Store,
     Server,
 } from '@cossackframework/core';
 
 @Service()
 export class DashboardService extends CossackService {
     @State() count = 0;
-    @Store() filters = { query: '', archived: false };
+    @State() filters = { query: '', archived: false };
 
     @Server()
     async increment(): Promise<number | Response> {
@@ -91,7 +90,7 @@ If no layout above the consumer declares the service, the framework throws an er
 
 ## Scope and Lifetime
 
-Each declaration creates one instance per layout. All consumers render again when a `@State` field or a `@Store` value of the service changes.
+Each declaration creates one instance per layout. All consumers render again when a `@State` field of the service gets a new value.
 
 - On the server, every request and every SSG page gets a new instance, so requests do not share state. On a `websocket` page, the instance lives as long as the page's Durable Object or Node instance.
 - In the browser, the instance stays while the user navigates between pages below the layout. It is disposed when the user leaves that layout.
@@ -140,7 +139,7 @@ Do not keep these values in a module-level variable or a singleton, because they
 
 ## Reactive State and Hydration
 
-Services support `@State()`, `@Store()`, `@Server()`, `@Shared()`, and `@Client()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
+Services support `@State()`, `@Server()`, `@Shared()`, and `@Client()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
 
 ## Server Actions
 

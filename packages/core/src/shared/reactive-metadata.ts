@@ -1,11 +1,9 @@
 import './metadata';
-import type { StateOptions, StoreOptions, TaskRegistration } from './decorators';
+import type { StateOptions, TaskRegistration } from './decorators';
 
 export interface ReactiveMetadata {
     readonly state: Readonly<Record<string, StateOptions>>;
-    readonly store: Readonly<Record<string, StoreOptions>>;
     readonly clientState: ReadonlySet<string>;
-    readonly clientStore: ReadonlySet<string>;
     readonly keys: readonly string[];
     /** The keys that the server sends. */
     readonly publicKeys: readonly string[];
@@ -24,8 +22,7 @@ const clientMethodCache = new WeakMap<Function, Readonly<Record<string, any>>>()
 const taskCache = new WeakMap<Function, TaskMetadata>();
 
 const emptyReactive: ReactiveMetadata = Object.freeze({
-    state: Object.freeze(Object.create(null)), store: Object.freeze(Object.create(null)),
-    clientState: new Set<string>(), clientStore: new Set<string>(), keys: Object.freeze([]), publicKeys: Object.freeze([]), unsent: new Set<string>(), locked: new Set<string>(),
+    state: Object.freeze(Object.create(null)), clientState: new Set<string>(), keys: Object.freeze([]), publicKeys: Object.freeze([]), unsent: new Set<string>(), locked: new Set<string>(),
 });
 
 export function collectReactiveMetadata(constructor: unknown): ReactiveMetadata {
@@ -39,34 +36,24 @@ export function collectReactiveMetadata(constructor: unknown): ReactiveMetadata 
 }
 
 function buildReactiveMetadata(constructor: Function): ReactiveMetadata {
-    const fields = new Map<string, { kind: string; options: StateOptions | StoreOptions }>();
+    const fields = new Map<string, StateOptions | undefined>();
     const chain: Function[] = [];
     for (let current: Function | undefined = constructor; current && current !== Function.prototype; current = Object.getPrototypeOf(current)) chain.unshift(current);
     for (const current of chain) {
-        for (const kind of ['state', 'store', 'client-state', 'client-store']) {
-            const own = Reflect.getOwnMetadata(`cossack:${kind}`, current);
-            if (kind.startsWith('client-')) {
-                for (const key of own ?? []) if (typeof key === 'string') fields.set(key, { kind, options: {} });
-            } else {
-                for (const key of Object.keys(own ?? {})) fields.set(key, { kind, options: own[key] });
-            }
-        }
+        for (const [key, options] of Object.entries((Reflect.getOwnMetadata('cossack:state', current) ?? {}) as Record<string, StateOptions>)) fields.set(key, options);
+        for (const key of Reflect.getOwnMetadata('cossack:client-state', current) ?? []) if (typeof key === 'string') fields.set(key, undefined);
     }
     const state: Record<string, StateOptions> = Object.create(null);
-    const store: Record<string, StoreOptions> = Object.create(null);
     const clientState = new Set<string>();
-    const clientStore = new Set<string>();
-    for (const [key, field] of fields) {
-        if (field.kind === 'state') state[key] = field.options;
-        else if (field.kind === 'store') store[key] = field.options;
-        else if (field.kind === 'client-state') clientState.add(key);
-        else clientStore.add(key);
+    for (const [key, options] of fields) {
+        if (options) state[key] = options;
+        else clientState.add(key);
     }
-    const shared = [...Object.keys(state), ...Object.keys(store)];
-    const unsent = new Set(shared.filter(key => (state[key] ?? store[key])?.send === false));
-    const locked = new Set(shared.filter(key => (state[key] ?? store[key])?.locked));
-    return Object.freeze({ state: Object.freeze(state), store: Object.freeze(store), clientState, clientStore,
-        keys: Object.freeze([...Object.keys(state), ...clientState, ...Object.keys(store), ...clientStore]), publicKeys: Object.freeze(shared), unsent, locked });
+    const publicKeys = Object.keys(state);
+    const unsent = new Set(publicKeys.filter(key => state[key].send === false));
+    const locked = new Set(publicKeys.filter(key => state[key].locked));
+    return Object.freeze({ state: Object.freeze(state), clientState,
+        keys: Object.freeze([...publicKeys, ...clientState]), publicKeys: Object.freeze(publicKeys), unsent, locked });
 }
 
 export function collectTaskRegistrations(constructor: Function, isServer: boolean): readonly TaskRegistration[] {

@@ -141,12 +141,11 @@ export async function checkStateExample(mode, server) {
     await page.goto(server.origin + '/state-example');
     await page.waitForFunction(() => window.__stateExample);
     await browserExpect(page.getByTestId('profile-name')).toHaveText('Ada');
-    await page.getByRole('button', { name: 'Mutate shallow state', exact: true }).click();
-    expect(await page.evaluate(() => window.__stateExample.profile.name)).toBe('Unobserved');
+    await page.evaluate(() => { window.__stateExample.profile.name = 'Unobserved'; });
     await browserExpect(page.getByTestId('profile-name')).toHaveText('Ada');
     await page.getByRole('button', { name: 'Replace profile', exact: true }).click();
     await browserExpect(page.getByTestId('profile-name')).toHaveText('Grace');
-    await page.getByRole('button', { name: 'Edit nested cart', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit cart', exact: true }).click();
     await browserExpect(page.getByTestId('cart-total')).toHaveText('6');
     await browserExpect(page.getByTestId('cart-tags')).toHaveText('edited');
     await page.getByRole('button', { name: 'Edit local draft', exact: true }).click();

@@ -24,7 +24,6 @@ function Client(options?: ClientOptions): any
 interface ClientOptions
   channel?: string
 function ClientState(): PropertyDecorator
-function ClientStore(): PropertyDecorator
 function ClientTask<Host = any>(options?: TaskOptions<Host>): MethodDecorator
 class ClientVisibleError extends Error
   constructor(message: string, options?: ErrorOptions)
@@ -485,13 +484,6 @@ interface StorageCapabilities
   provider: string
 type StorageKind = 'cache' | 'rate-limit'
 type StorageOperation = 'get' | 'set' | 'has' | 'delete' | 'flush' | 'getMany' | 'setMany' | 'deleteMany' | 'hit'
-function Store(options?: StoreOptions): PropertyDecorator
-interface StoreOptions
-  channel?: string
-  flash?: boolean | string
-  locked?: boolean
-  old?: boolean | string
-  send?: boolean
 function Task<Host = any>(options?: TaskOptions<Host>): MethodDecorator
 type TaskCommit<Values extends object> = Partial<Pick<Values, WritableTaskKeys<Values>>>
 interface TaskContext<Values extends object = Record<string, unknown>>
@@ -502,7 +494,7 @@ interface TaskContext<Values extends object = Record<string, unknown>>
   readonly task: string | symbol
   readonly trigger: string
 interface TaskOptions<Host = any>
-  track?: readonly import('./task.js').TaskDependencyPath<Host>[]
+  track?: readonly import('./task.js').TaskDependency<Host>[]
 from packages/renderer: TemplateResult
 interface TextRules
   email?: boolean
@@ -1506,12 +1498,10 @@ interface StoredNotification
   record: NotificationRecord
   sending?: 'provider' | 'none'
   token?: string
-type StringTaskPath<Value, Depth extends unknown[] = [ ]> = 0 extends (1 & Value) ? string : Depth['length'] extends 6 ? never : Value extends TaskLeaf ? never : Value extends readonly (infer Item)[] ? 'length' | `${number}` | `${number}.${StringTaskPath<NonNullable<Item>, [ ...Depth, unknown ]>}` : Value extends object ? { [Key in Extract<keyof Value, string>]-?: IsTaskFunction<Value[Key]> extends true ? never : Key | `${Key}.${StringTaskPath<NonNullable<Value[Key]>, [ ...Depth, unknown ]>}` }[Extract<keyof Value, string>] : never
 interface SuccessResult<Output>
   readonly issues?: undefined
   readonly value: Output
-type TaskDependencyPath<Host> = 0 extends (1 & Host) ? string | symbol : StringTaskPath<Host> | Extract<keyof Host, symbol>
-type TaskLeaf = Function | Date | RegExp | Map<unknown, unknown> | Set<unknown> | PromiseLike<unknown> | Blob | ArrayBuffer | AbortSignal | ReadableStream
+type TaskDependency<Host> = 0 extends (1 & Host) ? string | symbol : { [Key in keyof Host]-?: IsTaskFunction<Host[Key]> extends true ? never : Key }[keyof Host]
 interface Types<Input = unknown, Output = Input>
   readonly input: Input
   readonly output: Output

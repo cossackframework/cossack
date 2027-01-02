@@ -2,13 +2,12 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, State, Store } from '../src/shared/decorators';
+import { ClientState, State } from '../src/shared/decorators';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 class Panel extends Cossack {
     @State() config = { theme: 'light', nested: { depth: 1 } };
-    @Store() cart = { items: 0 };
 }
 
 describe('shallow mutation diagnostics (RT-04)', () => {
@@ -46,7 +45,7 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         const first = warn.mock.calls[0]?.[0] as string;
         expect(first).toContain("plain @State 'config'");
         expect(first).toContain('Panel');
-        expect(first).toContain('@Store()');
+        expect(first).toContain('Assign a new value to this.config.');
         (panel as any).config.nested.depth = 2;
         expect(warn).toHaveBeenCalledTimes(1);
         warn.mockClear();
@@ -56,15 +55,7 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         warn.mockRestore();
     });
 
-    it('@Store nested mutations never warn (they are reactive)', () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const panel = new Panel();
-        panel.connectedCallback();
-        (panel as any).cart.items = 5;
-        expect(warn).not.toHaveBeenCalled();
-        warn.mockRestore();
-    });
-    it('names the nested client field and ClientStore fix without scheduling a render', () => {
+    it('names the nested client field and the fix without scheduling a render', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         class Local extends Cossack { @ClientState() draft = { rows: [{ label: 'old' }] }; }
         const page = new Local();
@@ -73,7 +64,7 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         page.draft.rows[0].label = 'new';
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(
             "plain @ClientState 'draft' of Local at draft.rows.0.label"));
-        expect(warn.mock.calls[0][0]).toContain('@ClientStore()');
+        expect(warn.mock.calls[0][0]).toContain('Assign a new value to this.draft.');
         expect(update).not.toHaveBeenCalled();
         page.draft = { rows: [{ label: 'replacement' }] };
         expect(update).toHaveBeenCalledOnce();

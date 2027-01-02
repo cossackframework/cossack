@@ -294,13 +294,14 @@ describe('Decorators', () => {
       expect(tasks).toEqual([{ propertyKey: 'reloadFeed', track: ['user', 'posts'] }]);
     });
 
-    it('supports dot-path deps for nested store fields', () => {
-      class TestComponent {
-        @Task({ track: ['form.email'] })
-        validateEmail() {}
-      }
-      const tasks = Reflect.getMetadata('cossack:tasks', TestComponent);
-      expect(tasks[0].track).toEqual(['form.email']);
+    it('refuses a path into a field and names the field to track', () => {
+      expect(() => {
+        class Checkout {
+          @Task({ track: ['form.email'] })
+          validateEmail() {}
+        }
+        return Checkout;
+      }).toThrow("Checkout.validateEmail tracks 'form.email'. track takes field names: use 'form'.");
     });
 
     it('accumulates multiple @Task registrations in declaration order', () => {

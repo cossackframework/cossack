@@ -13,7 +13,7 @@ const execute=promisify(execFile);
 const coverage={
  'schema-validation':['input','validate','InputOf'],
  'server-action-access-policy':['getAuthorizationFailure','ActionValidationError','ClientVisibleError'],
- 'reactive-state-and-stores':['State','Store','ClientState','ClientStore','createStore','connectStore'],
+ 'reactive-state-and-stores':['State','ClientState','createStore','connectStore'],
  'scoped-services-and-injection':['Service','Inject','ServiceScope'],
  'optimistic-edits-and-uncertain-rpc':['Optimistic','optimistic','isUncertainRpcError'],
  'rpc-streams-and-transport-policy':['rpc$','evaluateTransportCapability'],

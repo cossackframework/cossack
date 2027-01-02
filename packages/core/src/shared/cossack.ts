@@ -60,7 +60,7 @@ import { adoptForms, captureForms, hydrateForms, serializeForms } from './form';
 import { StateContainer } from './state-container';
 import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
-import { createStoreProxy, isPlainObjectOrArray, matchesTrackedPath, toRawStoreValue } from './store';
+import { isPlainObjectOrArray } from './plain-object';
 import { snapshotNavigationDraft } from './navigation-draft';
 import { flashed, old } from './flash';
 import { LifecyclePhase, BOUNDARY_CONTEXT_KEY, readBoundaryInfo } from './component-types';
@@ -91,10 +91,6 @@ import { bindHotMethod, hotUpdateFailed, hotUpdates, trackHotInstance } from './
 import { TaskCommitError, type TaskContext } from './task';
 import { getActionIdentityScope, type ActionIdentity } from './action-identity-scope';
 
-function tracksChangedPath(track: readonly (string | symbol)[], changedPaths: Set<string>): boolean {
-    for (const dep of track) if (matchesTrackedPath(dep, changedPaths)) return true;
-    return false;
-}
 const ignoreTaskSettlement = () => {};
 const NO_CHILD_STATES: Record<string, SerializedComponentState> = Object.freeze({});
 
@@ -497,7 +493,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _stateContainer = new StateContainer();
     /** The state fields that stay plain fields, so the container does not have them. */
     private _plainStateKeys?: readonly string[];
-    private _storeProxies?: Map<string, object>;
     private _childrenStateRegistry: Record<string, SerializedComponentState> = NO_CHILD_STATES;
 
     private _currentPage?: Cossack;
@@ -577,7 +572,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         if (hotUpdates) trackHotInstance(this);
         if (import.meta.env?.DEV) registerDevelopmentInspector(this, fields => {
             const metadata = collectReactiveMetadata(this.constructor);
-            const clientKeys = new Set([...metadata.clientState, ...metadata.clientStore]);
+            const clientKeys = metadata.clientState;
             const resources: DevelopmentComponentDetails['resources'] = { entries: [], truncated: (this._ownServerResources?.size ?? 0) > 64 };
             for (const [name, entry] of this._ownServerResources ?? []) {
                 if (resources.entries.length >= 64) break;
@@ -1105,9 +1100,9 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     @Client()
     public _frameworkCaptureClientDraft(): object | undefined {
         if (this.isServer || this._phase === LifecyclePhase.Destroyed) return undefined;
-        const { clientState, clientStore } = collectReactiveMetadata(this.constructor);
+        const { clientState } = collectReactiveMetadata(this.constructor);
         const values = new Map<string, unknown>();
-        for (const key of [...clientState, ...clientStore]) {
+        for (const key of clientState) {
             if (this._stateContainer.isInitialized(key)) values.set(key, this._stateContainer.getInternal(key));
         }
         const token = Object.freeze({});
@@ -1134,7 +1129,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         for (const [key, value] of draft.values) {
             if (!this._stateContainer.isInitialized(key)) continue;
             this._stateContainer.setInternal(key, value);
-            this._storeProxies?.delete(key);
         }
         adoptForms(this, draft.forms);
         return true;
@@ -1498,7 +1492,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             const allTasks = collectTaskRegistrations(this.constructor, this.isServer);
             let trigger: string | undefined;
             for (const { propertyKey: task, track } of allTasks) {
-                if (changedPaths !== undefined && track && track.length > 0 && !tracksChangedPath(track, changedPaths)) continue;
+                if (changedPaths !== undefined && track && track.length > 0 && !track.some(field => changedPaths.has(String(field)))) continue;
                 if (!this.hasMethod(task)) continue;
                 trigger ??= changedPaths !== undefined
                     ? `dependency change (${[...changedPaths].map(String).join(', ')})`
@@ -1788,8 +1782,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         // Browser only, because on the server this state can come from a client.
         if (!this.isServer && serializedState?.serverResources) this._hydrateServerResources(serializedState.serverResources);
         if (!this.isServer && serializedState?.forms) hydrateForms(this, serializedState.forms);
-        const { state: stateProperties, store: storeProperties, clientState: clientStateProperties,
-            clientStore: clientStoreProperties, keys: allKeys, publicKeys } = collectReactiveMetadata(this.constructor);
+        const { state: stateProperties, clientState: clientStateProperties, keys: allKeys, publicKeys } = collectReactiveMetadata(this.constructor);
 
         let source: Record<string, unknown> | undefined;
         const stateSource = (): Record<string, unknown> => source ??= this.isServer
@@ -1812,18 +1805,15 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 continue;
             }
 
-            const isStore = !!storeProperties[key] || clientStoreProperties.has(key);
-            const isClientOnly = clientStateProperties.has(key) || clientStoreProperties.has(key);
+            const isClientOnly = clientStateProperties.has(key);
             if (isClientOnly && untracked) continue;
             const isPublic = !isClientOnly;
 
             let value = isClientOnly && this._navigationClientDraft?.has(key)
                 ? this._navigationClientDraft.get(key) : this.getProperty(key);
 
-            const flashOpt = (stateProperties[key]?.flash ?? storeProperties[key]?.flash) as boolean | string | undefined;
-            const oldOpt = flashOpt === undefined
-                ? (stateProperties[key]?.old ?? storeProperties[key]?.old) as boolean | string | undefined
-                : undefined;
+            const flashOpt = stateProperties[key]?.flash;
+            const oldOpt = flashOpt === undefined ? stateProperties[key]?.old : undefined;
             if (flashOpt !== undefined) {
                 const bound = this._resolveFlashBinding(String(key), flashOpt, 'flash');
                 if (bound !== undefined) value = bound;
@@ -1851,94 +1841,35 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 this._stateContainer.setInternal(key, value);
             }
 
-            const triggerReactivity = (path?: string) => {
-                noteStateWrite(this, key);
-                const current = isPublic
-                    ? this._stateContainer.getPublic(key)
-                    : this._stateContainer.getInternal(key);
-                this._applyStateChange(key, current, current, isPublic, path);
-            };
-
-            if (isStore) {
-                const readStoreValue = () => {
+            Object.defineProperty(this, key, {
+                get: () => {
                     const raw = isPublic
                         ? this._stateContainer.getPublic(key)
                         : this._stateContainer.getInternal(key);
-                    // Methods of Date, Map, Set and class instances throw on a Proxy.
-                    if (raw === null || typeof raw !== 'object' || !isPlainObjectOrArray(raw)) {
-                        return raw;
+                    if (import.meta.env?.DEV === true && raw !== null && typeof raw === 'object' && isPlainObjectOrArray(raw)) {
+                        return this._diagnoseShallowMutation(key, raw as Record<PropertyKey, unknown>, String(key), isClientOnly);
                     }
-                    let cached = this._storeProxies?.get(key);
-                    if (!cached) {
-                        cached = createStoreProxy(
-                            raw as Record<PropertyKey, unknown>,
-                            key,
-                            (_storeKey, path) => triggerReactivity(path),
-                        );
-                        (this._storeProxies ??= new Map()).set(key, cached);
+                    return raw;
+                },
+                set: (newValue: any) => {
+                    noteStateWrite(this, key);
+                    newValue = this._shallowMutationRaw?.get(newValue) ?? newValue;
+                    const oldValue = isPublic
+                        ? this._stateContainer.getPublic(key)
+                        : this._stateContainer.getInternal(key);
+
+                    if (oldValue !== newValue) {
+                        if (isPublic) {
+                            this._stateContainer.setPublic(key, newValue);
+                        } else {
+                            this._stateContainer.setInternal(key, newValue);
+                        }
+                        this._applyStateChange(key, oldValue, isPublic);
                     }
-                    return cached;
-                };
-
-                Object.defineProperty(this, key, {
-                    get: () => readStoreValue(),
-                    set: (newValue: any) => {
-                        // Record it even when the value is the same, so the reply carries a reset field.
-                        noteStateWrite(this, key);
-                        // Assigning a store's own proxy would wrap a proxy in a proxy.
-                        newValue = toRawStoreValue(newValue);
-                        const oldValue = isPublic
-                            ? this._stateContainer.getPublic(key)
-                            : this._stateContainer.getInternal(key);
-
-                        if (oldValue !== newValue) {
-                            if (isPublic) {
-                                this._stateContainer.setPublic(key, newValue);
-                            } else {
-                                this._stateContainer.setInternal(key, newValue);
-                            }
-                            this._storeProxies?.delete(key);
-
-                            triggerReactivity();
-
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                });
-            } else {
-                Object.defineProperty(this, key, {
-                    get: () => {
-                        const raw = isPublic
-                            ? this._stateContainer.getPublic(key)
-                            : this._stateContainer.getInternal(key);
-                        if (import.meta.env?.DEV === true && raw !== null && typeof raw === 'object' && isPlainObjectOrArray(raw)) {
-                            return this._diagnoseShallowMutation(key, raw as Record<PropertyKey, unknown>, String(key), isClientOnly);
-                        }
-                        return raw;
-                    },
-                    set: (newValue: any) => {
-                        noteStateWrite(this, key);
-                        newValue = this._shallowMutationRaw?.get(newValue) ?? newValue;
-                        const oldValue = isPublic
-                            ? this._stateContainer.getPublic(key)
-                            : this._stateContainer.getInternal(key);
-
-                        if (oldValue !== newValue) {
-                            if (isPublic) {
-                                this._stateContainer.setPublic(key, newValue);
-                            } else {
-                                this._stateContainer.setInternal(key, newValue);
-                            }
-
-                            this._applyStateChange(key, oldValue, newValue, isPublic);
-
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                });
-            }
+                },
+                enumerable: true,
+                configurable: true,
+            });
         }
 
         if (!this.isServer) {
@@ -1961,10 +1892,9 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             if (component._shallowMutationWarned?.has(key)) return;
             (component._shallowMutationWarned ??= new Set()).add(key);
             const decorator = clientOnly ? 'ClientState' : 'State';
-            const store = clientOnly ? 'ClientStore' : 'Store';
             console.warn(`[Cossack] Nested ${operation} on plain @${decorator} '${String(key)}' of ` +
                 `${component.constructor.name} at ${path}.${String(property)} does not re-render. ` +
-                `Assign a new value to this.${String(key)} or declare the field with @${store}().`);
+                `Assign a new value to this.${String(key)}.`);
         };
         const proxy = new Proxy(raw, {
             get(target, property, receiver) {
@@ -2002,12 +1932,10 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _applyStateChange(
         key: string,
         oldValue: unknown,
-        newValue: unknown,
         isPublic: boolean,
-        path?: string,
     ): void {
         if (!this.isServer) noteOptimisticWrite(this, key);
-        this._dirtyPaths.add(path ?? String(key));
+        this._dirtyPaths.add(key);
         if (isPublic) {
             if (this.isServer) {
                 this._scheduleStateBroadcast(key);
@@ -2019,7 +1947,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 this.requestUpdate(key, oldValue);
             }
         }
-        void newValue;
     }
 
     private _scheduleStateBroadcast(changedKey: string) {
@@ -2100,8 +2027,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             definedChannels.add('global');
         }
 
-        const { state, store } = collectReactiveMetadata(this.constructor);
-        const stateProperties = { ...state, ...store };
+        const { state: stateProperties } = collectReactiveMetadata(this.constructor);
         for (const prop in stateProperties) {
             const channel = stateProperties[prop].channel || 'global';
             if (!definedChannels.has(channel)) {
@@ -2616,7 +2542,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 if (this._stateSerializationWarned?.get(field) === issue) continue;
                 (this._stateSerializationWarned ??= new Map()).set(field, issue);
                 console.warn(`[Cossack] Unsupported public state on ${this.constructor.name} field '${field}' ` +
-                    `during ${boundary}: ${issue}. Use plain data, Date, Map, Set or bigint, or keep browser-owned values in @ClientState/@ClientStore.`);
+                    `during ${boundary}: ${issue}. Use plain data, Date, Map, Set or bigint, or keep browser-owned values in @ClientState.`);
             }
         }
         return state;
@@ -2680,8 +2606,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
             this.eventCleanupFns.forEach(cleanup => release(cleanup));
             this.eventCleanupFns = [];
-
-            this._storeProxies?.clear();
         }
         if (this._ownsServiceScope || this._serviceScopeLifetime) {
             const scope = this._serviceScopeLifetime ?? this._serviceScope;

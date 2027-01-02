@@ -18,7 +18,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
     await next();
   }];`);
   await write('src/Ownership.ts', `
-    import {Cossack,CossackService,Service,State,ClientStore,Client} from '@cossackframework/core';
+    import {Cossack,CossackService,Service,State,ClientState,Client} from '@cossackframework/core';
     import {html} from '@cossackframework/renderer';
     @Service() export class RootService extends CossackService {
       marker=crypto.randomUUID(); open=true; @State() text='';
@@ -29,9 +29,9 @@ export async function writeNavigationOwnershipAcceptance(root) {
       @Client() onDispose(){((window as any).__ownershipDisposals??=[]).push(this.marker);}
     }
     export class Child extends Cossack {
-      props={slot:''}; @ClientStore() draft={text:''};
+      props={slot:''}; @ClientState() draft={text:''};
       render(){return html\`<input id=\${this.props.slot} .value=\${this.draft.text}
-        @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>\`;}
+        @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>\`;}
     }
   `);
   await write('src/OwnershipProbe.ts', `
@@ -94,16 +94,16 @@ export async function writeNavigationOwnershipAcceptance(root) {
     }
   `);
   await write('src/App.ts', `
-    import {Cossack,Page,ClientStore,Client} from '@cossackframework/core';
+    import {Cossack,Page,ClientState,Client} from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';import {Child} from './Ownership';
     @Page({transport:'http'}) export class App extends Cossack {
-      @ClientStore() draft={text:''};
+      @ClientState() draft={text:''};
       @Client() onMount(){(window as any).__ownershipApp=this;}
       render(){
         if(!this.isServer && this.c.req.query('space')==='broken') throw new Error('deliberate root failure');
         if(this.c.req.query('space')==='empty') return null;
         return html\`<header><span id="root-user">\${this.user?.id}</span>
-        <input id="root-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+        <input id="root-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         \${component(Child,{slot:'root-child'})}</header>\${this.children}\`;}
     }
   `);
@@ -124,24 +124,24 @@ export async function writeNavigationOwnershipAcceptance(root) {
     }
   `);
   await write('src/pages/owner/layout.ts', `
-    import {Cossack,Page,ClientStore,Inject} from '@cossackframework/core';
+    import {Cossack,Page,ClientState,Inject} from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';import {LayoutService,Child} from '../../Ownership';
     @Page({transport:'http',services:[LayoutService]}) export default class Layout extends Cossack {
-      @Inject(LayoutService) service!:LayoutService; @ClientStore() draft={text:''};
+      @Inject(LayoutService) service!:LayoutService; @ClientState() draft={text:''};
       render(){return html\`<section><span id="layout-user">\${this.user?.id}</span><span id="layout-service-id">\${this.service.marker}</span>
-        <input id="layout-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+        <input id="layout-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         <input id="layout-service" .value=\${this.service.text} @input=\${(event:Event)=>{this.service.text=(event.target as HTMLInputElement).value;}}>
         \${component(Child,{slot:'layout-child'})}\${this.children}</section>\`;}
     }
   `);
   await write('src/pages/owner/index.ts', `
-    import {Cossack,Page,ClientStore,Client} from '@cossackframework/core';
+    import {Cossack,Page,ClientState,Client} from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';import {Child} from '../../Ownership';
     @Page({transport:'http',scope:c=>'space:'+(c.req.query('space')??'one')}) export default class Owner extends Cossack {
-      @ClientStore() draft={text:''};
+      @ClientState() draft={text:''};
       @Client() onMount(){(window as any).__ownershipPage=this;}
       render(){return html\`<main><span id="page-user">\${this.user?.id}</span>
-        <input id="page-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft.text=(event.target as HTMLInputElement).value;}}>
+        <input id="page-draft" .value=\${this.draft.text} @input=\${(event:Event)=>{this.draft={text:(event.target as HTMLInputElement).value};}}>
         \${component(Child,{slot:'page-child'})}</main>\`;}
     }
   `);
@@ -258,7 +258,7 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     }));
     expect(await navigate('alice','broken','failure')).toBe('failed');
     expect(page.url()).toBe(originalUrl); await check('private'); expect(await ids()).toEqual(first);
-    await page.evaluate(async () => { window.__ownershipApp.draft.text='late failed root'; await window.__ownershipApp.requestUpdate(); });
+    await page.evaluate(async () => { window.__ownershipApp.draft={text:'late failed root'}; await window.__ownershipApp.requestUpdate(); });
     await check('private');
     await browserExpect.poll(() => page.evaluate(() => (window.__ownershipDisposals??[]).length)).toBe(2);
     const abandoned = await page.evaluate(() => window.__ownershipDisposals);

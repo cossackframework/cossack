@@ -17,7 +17,6 @@ export * from './shared/standard-schema';
 export * from './shared/input-schema';
 export * from './shared/action-input';
 export * from './shared/action-authorization';
-export * from './shared/store';
 export * from './shared/forms';
 export { createForm, FormState, type FormField, type FormFieldKind, type FormFieldOptions, type FormFieldPath, type FormFieldValue, type FormInputAttributes, type FormAttributes, type FormOptions, type FormSubmitResult } from './shared/form';
 export * from './shared/crypto';

@@ -70,6 +70,7 @@
   "COSSACK_SSG_MANIFEST_MISSING": "The build made no list of pages before the static pages. Put cossackPages() before cossackSsg() in the Vite configuration, or use the preset cossack/vite.",
   "COSSACK_SSG_PLUGIN_COMPATIBILITY": "The Vite plugins are in the wrong order. Put the Cossack plugins before cossackSsg(), or use the preset cossack/vite.",
   "COSSACK_TURNSTILE_CONFIG_INVALID": "The Turnstile check needs a secret key. Set it on the server, and use the secret of the same widget as the site key.",
+  "COSSACK_EXPORT_REMOVED": "The code imports a name that the package does not have any more, or reads this.env. The message shows the file, the line and what to write now.",
   "COSSACK_DOCS_QUERY_INVALID": "cossack docs takes one page, or the word search and the words to look for.",
   "COSSACK_MCP_RESULT_TOO_LARGE": "The answer is larger than an MCP client can use. Ask for less, for example one export with symbol.",
   "COSSACK_DOCS_FAILED": "The documentation of an installed package could not be read. Install the dependencies again.",

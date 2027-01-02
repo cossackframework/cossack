@@ -248,6 +248,14 @@ describe('client-only modules', () => {
   });
 });
 
+it.each(['client', 'ssr'])('refuses a removed import in the %s build and names the replacement', environment => {
+  const transform = (code: string) => (cossackSecurityPlugin().transform as Function)
+    .call({ environment: { name: environment } }, code, '/app/src/pages/index.ts');
+  expect(() => transform(`import { Cossack } from '@cossackframework/core';\nimport { ClientStore } from '@cossackframework/core';`))
+    .toThrow('/app/src/pages/index.ts:2 @ClientStore() is now @ClientState(). Assign a new value to change it: this.cart = { ...this.cart');
+  expect(() => transform(`import { createStore } from '@cossackframework/core';\nimport { Store } from './store';\nexport const store = createStore(Store);`)).not.toThrow();
+});
+
 describe('server$ compiler macro', () => {
   it('extracts aliased field and inline loaders with stable generated methods', () => {
     const source = `

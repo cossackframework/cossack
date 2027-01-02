@@ -68,7 +68,7 @@ export default class List extends Cossack {
 - A `server$` optional dependency needs a fallback, such as `this.filters.optional ?? false`, because dependencies cannot be `undefined`.
 - In a server method, the URL is the one of the call, not of the page. Pass the values as arguments.
 
-After a navigation to the same page, `@ClientState` and `@ClientStore` values stay, and an input with a unique `id` keeps its focus. These values cannot contain getters: navigation then fails with `COSSACK_NAVIGATION_DRAFT_ACCESSOR`.
+After a navigation to the same page, `@ClientState` values stay, and an input with a unique `id` keeps its focus. These values cannot contain getters: navigation then fails with `COSSACK_NAVIGATION_DRAFT_ACCESSOR`.
 
 ## Codecs
 
