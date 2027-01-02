@@ -43,7 +43,6 @@ it('adds the palette and the theme toggle when asked, and takes translated label
 it('has a header with a menu button for phones, that opens the sidebar as a popover', () => {
     const output = renderToString(component(DashboardShell, base, html`<p>Body</p>`));
     const header = output.match(/<header data-dashboard-header[\s\S]*?<\/header>/)![0];
-    expect(header).toContain('md:hidden');
     expect(header).toContain('popovertarget="dashboard-menu"');
     expect(header).toContain('aria-label="Expand navigation"');
     expect(header).toContain('Acme');

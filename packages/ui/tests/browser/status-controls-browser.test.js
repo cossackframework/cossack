@@ -75,7 +75,7 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await browserExpect(progress).toHaveAttribute('data-state','indeterminate');
     const bar = progress.locator('.cs-progress__bar');
     expect(await bar.evaluate(el => getComputedStyle(el,'::after').animationName)).toBe('cs-shimmer');
-    expect(await spinner.evaluate(el => getComputedStyle(el).animationName)).toBe('spin');
+    expect(await spinner.evaluate(el => getComputedStyle(el).animationName)).toBe('cs-spin');
     expect(await spinner.evaluate(el => el.namespaceURI)).toBe('http://www.w3.org/2000/svg');
     expect(await spinner.evaluate(el => getComputedStyle(el).width)).toBe('24px');
     await outside.focus();

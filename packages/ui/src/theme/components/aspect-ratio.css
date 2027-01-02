@@ -1,2 +1,8 @@
 @layer components {
+    .cs-aspect-ratio { width: 100%; }
+    .cs-aspect-ratio__box { position: relative; }
+    .cs-aspect-ratio__content {
+        position: absolute;
+        inset: 0;
+    }
 }

@@ -1,2 +1,11 @@
 @layer components {
+    .cs-spinner {
+        display: inline-block;
+        color: var(--primary);
+        animation: cs-spin 1s linear infinite;
+    }
+    .cs-spinner__track { opacity: 0.2; }
+    @keyframes cs-spin {
+        to { transform: rotate(360deg); }
+    }
 }

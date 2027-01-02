@@ -1,5 +1,5 @@
 import type { GlobalAttributes } from '../native-attributes';
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type KbdProps = GlobalAttributes<HTMLElement>;
@@ -7,15 +7,6 @@ export type KbdProps = GlobalAttributes<HTMLElement>;
 @Component()
 export class Kbd extends Cossack<KbdProps> {
     render() {
-        const classes = classMap({
-            "cs-kbd": true,
-            "inline-flex items-center justify-center gap-1": true,
-            "h-5 min-w-5 px-1.5 text-xs font-medium font-mono": true,
-            "rounded border bg-muted text-muted-foreground shadow-xs": true,
-            "[&_svg]:size-3": true,
-            "select-none": true,
-        });
-
-        return html`<kbd class=${classes} ...=${this.props}>${this.children}</kbd>`;
+        return html`<kbd class="cs-kbd" ...=${this.props}>${this.children}</kbd>`;
     }
 }

@@ -1,5 +1,5 @@
 import type { SvgAttributes } from "../native-attributes";
-import { html, classMap } from "@cossackframework/renderer";
+import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'aria-live' | 'aria-atomic' | 'tabindex' | 'focusable' | 'width' | 'height' | 'viewBox' | 'stroke' | 'stroke-width' | 'fill'> & {
@@ -7,7 +7,7 @@ export type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-lab
     size?: number;
     /** Width of the ring in pixels. */
     stroke?: number;
-    /** Color class, such as `text-primary`. */
+    /** Color class, such as `text-destructive`. Default: the primary color. */
     color?: string;
     /** Accessible name. Without it, screen readers skip the spinner. */
     label?: string;
@@ -19,7 +19,7 @@ export class Spinner extends Cossack<SpinnerProps> {
         const {
             size = 20,
             stroke = 2,
-            color = "text-primary",
+            color = "",
             label,
             ...rest
         } = this.props;
@@ -28,11 +28,6 @@ export class Spinner extends Cossack<SpinnerProps> {
             throw new Error('Spinner requires finite size > stroke > 0.');
         }
         if (label !== undefined && (typeof label !== 'string' || !label.trim())) throw new Error('Spinner label must be nonempty when supplied.');
-        const classes = classMap({
-            "cs-spinner": true,
-            "animate-spin motion-reduce:animate-none inline-block": true,
-            [color]: true,
-        });
 
         const a11y = label
             ? { role: "status", "aria-label": label }
@@ -46,7 +41,7 @@ export class Spinner extends Cossack<SpinnerProps> {
 
         return html`
             <svg
-                class=${classes}
+                class=${`cs-spinner ${color}`}
                 width="${size}"
                 height="${size}"
                 viewBox="0 0 ${size} ${size}"
@@ -62,7 +57,7 @@ export class Spinner extends Cossack<SpinnerProps> {
                     r="${r}"
                     stroke="currentColor"
                     stroke-width="${stroke}"
-                    class="opacity-20"
+                    class="cs-spinner__track"
                 />
                 <circle
                     cx="${cx}"

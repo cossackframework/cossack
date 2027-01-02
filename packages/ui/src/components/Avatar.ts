@@ -54,12 +54,12 @@ export class Avatar extends Cossack<AvatarProps> {
         const initials = name.split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0] ?? '').join('').toUpperCase();
         const suppliedStyle = style instanceof IfDefinedResult ? style.value : style;
         const dimensions = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px;${typeof suppliedStyle === 'string' ? suppliedStyle : ''}`;
-        return html`<span class=${`cs-avatar cs-avatar--${shape} inline-flex items-center justify-center overflow-hidden bg-muted text-muted-foreground font-medium select-none ${shape === 'circle' ? 'rounded-full' : 'rounded-md'}`}
+        return html`<span class=${`cs-avatar cs-avatar--${shape}`}
             style=${dimensions} role=${ifDefined(name ? 'img' : undefined)} aria-label=${ifDefined(name || undefined)} aria-hidden=${ifDefined(name ? undefined : 'true')} ...=${rest}>
             ${repeat(showImage ? [version] : [], key => key, () => html`<img
                 ref=${(element: Element) => this.attachImage(element, version)} src=${source} alt="" aria-hidden="true"
                 loading=${ifDefined(loading)} decoding=${ifDefined(decoding)} referrerpolicy=${ifDefined(referrerpolicy)}
-                class="cs-avatar__img w-full h-full object-cover"
+                class="cs-avatar__img"
                 @load=${(event: ControlEvent<HTMLImageElement>) => { if (this.ownsImage(event.currentTarget, version)) onImageLoad?.(event); }}
                 @error=${(event: ControlEvent<HTMLImageElement>) => { if (this.ownsImage(event.currentTarget, version)) { this.failedRequest = version; onImageError?.(event); } }} />`)}
             ${showImage ? null : html`<span aria-hidden="true" class="cs-avatar__fallback">${this.children ?? initials}</span>`}

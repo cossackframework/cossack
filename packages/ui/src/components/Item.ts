@@ -32,23 +32,20 @@ export class Item extends Cossack<ItemProps> {
             <div
                 class=${classMap({
                     "cs-item": true,
-                    "flex items-center gap-3 w-full": true,
-                    "px-3": true,
-                    "py-2.5": !compact,
-                    "py-1.5": compact,
-                    "border-b": divider,
-                    "hover:bg-accent hover:text-accent-foreground transition-colors motion-reduce:transition-none": hoverable,
+                    "cs-item--compact": compact,
+                    "cs-item--divider": divider,
+                    "cs-item--hoverable": hoverable,
                 })}
                 ...=${rest}
             >
                 ${media != null
-                    ? html`<div class="cs-item__media shrink-0">${media}</div>`
+                    ? html`<div class="cs-item__media">${media}</div>`
                     : null}
-                <div class="cs-item__content flex-1 min-w-0">
+                <div class="cs-item__content">
                     ${this.children}
                 </div>
                 ${trailing != null
-                    ? html`<div class="cs-item__trailing shrink-0">${trailing}</div>`
+                    ? html`<div class="cs-item__trailing">${trailing}</div>`
                     : null}
             </div>
         `;

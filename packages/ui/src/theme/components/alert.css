@@ -1,2 +1,48 @@
 @layer components {
+    .cs-alert {
+        position: relative;
+        display: grid;
+        gap: 0.125rem;
+        width: 100%;
+        padding: 0.75rem;
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: left;
+    }
+    .cs-alert:has(> .cs-alert__icon) {
+        grid-template-columns: auto 1fr;
+        column-gap: 0.5rem;
+    }
+    .cs-alert--default {
+        border-width: 1px;
+        background-color: var(--card);
+        color: var(--card-foreground);
+    }
+    .cs-alert--success {
+        background-color: color-mix(in oklab, var(--success) 10%, transparent);
+        color: var(--success-text);
+    }
+    .cs-alert--warning {
+        background-color: color-mix(in oklab, var(--warning) 10%, transparent);
+        color: var(--warning-text);
+    }
+    .cs-alert--destructive {
+        background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+        color: var(--destructive);
+    }
+    .cs-alert--accent { border-left-width: 4px; }
+
+    .cs-alert svg {
+        width: 1rem;
+        height: 1rem;
+        translate: 0 0.125rem;
+    }
+    .cs-alert__icon {
+        display: inline-flex;
+        align-items: flex-start;
+    }
+    .cs-alert__title { font-weight: 500; }
+    .cs-alert__description { color: color-mix(in oklab, var(--foreground) 80%, transparent); }
+    .cs-alert--default .cs-alert__description { color: var(--muted-foreground); }
 }
