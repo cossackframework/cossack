@@ -1857,7 +1857,7 @@
    "cossack"
   ],
   "messages": [
-   "Unknown delete type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s)"
+   "Unknown delete type: …. Valid: …."
   ]
  },
  "COSSACK_DEPLOY_ARTIFACT_MISSING": {
@@ -2214,7 +2214,7 @@
    "cossack"
   ],
   "messages": [
-   "Unknown generate type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder plugin theme"
+   "Unknown generate type: …. Valid: …."
   ]
  },
  "COSSACK_HANDLER_UNDECORATED": {
@@ -2569,6 +2569,16 @@
    "cossack-cli.md#cossack-check"
   ]
  },
+ "COSSACK_NAME_REMOVED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The command or option has another name now. The message shows what to write. cossack upgrade changes the scripts in package.json. Change your CI files and other scripts yourself.",
+  "docs": [
+   "cossack-cli.md#global-options"
+  ]
+ },
  "COSSACK_NAVIGATION_DRAFT_ACCESSOR": {
   "packages": [
    "core"
@@ -2791,7 +2801,6 @@
   ],
   "messages": [
    "Conflicting values were supplied for --… and its alias.",
-   "Select one database target using --target, --local, or --remote.",
    "The locale argument conflicts with --locale.",
    "--standalone and --extends cannot be used together.",
    "--dry-run requires --generate for routes.",
@@ -4129,13 +4138,6 @@
    "sse.md#shared-state"
   ]
  },
- "COSSACK_SSG_BUILD_FAILED": {
-  "packages": [
-   "cossack"
-  ],
-  "messages": [],
-  "help": "The build that renders the static pages failed. The message has the output of Vite, and the page that failed."
- },
  "COSSACK_SSG_DUPLICATE_OUTPUT": {
   "packages": [
    "framework"
@@ -4151,14 +4153,6 @@
   "messages": [
    "generateStaticParams must return an array of string parameter records.",
    "Static parameters do not resolve to a safe complete output path."
-  ]
- },
- "COSSACK_SSG_LEGACY_OPTION_IGNORED": {
-  "packages": [
-   "cossack"
-  ],
-  "messages": [
-   "Legacy SSG options were ignored. Configure cossackSsg() in vite.config.ts."
   ]
  },
  "COSSACK_SSG_MANIFEST_MISSING": {
@@ -4507,7 +4501,7 @@
   ],
   "messages": [
    "The database provider does not support the selected runtime.",
-   "--remote requires the D1 driver."
+   "--target remote requires the D1 driver."
   ]
  },
  "COSSACK_TARGET_NOT_DIRECTORY": {

@@ -24,7 +24,7 @@ function context(flags = {}) {
 
 describe('studio command', () => {
   it('documents the public flags', () => {
-    expect(studioHelp()).toContain('--remote');
+    expect(studioHelp()).toContain('--target');
     expect(studioHelp()).toContain('--database <value>');
     expect(studioHelp()).toContain('--driver <d1|sqlite|turso|postgres|mysql|hyperdrive-postgres|hyperdrive-mysql>');
     expect(studioHelp()).toContain('--mode <value>');
@@ -76,7 +76,7 @@ describe('studio command', () => {
       devDependencies: { '@cossackframework/studio': '^0.7.4' },
     }));
     expect(await studioCommand([], context({
-      remote: true,
+      target: 'remote',
       database: 'DB',
       driver: 'd1',
       mode: 'production',

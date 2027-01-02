@@ -5,8 +5,7 @@ import { runORMToolingCommand } from './db-run.js';
 export async function migrationCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.migration, args, ctx, migrationHelp)) return 0;
   if (!validateCommand(commandSpecs.migration, args, ctx)) return 1;
-  const [rawAction, ...rest] = args;
-  const action = rawAction === 'latest' ? 'up' : rawAction;
+  const [action, ...rest] = args;
   return runORMToolingCommand(['migration', action, ...rest], ctx);
 }
 

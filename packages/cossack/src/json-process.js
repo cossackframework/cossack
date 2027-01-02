@@ -1,16 +1,13 @@
 import { execFile, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeResult } from './output.js';
-import { commandSpecs } from './command-specs.js';
+import { currentNames, resultCommand } from './removed-names.js';
 
 const EVENTS = new Set(['dev', 'start', 'studio']);
 const MAX_TIMEOUT = 86_400_000;
 
 export function runJSONCommand(argv) {
-  const raw = argv[0] ?? 'cossack';
-  const head = raw.split(':')[0];
-  const command = Object.values(commandSpecs).find(spec => spec.name === head || spec.aliases.includes(head))?.name
-    ?? (['--version', '-V'].includes(raw) ? 'version' : ['--help', '-h', 'help', 'h'].includes(raw) ? 'cossack' : raw);
+  const command = resultCommand(currentNames(argv).tokens[0]?.[0]);
   const requested = process.env.COSSACK_COMMAND_TIMEOUT_MS;
   const timeout = requested === undefined ? 300_000 : Number(requested);
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > MAX_TIMEOUT) {

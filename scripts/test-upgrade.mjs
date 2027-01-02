@@ -216,7 +216,7 @@ async function customize(root) {
   const migrations = await read(root, 'src/migrations/index.ts');
   await write(root, 'src/migrations/index.ts', `import createNotes from './0100_create_notes';\n${migrations.replace(/\] as const;/, ', createNotes] as const;')}`);
   const pkg = await readJson(path.join(root, 'package.json'));
-  pkg.scripts.own = 'node own.mjs';
+  Object.assign(pkg.scripts, { own: 'node own.mjs', 'migrate:latest': 'cossack migrate latest --local' });
   pkg.dependencies['is-odd'] = '3.0.1';
   await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
 }
@@ -364,12 +364,13 @@ async function verifyProject(name, { directory, base, releases, published }) {
       if (converted) assert.equal(now.get('tsconfig.json').replace(/\s/g, ''), settings.replace(/"emitDecoratorMetadata":\s*true,?/, '').replace(/\s/g, ''), 'The upgrade removes only emitDecoratorMetadata');
       const pkg = JSON.parse(now.get('package.json'));
       assert.equal(pkg.scripts.own, 'node own.mjs');
+      assert.equal(pkg.scripts['migrate:latest'], 'cossack migration up --target local');
       assert.equal(pkg.dependencies['is-odd'], '3.0.1');
 
       const moved = await movePackagedTables(root), renamed = await importIconStyles(root);
       assert.ok(!moved && !renamed || index === 0, 'The second upgrade needs no change in the project');
       if (tooling) {
-        await command(root, 'pnpm', ['exec', 'cossack', 'migration', 'up'], env);
+        await command(root, 'pnpm', ['run', 'migrate:latest'], env);
         await command(root, 'pnpm', ['exec', 'cossack', 'migration', 'check'], env);
       }
       await command(root, 'pnpm', ['exec', 'cossack', 'typecheck'], env);

@@ -146,7 +146,6 @@ describe('lang add', () => {
 describe('lang dispatch', () => {
   it('prints help and returns 0', async () => {
     expect(await langCommand(['--help'], ctx)).toBe(0);
-    expect(await langCommand(['help'], ctx)).toBe(0);
   });
 
   it('errors on an unknown subcommand', async () => {
@@ -154,7 +153,7 @@ describe('lang dispatch', () => {
   });
 
   it('treats init as an alias for publish', async () => {
-    expect(await langCommand(['init'], ctx)).toBe(0);
+    expect(await langCommand(['publish'], ctx)).toBe(0);
     expect(fs.existsSync(path.join(tmp, 'src/lang/en.json'))).toBe(true);
   });
 

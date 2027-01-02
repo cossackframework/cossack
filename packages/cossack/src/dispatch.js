@@ -1,4 +1,5 @@
 import { commandSpecs } from './command-specs.js';
+import { currentNames, resultCommand } from './removed-names.js';
 import { FEATURES } from '@cossackframework/scaffold/registry';
 import { renderBanner } from './banner.js';
 import { parseFlags, requestsJSON, requestsHelp } from './flags.js';
@@ -38,7 +39,6 @@ const LOADERS = {
   specs: [() => import('./commands/specs.js'), 'specsCommand', 'specsHelp'],
   info: [() => import('./commands/info.js'), 'infoCommand', 'infoHelp'],
   version: [() => import('./commands/version.js'), 'versionCommand', 'versionHelp'],
-  ssg: [() => import('./commands/ssg.js'), 'ssgCommand', 'ssgHelp'],
   upgrade: [() => import('./commands/upgrade.js'), 'upgradeCommand', 'upgradeHelp'],
   eject: [() => import('./commands/eject.js'), 'ejectCommand', 'ejectHelp'],
   image: [() => import('./commands/image.js'), 'imageCommand', 'imageHelp'],
@@ -50,7 +50,6 @@ for (const [name, [importModule, runName, helpName]] of Object.entries(LOADERS))
   let loaded;
   COMMANDS[name] = {
     spec,
-    aliases: spec.aliases,
     load() {
       loaded ??= importModule().then(mod => ({ run: mod[runName], help: mod[helpName] }));
       return loaded;
@@ -58,35 +57,23 @@ for (const [name, [importModule, runName, helpName]] of Object.entries(LOADERS))
   };
 }
 
-function resolveCommand(name) {
-  if (!name) return undefined;
-  for (const [cmd, def] of Object.entries(COMMANDS)) {
-    if (cmd === name || def.aliases.includes(name)) return cmd;
-  }
-  return undefined;
-}
-
 export async function dispatch(argv) {
-  let [raw, ...rest] = argv;
+  const { tokens, notes } = currentNames(argv);
+  if (notes.length) {
+    return commandFailure({ flags: { json: requestsJSON(argv) } }, resultCommand(tokens[0][0]), 'COSSACK_NAME_REMOVED', notes.join(' '));
+  }
+  const [raw, ...rest] = argv;
 
-  if (raw === '--help' || raw === '-h' || raw === 'help' || raw === 'h') {
+  if (raw === '--help' || raw === '-h') {
     if (requestsJSON(rest)) writeResult('cossack', { data: { help: printHelp(true) } });
     else printHelp();
     return 0;
   }
-  if (raw === '--version' || raw === '-V') {
+  if (raw === '--version') {
     return dispatch(['version', ...rest]);
   }
 
-  if (raw && raw.includes(':')) {
-    const [head, ...tail] = raw.split(':');
-    if (resolveCommand(head)) {
-      raw = head;
-      rest = [...tail, ...rest];
-    }
-  }
-
-  const command = resolveCommand(raw);
+  const command = Object.hasOwn(COMMANDS, raw ?? '') ? raw : undefined;
   if (!command && raw?.includes(':')) {
     const { findPluginCommand, runPluginCommand } = await import('./plugin-commands.js');
     const found = await findPluginCommand(raw);
@@ -117,7 +104,7 @@ export async function dispatch(argv) {
     for (let index = 0; index < rest.length; index++) {
       const argument = rest[index];
       if (argument === '--') forwarding = true;
-      if (!forwarding && def.spec.flags?.mode && /^(?:--mode|-m)(?:=|$)/.test(argument)) {
+      if (!forwarding && def.spec.flags?.mode && /^--mode(?:=|$)/.test(argument)) {
         const value = argument.includes('=') ? argument.slice(argument.indexOf('=') + 1) : rest[++index];
         if (!value?.trim() || value.startsWith('-')) {
           return commandFailure({ flags: { json: requestsJSON(rest) } }, command,
@@ -190,9 +177,9 @@ Every day:
   build                        Build for production, with static pages.
   start                        Start the production build.
   deploy                       Build and deploy to Cloudflare.
-  generate <type> <name> (g)   Create a page, component, layout, middleware, service, model,
+  generate <type> <name>       Create a page, component, layout, middleware, service, model,
                                migration or seeder.
-  delete <type> <name>   (d)   Delete a generated file or folder.
+  delete <type> <name>         Delete a generated file or folder.
   check                        Check types, templates, routes, browser code and configuration.
   explain <code>               Say what an error code means and how to fix it.
   call <path> [method] [args]  Open a page of the running app, or call its server method.
@@ -212,10 +199,10 @@ ${wrapList(FEATURES, 31)}
   plugins <command>            Manage the plugins of the project.
 
 Database:
-  migration <sub> (migrate)    up, down, status, generate, check, plan, snapshot, squash,
+  migration <sub>              up, down, status, generate, check, plan, snapshot, squash,
                                rehash, baseline.
   schema <sub>                 inspect, pull, diff, check.
-  seeder <sub> (seed)          list, run.
+  seeder <sub>                 list, run.
   studio                       Inspect the database in the browser.
 
 Cloudflare:
@@ -228,7 +215,6 @@ Content:
   cms <command>                Manage a CMS site through its API.
   lang <sub>                   Translations: publish, add, extract, check, types.
   image <sub>                  optimize.
-  ssg                          Render the static pages.
 
 Tools:
   config                       List the configuration types.
@@ -236,13 +222,13 @@ Tools:
   traces                       Read development traces.
   test-results                 Read recorded test results.
   info                         Print details for a bug report.
-  version (v)                  Print the version.
+  version                      Print the version.
 
 Options:
-  --force, -f          Overwrite existing files / skip confirmation.
+  --force              Overwrite existing files / skip confirmation.
   --dry-run            Preview command effects (see command-specific help).
   --help, -h           Show this help.
-  --version, -V        Print the CLI version.
+  --version            Print the CLI version.
 
 Run \`cossack <command> --help\` for command-specific options.`;
   if (asText) return help;

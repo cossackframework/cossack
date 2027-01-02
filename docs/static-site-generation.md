@@ -87,7 +87,7 @@ export default cossackApp({
 | `outDir` | The output directory of the client build. |
 | `plugins` | None. Vite plugins that your page source needs, such as plugins with virtual modules. Pass new instances. |
 
-`pnpm exec cossack ssg` runs the same build. `APP_URL` is read during the build, so select the mode there: `pnpm exec cossack build --mode staging`.
+`APP_URL` is read during the build, so select the mode there: `pnpm exec cossack build --mode staging`.
 
 SSG uses the `resolve.alias` of your Vite configuration. It does not use the plugins of your configuration, so list those that your page source needs in `plugins`.
 

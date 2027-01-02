@@ -14,14 +14,14 @@ const bool = (description, extra = {}) => ({ type: 'boolean', description, repea
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const choices = (description, values, extra = {}) => str(description, { choices: values, ...extra });
 const list = (description, values) => choices(description, values, { list: true, repeated: true });
-const database = choices('Database provider.', Object.keys(DATABASE_PROVIDERS), { aliases: ['dialect'] });
-const yes = bool('Accept defaults without prompting.', { aliases: ['y'] });
+const database = choices('Database provider.', Object.keys(DATABASE_PROVIDERS));
+const yes = bool('Accept defaults without prompting.');
 const mode = str('Vite mode, which cloudflare.config.ts receives (default: production).');
 const fullRoutes = bool('Return every detail of the routes. Needs --json.');
+const target = choices('Database target (default: local).', ['local', 'remote']);
 const commonDatabase = {
   config: str('ORM config path (default: orm.config.ts).'), mode,
-  target: choices('Database target (default: local).', ['local', 'remote']),
-  local: bool('Select the local database.'), remote: bool('Select the remote database.'),
+  target,
 };
 const tenants = bool('Then the same on every tenant\'s database (orm.config.ts: tenants).');
 const mutations = ['force', 'dry-run', 'json', 'help'];
@@ -32,7 +32,7 @@ const createFlags = {
   'package-manager': choices('Package manager.', ['npm', 'pnpm', 'yarn', 'bun']),
   preset: choices('Application preset.', Object.keys(PRESET_REGISTRY)),
   features: list('Application features, comma separated.', FEATURES),
-  database: { ...database, aliases: [] },
+  database,
   'auth-methods': list('Authentication methods, comma separated.', AUTH_METHODS),
   oauth: list('OAuth providers, comma separated.', OAUTH_PROVIDERS),
   theme: choices('UI theme.', UI_THEMES),
@@ -40,15 +40,6 @@ const createFlags = {
   yes,
 };
 
-function targetDiagnostics(_args, flags) {
-  if (flags.local === true && flags.remote === true ||
-      flags.local === true && flags.target === 'remote' ||
-      flags.remote === true && flags.target === 'local') {
-    return [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error',
-      message: 'Select one database target using --target, --local, or --remote.' }];
-  }
-  return [];
-}
 function providerDiagnostics(_args, flags) {
   const runtime = flags.adapter ?? flags.runtime;
   if (runtime && flags.database && !DATABASE_PROVIDERS[flags.database]?.adapters.includes(runtime)) {
@@ -89,18 +80,18 @@ export const commandSpecs = {
     'no-previous-files': bool('Remove the client files of earlier builds at once. By default they stay for a day.'),
     'dry-run': bool('Build and validate locally; writes build artifacts without uploading.'),
   } }),
-  generate: new CommandSpec({ name: 'generate', aliases: ['g'], globals: mutations,
+  generate: new CommandSpec({ name: 'generate', globals: mutations,
     positionals: ['type', 'name'], minPositionals: 2, flags: {
-      head: bool('Generate a head() method.', { when: ['page', 'p'] }),
-      title: str('Page title.', { when: ['page', 'p'] }),
-      description: str('Page description.', { when: ['page', 'p'] }),
-      'no-index': bool('Write a flat file, without a folder and index.ts.', { aliases: ['ni'], when: ['page', 'p'] }),
+      head: bool('Generate a head() method.', { when: ['page'] }),
+      title: str('Page title.', { when: ['page'] }),
+      description: str('Page description.', { when: ['page'] }),
+      'no-index': bool('Write a flat file, without a folder and index.ts.', { when: ['page'] }),
       package: bool('Write an npm package in ./<name>/ instead of src/plugins/<name>/.', { when: ['plugin', 'theme'] }),
       extends: str('Parent theme (default: default-theme).', { when: ['theme'] }),
       standalone: bool('Write a full theme without a parent.', { when: ['theme'] }),
     }, check: (_args, flags) => flags.standalone === true && flags.extends !== undefined
       ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--standalone and --extends cannot be used together.' }] : [] }),
-  delete: new CommandSpec({ name: 'delete', aliases: ['d'], globals: mutations,
+  delete: new CommandSpec({ name: 'delete', globals: mutations,
     positionals: ['type', 'name'], minPositionals: 2 }),
   add: new CommandSpec({ name: 'add', globals: mutations,
     positionals: ['feature', 'component'], minPositionals: 1, flags: {
@@ -134,10 +125,10 @@ export const commandSpecs = {
     check: (args, flags) => providerDiagnostics(args, { ...flags, adapter: args[0] }) }),
   lang: new CommandSpec({ name: 'lang', globals: mutations, positionals: ['subcommand', 'locale'],
     minPositionals: 1, flags: { locale: str('Locale code (publish default: en).') },
-    subcommands: { publish: { positionals: [] }, init: { positionals: [] }, add: { positionals: ['locale'] },
+    subcommands: { publish: { positionals: [] }, add: { positionals: ['locale'] },
       extract: { positionals: [] }, check: { positionals: [] }, types: { positionals: [] } },
     check: localeDiagnostics }),
-  migration: new CommandSpec({ name: 'migration', aliases: ['migrate'], globals: dbGlobals,
+  migration: new CommandSpec({ name: 'migration', globals: dbGlobals,
     positionals: ['subcommand', 'name'], minPositionals: 1, flags: commonDatabase,
     subcommands: {
       generate: { positionals: ['name'], flags: { output: str('Migration output path.'),
@@ -145,14 +136,13 @@ export const commandSpecs = {
       snapshot: { flags: { force: bool('Replace the model snapshot.') } },
       squash: { positionals: ['name'], flags: { output: str('Migration output path.'),
         prune: bool('Replace the migration files and barrel.') } },
-      up: { flags: { tenants } }, latest: { flags: { tenants } }, down: {}, status: { flags: { tenants } }, check: { flags: { tenants } }, baseline: {},
+      up: { flags: { tenants } }, down: {}, status: { flags: { tenants } }, check: { flags: { tenants } }, baseline: {},
       rehash: { positionals: ['name...'], minPositionals: 1, variadic: true, flags: { tenants } },
       plan: { flags: { direction: choices('Plan direction (default: up).', ['up', 'down']) } },
-    }, check: targetDiagnostics }),
-  seeder: new CommandSpec({ name: 'seeder', aliases: ['seed'], globals: dbGlobals,
+    } }),
+  seeder: new CommandSpec({ name: 'seeder', globals: dbGlobals,
     positionals: ['subcommand'], minPositionals: 1, flags: commonDatabase,
-    subcommands: { run: { flags: { only: str('Seeder names, comma separated.') } }, list: {} },
-    check: targetDiagnostics }),
+    subcommands: { run: { flags: { only: str('Seeder names, comma separated.') } }, list: {} } }),
   schema: new CommandSpec({ name: 'schema', globals: dbGlobals,
     positionals: ['subcommand'], minPositionals: 1, flags: commonDatabase,
     subcommands: {
@@ -160,13 +150,13 @@ export const commandSpecs = {
       pull: { flags: { output: str('Generated model output path.'), force: bool('Replace generated models.') } },
       diff: { flags: { 'allow-destructive': bool('Allow destructive diff operations.') } },
       check: { flags: { 'allow-destructive': bool('Allow destructive diff operations.') } },
-    }, check: targetDiagnostics }),
+    } }),
   studio: new CommandSpec({ name: 'studio', globals: ['dry-run', 'json', 'help'], flags: {
-    port: str('Loopback port (1–65535).'), remote: bool('Use remote D1.'), database: str('Database binding/name.'),
+    port: str('Loopback port (1–65535).'), target: { ...target, description: 'Database target (default: local). Remote is for D1.' }, database: str('Database binding/name.'),
     driver: choices('Database driver.', ['d1', 'sqlite', 'turso', 'postgres', 'mysql', 'hyperdrive-postgres', 'hyperdrive-mysql']),
     mode, 'no-open': bool('Do not open the browser.'), timeout: str('JSON startup deadline in milliseconds.'),
-  }, check: (_args, flags) => flags.remote === true && flags.driver && flags.driver !== 'd1'
-    ? [{ code: 'COSSACK_TARGET_INCOMPATIBLE', severity: 'error', message: '--remote requires the D1 driver.' }] : [] }),
+  }, check: (_args, flags) => flags.target === 'remote' && flags.driver && flags.driver !== 'd1'
+    ? [{ code: 'COSSACK_TARGET_INCOMPATIBLE', severity: 'error', message: '--target remote requires the D1 driver.' }] : [] }),
   inspect: new CommandSpec({ name: 'inspect', globals: readonly, positionals: ['scope', 'route'],
     minPositionals: 1, subcommands: {
       cloudflare: { flags: { mode } },
@@ -222,7 +212,7 @@ export const commandSpecs = {
   } }),
   typecheck: new CommandSpec({ name: 'typecheck', globals: ['json', 'help'] }),
   info: new CommandSpec({ name: 'info', globals: readonly }),
-  version: new CommandSpec({ name: 'version', aliases: ['v'], globals: readonly }),
+  version: new CommandSpec({ name: 'version', globals: readonly }),
   upgrade: new CommandSpec({ name: 'upgrade', globals: mutations, positionals: ['dir'], flags: {
     yes, tag: str('Release tag or exact version (default: latest).'),
     conflicts: choices('How to write an ejected copy or a plugin file whose merge conflicts (default: keep the file as it is).', ['markers']),
@@ -239,7 +229,7 @@ export const commandSpecs = {
       quality: str('Output quality (0–100; default: 80).'),
     } }),
 };
-for (const name of ['dev', 'build', 'start', 'ssg']) {
+for (const name of ['dev', 'build', 'start']) {
   const flags = name === 'start' ? {} : { mode: str('Vite mode, which cloudflare.config.ts receives.') };
   commandSpecs[name] = new CommandSpec({ name, globals: readonly, flags, forwardsArgs: true });
 }

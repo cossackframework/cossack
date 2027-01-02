@@ -22,19 +22,19 @@ describe('project root resolution', () => {
     const nested = path.join(tmp, 'src', 'pages');
     fs.mkdirSync(nested, { recursive: true });
     ctx.cwd = nested;
-    expect(await generateCommand(['p', 'nested-page'], ctx)).toBe(0);
+    expect(await generateCommand(['page', 'nested-page'], ctx)).toBe(0);
     expect(fs.existsSync(path.join(tmp, 'src/pages/nested-page/index.ts'))).toBe(true);
     expect(fs.existsSync(path.join(nested, 'src'))).toBe(false);
   });
 
   it('deletes relative to the project root when run from a nested directory', async () => {
-    expect(await generateCommand(['c', 'card'], ctx)).toBe(0);
+    expect(await generateCommand(['component', 'card'], ctx)).toBe(0);
     const generated = fs.readdirSync(path.join(tmp, 'src/components'));
     expect(generated.length).toBeGreaterThan(0);
     const nested = path.join(tmp, 'src', 'components');
     ctx.cwd = nested;
     ctx.force = true;
-    expect(await deleteCommand(['c', 'card'], ctx)).toBe(0);
+    expect(await deleteCommand(['component', 'card'], ctx)).toBe(0);
     expect(fs.readdirSync(path.join(tmp, 'src/components'))).toEqual([]);
   });
 });
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('generate page', () => {
   it('creates folder index.ts with class + decorator', async () => {
-    const code = await generateCommand(['p', 'my-page'], ctx);
+    const code = await generateCommand(['page', 'my-page'], ctx);
     expect(code).toBe(0);
     const file = path.join(tmp, 'src/pages/my-page/index.ts');
     expect(fs.existsSync(file)).toBe(true);
@@ -54,39 +54,39 @@ describe('generate page', () => {
   });
 
   it('supports nested path', async () => {
-    await generateCommand(['p', '/dashboard/my-page'], ctx);
+    await generateCommand(['page', '/dashboard/my-page'], ctx);
     expect(
       fs.existsSync(path.join(tmp, 'src/pages/dashboard/my-page/index.ts')),
     ).toBe(true);
   });
 
   it('supports custom md extension', async () => {
-    await generateCommand(['p', 'my-page.md'], ctx);
+    await generateCommand(['page', 'my-page.md'], ctx);
     const file = path.join(tmp, 'src/pages/my-page/index.md');
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.readFileSync(file, 'utf8')).toMatch(/^---\ntitle:/);
   });
 
   it('refuses overwrite without --force', async () => {
-    expect(await generateCommand(['p', 'x'], ctx)).toBe(0);
-    expect(await generateCommand(['p', 'x'], ctx)).toBe(1);
+    expect(await generateCommand(['page', 'x'], ctx)).toBe(0);
+    expect(await generateCommand(['page', 'x'], ctx)).toBe(1);
   });
 
   it('overwrites with --force', async () => {
-    await generateCommand(['p', 'x'], ctx);
+    await generateCommand(['page', 'x'], ctx);
     ctx.force = true;
-    expect(await generateCommand(['p', 'x'], ctx)).toBe(0);
+    expect(await generateCommand(['page', 'x'], ctx)).toBe(0);
   });
 
   it('dry-run writes nothing', async () => {
     ctx.dryRun = true;
-    await generateCommand(['p', 'x'], ctx);
+    await generateCommand(['page', 'x'], ctx);
     expect(fs.existsSync(path.join(tmp, 'src/pages/x/index.ts'))).toBe(false);
   });
 
   it('--head adds a head() method with default title/description', async () => {
     ctx.flags = { head: true };
-    await generateCommand(['p', 'my-page'], ctx);
+    await generateCommand(['page', 'my-page'], ctx);
     const file = path.join(tmp, 'src/pages/my-page/index.ts');
     const content = fs.readFileSync(file, 'utf8');
     expect(content).toContain('head() {');
@@ -98,7 +98,7 @@ describe('generate page', () => {
 
   it('--title/--description override head() values', async () => {
     ctx.flags = { title: 'My Custom Title', description: 'My custom description' };
-    await generateCommand(['p', 'x'], ctx);
+    await generateCommand(['page', 'x'], ctx);
     const content = fs.readFileSync(
       path.join(tmp, 'src/pages/x/index.ts'),
       'utf8',
@@ -114,14 +114,14 @@ describe('generate page', () => {
 
   it('--description on a .md page adds frontmatter description', async () => {
     ctx.flags = { description: 'custom desc' };
-    await generateCommand(['p', 'x.md'], ctx);
+    await generateCommand(['page', 'x.md'], ctx);
     const content = fs.readFileSync(path.join(tmp, 'src/pages/x/index.md'), 'utf8');
     expect(content).toMatch(/^---\ntitle:/);
     expect(content).toMatch(/description: custom desc/);
   });
 
   it('default (no --head) omits head() method', async () => {
-    await generateCommand(['p', 'plain'], ctx);
+    await generateCommand(['page', 'plain'], ctx);
     const content = fs.readFileSync(
       path.join(tmp, 'src/pages/plain/index.ts'),
       'utf8',
@@ -131,16 +131,16 @@ describe('generate page', () => {
 
   it('--no-index generates a flat file instead of a directory', async () => {
     ctx.flags = { 'no-index': true };
-    await generateCommand(['p', 'hello'], ctx);
+    await generateCommand(['page', 'hello'], ctx);
     expect(fs.existsSync(path.join(tmp, 'src/pages/hello.ts'))).toBe(true);
     expect(fs.existsSync(path.join(tmp, 'src/pages/hello/index.ts'))).toBe(false);
     const content = fs.readFileSync(path.join(tmp, 'src/pages/hello.ts'), 'utf8');
     expect(content).toContain('export default class HelloPage extends Cossack');
   });
 
-  it('--ni alias works and supports nested + md', async () => {
-    ctx.flags = { ni: true };
-    await generateCommand(['p', '/docs/intro.md'], ctx);
+  it('--no-index supports nested + md', async () => {
+    ctx.flags = { 'no-index': true };
+    await generateCommand(['page', '/docs/intro.md'], ctx);
     expect(fs.existsSync(path.join(tmp, 'src/pages/docs/intro.md'))).toBe(true);
     expect(fs.existsSync(path.join(tmp, 'src/pages/docs/intro/index.md'))).toBe(false);
   });
@@ -148,7 +148,7 @@ describe('generate page', () => {
 
 describe('generate component / service / middleware / layout', () => {
   it('component (pascal file + named export)', async () => {
-    await generateCommand(['c', 'user-widget'], ctx);
+    await generateCommand(['component', 'user-widget'], ctx);
     const file = path.join(tmp, 'src/components/UserWidget.ts');
     expect(fs.existsSync(file)).toBe(true);
     const c = fs.readFileSync(file, 'utf8');
@@ -157,7 +157,7 @@ describe('generate component / service / middleware / layout', () => {
   });
 
   it('service (pascal + Service suffix)', async () => {
-    await generateCommand(['s', 'counter'], ctx);
+    await generateCommand(['service', 'counter'], ctx);
     const file = path.join(tmp, 'src/services/CounterService.ts');
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.readFileSync(file, 'utf8')).toContain(
@@ -166,7 +166,7 @@ describe('generate component / service / middleware / layout', () => {
   });
 
   it('middleware (kebab file + camel export)', async () => {
-    await generateCommand(['m', 'request-logger'], ctx);
+    await generateCommand(['middleware', 'request-logger'], ctx);
     const file = path.join(tmp, 'src/middlewares/request-logger.ts');
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.readFileSync(file, 'utf8')).toContain(
@@ -175,7 +175,7 @@ describe('generate component / service / middleware / layout', () => {
   });
 
   it('layout (folder layout.ts)', async () => {
-    await generateCommand(['l', 'dashboard'], ctx);
+    await generateCommand(['layout', 'dashboard'], ctx);
     const file = path.join(tmp, 'src/pages/dashboard/layout.ts');
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.readFileSync(file, 'utf8')).toContain(
@@ -184,7 +184,7 @@ describe('generate component / service / middleware / layout', () => {
   });
 
   it('layout nested path -> src/pages/<segments>/<leaf>/layout.ts', async () => {
-    await generateCommand(['l', 'admin/dashboard'], ctx);
+    await generateCommand(['layout', 'admin/dashboard'], ctx);
     const file = path.join(tmp, 'src/pages/admin/dashboard/layout.ts');
     expect(fs.existsSync(file)).toBe(true);
     const content = fs.readFileSync(file, 'utf8');
@@ -195,11 +195,11 @@ describe('generate component / service / middleware / layout', () => {
 
 describe('aliases', () => {
   it('single-letter type aliases resolve (p/c/l/m/s)', async () => {
-    expect(await generateCommand(['p', 'p1'], ctx)).toBe(0);
-    expect(await generateCommand(['c', 'c1'], ctx)).toBe(0);
-    expect(await generateCommand(['l', 'l1'], ctx)).toBe(0);
-    expect(await generateCommand(['m', 'm1'], ctx)).toBe(0);
-    expect(await generateCommand(['s', 's1'], ctx)).toBe(0);
+    expect(await generateCommand(['page', 'p1'], ctx)).toBe(0);
+    expect(await generateCommand(['component', 'c1'], ctx)).toBe(0);
+    expect(await generateCommand(['layout', 'l1'], ctx)).toBe(0);
+    expect(await generateCommand(['middleware', 'm1'], ctx)).toBe(0);
+    expect(await generateCommand(['service', 's1'], ctx)).toBe(0);
   });
 
   it('unknown type errors', async () => {
@@ -209,25 +209,25 @@ describe('aliases', () => {
 
 describe('delete', () => {
   it('removes a page file and cleans up empty dir', async () => {
-    await generateCommand(['p', 'gone'], ctx);
+    await generateCommand(['page', 'gone'], ctx);
     const file = path.join(tmp, 'src/pages/gone/index.ts');
     expect(fs.existsSync(file)).toBe(true);
 
     ctx.force = true;
-    const code = await deleteCommand(['p', 'gone'], ctx);
+    const code = await deleteCommand(['page', 'gone'], ctx);
     expect(code).toBe(0);
     expect(fs.existsSync(file)).toBe(false);
     expect(fs.existsSync(path.join(tmp, 'src/pages/gone'))).toBe(false);
   });
 
   it('keeps the dir if it still has other source files', async () => {
-    await generateCommand(['p', 'mixed'], ctx);
+    await generateCommand(['page', 'mixed'], ctx);
     fs.writeFileSync(
       path.join(tmp, 'src/pages/mixed/layout.ts'),
       '// layout',
     );
     ctx.force = true;
-    await deleteCommand(['p', 'mixed'], ctx);
+    await deleteCommand(['page', 'mixed'], ctx);
     expect(fs.existsSync(path.join(tmp, 'src/pages/mixed/layout.ts'))).toBe(
       true,
     );
@@ -236,29 +236,29 @@ describe('delete', () => {
 
   it('errors when target missing', async () => {
     ctx.force = true;
-    expect(await deleteCommand(['p', 'nope'], ctx)).toBe(1);
+    expect(await deleteCommand(['page', 'nope'], ctx)).toBe(1);
   });
 
   it('removes a flat (--no-index) page file', async () => {
     ctx.flags = { 'no-index': true };
-    await generateCommand(['p', 'flat'], ctx);
+    await generateCommand(['page', 'flat'], ctx);
     const file = path.join(tmp, 'src/pages/flat.ts');
     expect(fs.existsSync(file)).toBe(true);
     ctx.flags = {};
     ctx.force = true;
-    const code = await deleteCommand(['p', 'flat'], ctx);
+    const code = await deleteCommand(['page', 'flat'], ctx);
     expect(code).toBe(0);
     expect(fs.existsSync(file)).toBe(false);
   });
 
   it('deletes component / service / middleware', async () => {
-    await generateCommand(['c', 'widget'], ctx);
-    await generateCommand(['s', 'auth'], ctx);
-    await generateCommand(['m', 'log'], ctx);
+    await generateCommand(['component', 'widget'], ctx);
+    await generateCommand(['service', 'auth'], ctx);
+    await generateCommand(['middleware', 'log'], ctx);
     ctx.force = true;
-    expect(await deleteCommand(['c', 'widget'], ctx)).toBe(0);
-    expect(await deleteCommand(['s', 'auth'], ctx)).toBe(0);
-    expect(await deleteCommand(['m', 'log'], ctx)).toBe(0);
+    expect(await deleteCommand(['component', 'widget'], ctx)).toBe(0);
+    expect(await deleteCommand(['service', 'auth'], ctx)).toBe(0);
+    expect(await deleteCommand(['middleware', 'log'], ctx)).toBe(0);
   });
 });
 

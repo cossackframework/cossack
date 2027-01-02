@@ -11,7 +11,7 @@ import { createLinkedApp } from './fixtures/linked-app.js';
 const bin = fileURLToPath(new URL('../bin/cossack.js', import.meta.url));
 
 // These write files or data that later commands read.
-const NODE_FIRST = ['lang publish', 'migration up', 'migration snapshot', 'typecheck', 'build', 'ssg'];
+const NODE_FIRST = ['lang publish', 'migration up', 'migration snapshot', 'typecheck', 'build'];
 const NODE = [
   'create sample --adapter node --preset minimal --dry-run',
   'generate page team --dry-run',
@@ -20,8 +20,8 @@ const NODE = [
   'remove markdown --dry-run',
   'adapter cloudflare --database d1 --dry-run',
   'plugins list', 'plugins check',
-  'lang init --dry-run', 'lang add es --dry-run', 'lang extract --dry-run', 'lang check', 'lang types --dry-run',
-  'migration status', 'migration plan', 'migration check', 'migration latest --dry-run', 'migration down --dry-run',
+  'lang add es --dry-run', 'lang extract --dry-run', 'lang check', 'lang types --dry-run',
+  'migration status', 'migration plan', 'migration check', 'migration up --dry-run', 'migration down --dry-run',
   'migration generate next --dry-run', 'migration squash all --dry-run',
   'seeder list', 'seeder run --dry-run',
   'schema inspect', 'schema pull --dry-run', 'schema diff', 'schema check',
